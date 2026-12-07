@@ -717,4 +717,27 @@ with tab_ledger:
             ledger["Sales P/L $"] = (ledger["Sales Amt $"] - ledger["Sales Cost $"]).round(2)
             ledger["Net P/L w/ Reval $"] = (ledger["Sales P/L $"] + ledger["Revaluation (+/-) $"]).round(2)
 
-            st.dataframe(ledger, use_container_width=True, hide_index=True)
+            # Add Grand Total row
+            total_row = {"Handler": "TOTAL"}
+            for col in ledger.columns:
+                if col != "Handler":
+                    total_row[col] = ledger[col].sum()
+            ledger_with_total = pd.concat([ledger, pd.DataFrame([total_row])], ignore_index=True)
+
+            # Format & highlight TOTAL row
+            int_cols = ["Opening Pcs", "New Inward Pcs", "Sales Pcs"]
+            float_cols = [c for c in ledger_with_total.columns if c not in ["Handler"] + int_cols]
+
+            fmt_dict = {c: "{:,.0f}" for c in int_cols}
+            fmt_dict.update({c: "{:,.2f}" for c in float_cols})
+
+            def highlight_total(row):
+                if row["Handler"] == "TOTAL":
+                    return ["font-weight: bold; background-color: #262730;"] * len(row)
+                return [""] * len(row)
+
+            st.dataframe(
+                ledger_with_total.style.format(fmt_dict).apply(highlight_total, axis=1),
+                use_container_width=True,
+                hide_index=True,
+            )
