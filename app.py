@@ -773,11 +773,16 @@ def render_excel_ledger_html(df_led: pd.DataFrame, month_label: str) -> str:
 
     css = """
     <style>
+    .ledger-outer {
+        width: 100%;
+        border: 1px solid #333;
+        border-radius: 6px;
+        overflow: hidden;
+        background: #ffffff;
+    }
     .ledger-wrap {
         width: 100%;
         overflow-x: auto;
-        border: 1px solid #333;
-        border-radius: 6px;
         background: #ffffff;
     }
     table.xl-ledger {
@@ -838,9 +843,9 @@ def render_excel_ledger_html(df_led: pd.DataFrame, month_label: str) -> str:
     </style>
     """
 
-    html = [css, '<div class="ledger-wrap">']
+    html = [css, '<div class="ledger-outer">']
     html.append(f'<div class="banner-row">Ledger — {month_label}</div>')
-    html.append('<table class="xl-ledger"><thead>')
+    html.append('<div class="ledger-wrap"><table class="xl-ledger"><thead>')
     # Row 1: Group Headers
     html.append(
         '<tr>'
@@ -904,7 +909,7 @@ def render_excel_ledger_html(df_led: pd.DataFrame, month_label: str) -> str:
             "</tr>"
         )
 
-    html.append("</tbody></table></div>")
+    html.append("</tbody></table></div></div>")
     return "".join(html)
 
 
