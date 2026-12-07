@@ -650,10 +650,256 @@ with tab_audit:
         )
 
 # ------------------------------------------------------------------------------
-# TAB 4: QUICK LEDGER PREVIEW (VERIFY MERGED NUMBERS IMMEDIATELY)
+# TAB 4: DITTO EXCEL LEDGER VIEW
 # ------------------------------------------------------------------------------
+def build_ledger_table(df_io, df_reval, df_wl, df_manual, month_label, handlers_order):
+    """Exact Excel Ledger formulas replicated 1-to-1."""
+    m_io = df_io[df_io["Month"] == month_label]
+    # Closing (Current) comes from next month's Opening where Cl. Month == month_label
+    cl_io = df_io[(df_io["Cl. Month"] == month_label) & (df_io["Status"] == "Opening")]
+
+    piv = m_io.pivot_table(
+        index="Handler",
+        columns="Status",
+        values=["Pcs", "Weight", "Cost Amount $", "Sale/Sold Amount $"],
+        aggfunc="sum",
+        fill_value=0.0,
+    )
+
+    cl_cost_map = cl_io.groupby("Handler")["Cost Amount $"].sum().to_dict() if not cl_io.empty else {}
+    rev_map = (
+        df_reval[df_reval["Month"] == month_label].groupby("Handler")["PL Amount$"].sum().to_dict()
+        if (not df_reval.empty and "PL Amount$" in df_reval.columns) else {}
+    )
+    wl_map = (
+        df_wl[df_wl["Month"] == month_label].groupby("Handler")["Loss Cts."].sum().to_dict()
+        if (not df_wl.empty and "Loss Cts." in df_wl.columns) else {}
+    )
+    exp_map, int_map = {}, {}
+    if not df_manual.empty:
+        man_m = df_manual[df_manual["Month"] == month_label]
+        exp_map = man_m.set_index("Handler")["Expense ($)"].to_dict()
+        int_map = man_m.set_index("Handler")["Interest ($)"].to_dict()
+
+    def _v(h, metric, status):
+        if h in piv.index and (metric, status) in piv.columns:
+            return float(piv.loc[h, (metric, status)])
+        return 0.0
+
+    rows = []
+    for h in handlers_order:
+        op_p, op_w, op_a = _v(h, "Pcs", "Opening"), _v(h, "Weight", "Opening"), _v(h, "Cost Amount $", "Opening")
+        pu_p, pu_w, pu_a = _v(h, "Pcs", "Purchase"), _v(h, "Weight", "Purchase"), _v(h, "Cost Amount $", "Purchase")
+        in_p, in_w, in_a = _v(h, "Pcs", "New Inward"), _v(h, "Weight", "New Inward"), _v(h, "Cost Amount $", "New Inward")
+        tp_p, tp_w, tp_a = _v(h, "Pcs", "Transfer (+)"), _v(h, "Weight", "Transfer (+)"), _v(h, "Cost Amount $", "Transfer (+)")
+        sa_p, sa_w, sa_a = _v(h, "Pcs", "Sales Invoice"), _v(h, "Weight", "Sales Invoice"), _v(h, "Sale/Sold Amount $", "Sales Invoice")
+        tm_p, tm_w, tm_a = _v(h, "Pcs", "Transfer (-)"), _v(h, "Weight", "Transfer (-)"), _v(h, "Sale/Sold Amount $", "Transfer (-)")
+
+        wl_w = float(wl_map.get(h, 0.0))
+        exp_a = float(exp_map.get(h, 0.0))
+        int_a = float(int_map.get(h, 0.0))
+        rev_a = float(rev_map.get(h, 0.0))
+
+        # Closing (Effective) exact Excel formulas
+        ce_p = op_p + pu_p + in_p + tp_p - sa_p - tm_p
+        ce_w = op_w + pu_w + in_w + tp_w - sa_w - tm_w - wl_w
+        ce_a = op_a + pu_a + in_a + tp_a - sa_a - tm_a - exp_a + int_a
+
+        # Closing (Current)
+        cc_a = float(cl_cost_map.get(h, 0.0))
+
+        # Actual P/L & Sale %
+        pl_a = (cc_a - ce_a) if cc_a > 0 else 0.0
+        pl_pct = (pl_a / cc_a * 100.0) if cc_a > 0 else 0.0
+        inflow_a = op_a + pu_a + in_a + tp_a
+        sale_pct = ((sa_a + tm_a) / inflow_a * 100.0) if inflow_a > 0 else 0.0
+
+        rows.append({
+            "Handler": h,
+            "op_p": op_p, "op_w": op_w, "op_r": op_a / op_w if op_w else 0.0, "op_a": op_a,
+            "pu_p": pu_p, "pu_w": pu_w, "pu_r": pu_a / pu_w if pu_w else 0.0, "pu_a": pu_a,
+            "in_p": in_p, "in_w": in_w, "in_r": in_a / in_w if in_w else 0.0, "in_a": in_a,
+            "tp_p": tp_p, "tp_w": tp_w, "tp_r": tp_a / tp_w if tp_w else 0.0, "tp_a": tp_a,
+            "sa_p": sa_p, "sa_w": sa_w, "sa_r": sa_a / sa_w if sa_w else 0.0, "sa_a": sa_a,
+            "tm_p": tm_p, "tm_w": tm_w, "tm_r": tm_a / tm_w if tm_w else 0.0, "tm_a": tm_a,
+            "wl_w": wl_w, "exp_a": exp_a, "int_a": int_a, "rev_a": rev_a,
+            "ce_p": ce_p, "ce_w": ce_w, "ce_r": ce_a / ce_w if ce_w else 0.0, "ce_a": ce_a,
+            "cc_r": cc_a / ce_w if ce_w else 0.0, "cc_a": cc_a,
+            "pl_a": pl_a, "pl_pct": pl_pct, "sale_pct": sale_pct,
+        })
+
+    df_res = pd.DataFrame(rows)
+
+    # Grand Total row
+    tot = {"Handler": "Total"}
+    sum_cols = [
+        "op_p", "op_w", "op_a", "pu_p", "pu_w", "pu_a",
+        "in_p", "in_w", "in_a", "tp_p", "tp_w", "tp_a",
+        "sa_p", "sa_w", "sa_a", "tm_p", "tm_w", "tm_a",
+        "wl_w", "exp_a", "int_a", "rev_a", "ce_p", "ce_w", "ce_a", "cc_a", "pl_a",
+    ]
+    for c in sum_cols:
+        tot[c] = df_res[c].sum()
+    tot["op_r"] = tot["op_a"] / tot["op_w"] if tot["op_w"] else 0.0
+    tot["pu_r"] = tot["pu_a"] / tot["pu_w"] if tot["pu_w"] else 0.0
+    tot["in_r"] = tot["in_a"] / tot["in_w"] if tot["in_w"] else 0.0
+    tot["tp_r"] = tot["tp_a"] / tot["tp_w"] if tot["tp_w"] else 0.0
+    tot["sa_r"] = tot["sa_a"] / tot["sa_w"] if tot["sa_w"] else 0.0
+    tot["tm_r"] = tot["tm_a"] / tot["tm_w"] if tot["tm_w"] else 0.0
+    tot["ce_r"] = tot["ce_a"] / tot["ce_w"] if tot["ce_w"] else 0.0
+    tot["cc_r"] = tot["cc_a"] / tot["ce_w"] if tot["ce_w"] else 0.0
+    tot["pl_pct"] = (tot["pl_a"] / tot["cc_a"] * 100.0) if tot["cc_a"] else 0.0
+    tot_inflow = tot["op_a"] + tot["pu_a"] + tot["in_a"] + tot["tp_a"]
+    tot["sale_pct"] = ((tot["sa_a"] + tot["tm_a"]) / tot_inflow * 100.0) if tot_inflow else 0.0
+
+    return pd.concat([df_res, pd.DataFrame([tot])], ignore_index=True)
+
+
+def render_excel_ledger_html(df_led: pd.DataFrame, month_label: str) -> str:
+    def f_int(v): return f"{v:,.0f}" if v != 0 else "0"
+    def f_wt(v): return f"{v:,.2f}"
+    def f_cur(v): return f"$ {v:,.2f}" if abs(v) > 0.004 else "$ -"
+    def f_rate(v): return f"$ {v:,.2f}" if abs(v) > 0.004 else ""
+    def f_pct(v): return f"{v:,.2f}%"
+
+    css = """
+    <style>
+    .ledger-wrap {
+        width: 100%;
+        overflow-x: auto;
+        border: 1px solid #333;
+        border-radius: 6px;
+        background: #ffffff;
+    }
+    table.xl-ledger {
+        border-collapse: collapse;
+        font-family: 'Century Gothic', Arial, sans-serif;
+        font-size: 12px;
+        width: max-content;
+        color: #111;
+    }
+    table.xl-ledger th, table.xl-ledger td {
+        border: 1px solid #999;
+        padding: 4px 8px;
+        text-align: right;
+        white-space: nowrap;
+    }
+    table.xl-ledger th { text-align: center; font-weight: 700; }
+    table.xl-ledger td.col-h, table.xl-ledger th.col-h {
+        position: sticky;
+        left: 0;
+        z-index: 3;
+        text-align: left;
+        font-weight: 700;
+        background: #ffffff;
+        color: #1f4e78;
+        border-right: 2px solid #444;
+    }
+    table.xl-ledger th.col-h { background: #d9e1f2; color: #000; z-index: 4; }
+    .banner-row {
+        background: linear-gradient(90deg, #4472c4, #5b9bd5);
+        color: #fff;
+        font-size: 16px;
+        font-weight: 700;
+        text-align: center;
+        padding: 6px;
+    }
+    /* Group Header Colors */
+    .g-blue   { background: #ddebf7; color: #1f4e78; }
+    .g-blue2  { background: #5b9bd5; color: #000; }
+    .g-peach  { background: #f8cbad; color: #9c0006; }
+    .g-peach2 { background: #f4b084; color: #000; }
+    .g-lblue  { background: #d9e1f2; color: #1f4e78; }
+    .g-steel  { background: #8ea9db; color: #000; }
+    .g-green  { background: #a9d08e; color: #000; }
+    .g-lgreen { background: #c6e0b4; color: #000; }
+    /* Data Cell Tints */
+    .c-blue   { background: #eff5fb; color: #1f4e78; }
+    .c-peach  { background: #fdf2eb; color: #9c0006; }
+    .c-steel  { background: #e8eef8; color: #1f4e78; }
+    .c-green  { background: #edf6e8; color: #000; }
+    .pl-pos   { background: #00b050 !important; color: #fff !important; font-weight: 700; }
+    .pl-neg   { background: #ff0000 !important; color: #fff !important; font-weight: 700; }
+    tr.tot-row td { font-weight: 700; border-top: 2px solid #000; border-bottom: 2px solid #000; }
+    tr.tot-row td.col-h { background: #5b9bd5; color: #000; }
+    tr.tot-row td.c-blue { background: #5b9bd5; color: #000; }
+    tr.tot-row td.c-peach { background: #f4b084; color: #9c0006; }
+    tr.tot-row td.c-steel { background: #8ea9db; color: #000; }
+    tr.tot-row td.c-green { background: #a9d08e; color: #000; }
+    </style>
+    """
+
+    html = [css, '<div class="ledger-wrap">']
+    html.append(f'<div class="banner-row">Ledger — {month_label}</div>')
+    html.append('<table class="xl-ledger"><thead>')
+    # Row 1: Group Headers
+    html.append(
+        '<tr>'
+        '<th class="col-h" rowspan="1"></th>'
+        '<th class="g-blue" colspan="4">Opening</th>'
+        '<th class="g-blue" colspan="4">Purchase</th>'
+        '<th class="g-blue" colspan="4">New Inward</th>'
+        '<th class="g-blue" colspan="4">Transfer (+)</th>'
+        '<th class="g-peach" colspan="4">Sales Invoice</th>'
+        '<th class="g-peach" colspan="4">Transfer (-)</th>'
+        '<th class="g-peach" colspan="1">Weight Loss (-)</th>'
+        '<th class="g-lblue" colspan="1">Expense (+)</th>'
+        '<th class="g-lblue" colspan="1">Interest (+)</th>'
+        '<th class="g-peach" colspan="1">Stock Revaluation (+/-)</th>'
+        '<th class="g-steel" colspan="4">Closing (Effective)</th>'
+        '<th class="g-green" colspan="2">Closing (Current)</th>'
+        '<th class="g-green" colspan="2">Actual P/L</th>'
+        '<th class="g-lgreen" colspan="1">Sale %</th>'
+        '</tr>'
+    )
+    # Row 2: Sub-headers
+    sub_4 = '<th>Pcs</th><th>Weight</th><th>$/Cts</th><th>Amount $</th>'
+    html.append(
+        '<tr>'
+        f'<th class="col-h">{month_label}</th>'
+        + (f'<th class="g-blue2">Pcs</th><th class="g-blue2">Weight</th><th class="g-blue2">$/Cts</th><th class="g-blue2">Amount $</th>' * 4)
+        + (f'<th class="g-peach2">Pcs</th><th class="g-peach2">Weight</th><th class="g-peach2">$/Cts</th><th class="g-peach2">Amount $</th>' * 2)
+        + '<th class="g-peach2">Cts</th>'
+        + '<th class="g-blue2">Amount $</th>'
+        + '<th class="g-blue2">Amount $</th>'
+        + '<th class="g-peach2">Amount $</th>'
+        + '<th class="g-steel">Pcs</th><th class="g-steel">Weight</th><th class="g-steel">$/Cts</th><th class="g-steel">Amount $</th>'
+        + '<th class="g-green">$/Cts</th><th class="g-green">Amount $</th>'
+        + '<th class="g-green">P/L Amount $</th><th class="g-green">P/L %</th>'
+        + '<th class="g-lgreen">Sale %</th>'
+        + '</tr></thead><tbody>'
+    )
+
+    for _, r in df_led.iterrows():
+        is_tot = r["Handler"] == "Total"
+        tr_cls = ' class="tot-row"' if is_tot else ""
+        pl_cls = "pl-pos" if r["pl_pct"] > 0 else ("pl-neg" if r["pl_pct"] < 0 else "c-green")
+
+        html.append(
+            f"<tr{tr_cls}>"
+            f'<td class="col-h">{r["Handler"]}</td>'
+            f'<td class="c-blue">{f_int(r["op_p"])}</td><td class="c-blue">{f_wt(r["op_w"])}</td><td class="c-blue">{f_rate(r["op_r"])}</td><td class="c-blue">{f_cur(r["op_a"])}</td>'
+            f'<td class="c-blue">{f_int(r["pu_p"])}</td><td class="c-blue">{f_wt(r["pu_w"])}</td><td class="c-blue">{f_rate(r["pu_r"])}</td><td class="c-blue">{f_cur(r["pu_a"])}</td>'
+            f'<td class="c-blue">{f_int(r["in_p"])}</td><td class="c-blue">{f_wt(r["in_w"])}</td><td class="c-blue">{f_rate(r["in_r"])}</td><td class="c-blue">{f_cur(r["in_a"])}</td>'
+            f'<td class="c-blue">{f_int(r["tp_p"])}</td><td class="c-blue">{f_wt(r["tp_w"])}</td><td class="c-blue">{f_rate(r["tp_r"])}</td><td class="c-blue">{f_cur(r["tp_a"])}</td>'
+            f'<td class="c-peach">{f_int(r["sa_p"])}</td><td class="c-peach">{f_wt(r["sa_w"])}</td><td class="c-peach">{f_rate(r["sa_r"])}</td><td class="c-peach">{f_cur(r["sa_a"])}</td>'
+            f'<td class="c-peach">{f_int(r["tm_p"])}</td><td class="c-peach">{f_wt(r["tm_w"])}</td><td class="c-peach">{f_rate(r["tm_r"])}</td><td class="c-peach">{f_cur(r["tm_a"])}</td>'
+            f'<td class="c-peach">{f_wt(r["wl_w"])}</td>'
+            f'<td class="c-blue">{f_cur(r["exp_a"])}</td>'
+            f'<td class="c-blue">{f_cur(r["int_a"])}</td>'
+            f'<td class="c-peach">{f_cur(r["rev_a"])}</td>'
+            f'<td class="c-steel">{f_int(r["ce_p"])}</td><td class="c-steel">{f_wt(r["ce_w"])}</td><td class="c-steel">{f_rate(r["ce_r"])}</td><td class="c-steel">{f_cur(r["ce_a"])}</td>'
+            f'<td class="c-green">{f_rate(r["cc_r"])}</td><td class="c-green">{f_cur(r["cc_a"])}</td>'
+            f'<td class="c-green">{f_cur(r["pl_a"])}</td><td class="{pl_cls}">{f_pct(r["pl_pct"])}</td>'
+            f'<td class="c-green">{f_pct(r["sale_pct"])}</td>'
+            "</tr>"
+        )
+
+    html.append("</tbody></table></div>")
+    return "".join(html)
+
+
 with tab_ledger:
-    st.subheader(f"Handler-Wise Ledger Preview — {selected_month}")
     if df_io_master.empty:
         st.info("Upload monthly files to generate the Ledger automatically.")
     else:
@@ -661,83 +907,14 @@ with tab_ledger:
         if m_io.empty:
             st.warning(f"No Inward/Outward data found for {selected_month}.")
         else:
-            piv = (
-                m_io.pivot_table(
-                    index="Handler",
-                    columns="Status",
-                    values=["Pcs", "Weight", "Cost Amount $", "Sale/Sold Amount $"],
-                    aggfunc="sum",
-                    fill_value=0.0,
-                )
+            # Preserve exact Excel handler order + any new handlers
+            present_h = [h for h in m_io["Handler"].unique() if str(h).strip()]
+            ordered_h = [h for h in DEFAULT_HANDLERS if h in present_h] + [h for h in sorted(present_h) if h not in DEFAULT_HANDLERS]
+
+            df_led = build_ledger_table(
+                df_io_master, df_reval_master, df_wl_master, df_manual_master,
+                selected_month, ordered_h
             )
-            handlers_idx = piv.index.tolist()
-            ledger = pd.DataFrame({"Handler": handlers_idx})
+            st.markdown(render_excel_ledger_html(df_led, selected_month), unsafe_allow_html=True)
 
-            def _get(metric, status):
-                if (metric, status) in piv.columns:
-                    return piv[(metric, status)].values
-                return np.zeros(len(handlers_idx))
-
-            ledger["Opening Pcs"] = _get("Pcs", "Opening").astype(int)
-            ledger["Opening Amt $"] = _get("Cost Amount $", "Opening").round(2)
-            ledger["Purchase Amt $"] = _get("Cost Amount $", "Purchase").round(2)
-            ledger["New Inward Pcs"] = _get("Pcs", "New Inward").astype(int)
-            ledger["New Inward Amt $"] = _get("Cost Amount $", "New Inward").round(2)
-            ledger["Transfer (+) Amt $"] = _get("Cost Amount $", "Transfer (+)").round(2)
-            ledger["Sales Pcs"] = _get("Pcs", "Sales Invoice").astype(int)
-            ledger["Sales Cost $"] = _get("Cost Amount $", "Sales Invoice").round(2)
-            ledger["Sales Amt $"] = _get("Sale/Sold Amount $", "Sales Invoice").round(2)
-            ledger["Transfer (-) Amt $"] = _get("Cost Amount $", "Transfer (-)").round(2)
-
-            # Merge Revaluation
-            if not df_reval_master.empty and "PL Amount$" in df_reval_master.columns:
-                rev_m = df_reval_master[df_reval_master["Month"] == selected_month]
-                rev_grp = rev_m.groupby("Handler")["PL Amount$"].sum()
-                ledger["Revaluation (+/-) $"] = ledger["Handler"].map(rev_grp).fillna(0.0).round(2)
-            else:
-                ledger["Revaluation (+/-) $"] = 0.0
-
-            # Merge Weight Loss
-            if not df_wl_master.empty and "Loss Cts." in df_wl_master.columns:
-                wl_m = df_wl_master[df_wl_master["Month"] == selected_month]
-                wl_grp = wl_m.groupby("Handler")["Loss Cts."].sum()
-                ledger["Weight Loss Cts"] = ledger["Handler"].map(wl_grp).fillna(0.0).round(2)
-            else:
-                ledger["Weight Loss Cts"] = 0.0
-
-            # Merge Manual Expense & Interest
-            if not df_manual_master.empty:
-                man_m = df_manual_master[df_manual_master["Month"] == selected_month]
-                ledger["Expense $"] = ledger["Handler"].map(man_m.set_index("Handler")["Expense ($)"]).fillna(0.0)
-                ledger["Interest $"] = ledger["Handler"].map(man_m.set_index("Handler")["Interest ($)"]).fillna(0.0)
-            else:
-                ledger["Expense $"] = 0.0
-                ledger["Interest $"] = 0.0
-
-            ledger["Sales P/L $"] = (ledger["Sales Amt $"] - ledger["Sales Cost $"]).round(2)
-            ledger["Net P/L w/ Reval $"] = (ledger["Sales P/L $"] + ledger["Revaluation (+/-) $"]).round(2)
-
-            # Add Grand Total row
-            total_row = {"Handler": "TOTAL"}
-            for col in ledger.columns:
-                if col != "Handler":
-                    total_row[col] = ledger[col].sum()
-            ledger_with_total = pd.concat([ledger, pd.DataFrame([total_row])], ignore_index=True)
-
-            # Format & highlight TOTAL row
-            int_cols = ["Opening Pcs", "New Inward Pcs", "Sales Pcs"]
-            float_cols = [c for c in ledger_with_total.columns if c not in ["Handler"] + int_cols]
-
-            fmt_dict = {c: "{:,.0f}" for c in int_cols}
-            fmt_dict.update({c: "{:,.2f}" for c in float_cols})
-
-            def highlight_total(row):
-                if row["Handler"] == "TOTAL":
-                    return ["font-weight: bold; background-color: #262730;"] * len(row)
-                return [""] * len(row)
-
-            st.dataframe(
-                ledger_with_total.style.format(fmt_dict).apply(highlight_total, axis=1),
-                use_container_width=True,
-                hide_index=True,
-            )
+            st.caption("Tip: Scroll horizontally to view Closing (Effective), Closing (Current), Actual P/L, and Sale %. Handler column stays fixed on the left.")
