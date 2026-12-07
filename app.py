@@ -30,7 +30,7 @@ st.markdown(
 )
 
 # ==============================================================================
-# CONSTANTS & INBUILT HELPER MASTER (FROM EXCEL 'Helper' SHEET)
+# CONSTANTS & INBUILT HELPER MASTER
 # ==============================================================================
 DATA_DIR = "data_store"
 os.makedirs(DATA_DIR, exist_ok=True)
@@ -66,65 +66,56 @@ MASTER_IO_COLS = [
     "Cl. Month", "Cut Group", "Size", "Out Month", "Rap Total"
 ]
 
-SIZE_BINS = [
-    (0.01, "0.01 UP"), (0.04, "0.04 UP"), (0.08, "0.08 UP"), (0.15, "0.15 UP"),
-    (0.18, "0.18 UP"), (0.23, "0.23 UP"), (0.30, "0.30 UP"), (0.35, "0.35 UP"),
-    (0.40, "0.40 UP"), (0.45, "0.45 UP"), (0.50, "0.50 UP"), (0.60, "0.60 UP"),
-    (0.70, "0.70 UP"), (0.80, "0.80 UP"), (0.90, "0.90 UP"), (1.00, "1.00 UP"),
-    (1.50, "1.50 UP"), (2.00, "2.00 UP"), (2.50, "2.50 UP"), (3.00, "3.00 UP"),
-    (3.50, "3.50 UP"), (4.00, "4.00 UP"), (5.00, "5.00 UP"), (6.00, "6.00 UP"),
-    (7.00, "7.00 UP"), (8.00, "8.00 UP"), (9.00, "9.00 UP"), (10.00, "10.00 UP"),
+SIZE_EDGES = [
+    0.01, 0.04, 0.08, 0.15, 0.18, 0.23, 0.30, 0.35, 0.40, 0.45, 0.50, 0.60,
+    0.70, 0.80, 0.90, 1.00, 1.50, 2.00, 2.50, 3.00, 3.50, 4.00, 5.00, 6.00,
+    7.00, 8.00, 9.00, 10.00, float("inf")
+]
+SIZE_LABELS = [
+    "0.01 UP", "0.04 UP", "0.08 UP", "0.15 UP", "0.18 UP", "0.23 UP", "0.30 UP",
+    "0.35 UP", "0.40 UP", "0.45 UP", "0.50 UP", "0.60 UP", "0.70 UP", "0.80 UP",
+    "0.90 UP", "1.00 UP", "1.50 UP", "2.00 UP", "2.50 UP", "3.00 UP", "3.50 UP",
+    "4.00 UP", "5.00 UP", "6.00 UP", "7.00 UP", "8.00 UP", "9.00 UP", "10.00 UP"
 ]
 
-AGE_BINS = [
-    (0, "< 15 Days"), (15, ">= 15 Days"), (31, ">=30 Days"), (61, ">=60 Days"),
-    (91, ">=90 Days"), (181, ">=180 Days"), (301, ">=300 Days"),
-    (601, ">= 500 Days"), (901, ">=1000 Days"), (1201, ">1200 Days"),
+AGE_EDGES = [0, 15, 31, 61, 91, 181, 301, 601, 901, 1201, float("inf")]
+AGE_LABELS = [
+    "< 15 Days", ">= 15 Days", ">=30 Days", ">=60 Days", ">=90 Days",
+    ">=180 Days", ">=300 Days", ">= 500 Days", ">=1000 Days", ">1200 Days"
 ]
 
 
 # ==============================================================================
-# HELPER FUNCTIONS (FAST VECTORIZED CALCULATIONS & SMART FILE READERS)
+# FAST VECTORIZED HELPERS & SMART FILE READERS
 # ==============================================================================
 def clean_numeric(series: pd.Series) -> pd.Series:
-    """Strip commas/spaces and convert to float safely."""
     if pd.api.types.is_numeric_dtype(series):
         return pd.to_numeric(series, errors="coerce").fillna(0.0)
-    return pd.to_numeric(
-        series.astype(str).str.replace(",", "", regex=False).str.strip(),
-        errors="coerce",
-    ).fillna(0.0)
+    s = series.astype(str).str.replace(",", "", regex=False).str.strip()
+    return pd.to_numeric(s, errors="coerce").fillna(0.0)
 
 
 def assign_size_group(weights: pd.Series) -> pd.Series:
-    edges = [b[0] for b in SIZE_BINS] + [float("inf")]
-    labels = [b[1] for b in SIZE_BINS]
     w = clean_numeric(weights)
-    return pd.cut(w, bins=edges, labels=labels, right=False).astype(str).replace("nan", "")
+    return pd.cut(w, bins=SIZE_EDGES, labels=SIZE_LABELS, right=False).astype(str).replace("nan", "")
 
 
 def assign_age_group(days: pd.Series) -> pd.Series:
-    edges = [b[0] for b in AGE_BINS] + [float("inf")]
-    labels = [b[1] for b in AGE_BINS]
     d = clean_numeric(days)
-    return pd.cut(d, bins=edges, labels=labels, right=False).astype(str).replace("nan", "")
+    return pd.cut(d, bins=AGE_EDGES, labels=AGE_LABELS, right=False).astype(str).replace("nan", "")
 
 
 def assign_cut_group(df: pd.DataFrame) -> pd.Series:
     cut = df["Cut"].fillna("").astype(str).str.strip().str.upper()
     pol = df["Polish"].fillna("").astype(str).str.strip().str.upper()
     sym = df["Symmetry"].fillna("").astype(str).str.strip().str.upper()
-
-    result = np.where(
-        (cut == "EX") & (pol == "EX") & (sym == "EX"),
-        "3EX",
-        np.where(cut == "", "-", cut),
+    return pd.Series(
+        np.where((cut == "EX") & (pol == "EX") & (sym == "EX"), "3EX", np.where(cut == "", "-", cut)),
+        index=df.index,
     )
-    return pd.Series(result, index=df.index)
 
 
 def read_excel_smart(uploaded_file, preferred_sheet=None, header=0) -> pd.DataFrame:
-    """Handles .xlsx, ERP-exported .xls (actually xlsx zip), real BIFF .xls, and .csv."""
     name = uploaded_file.name.lower()
     raw_bytes = uploaded_file.getvalue()
 
@@ -135,31 +126,33 @@ def read_excel_smart(uploaded_file, preferred_sheet=None, header=0) -> pd.DataFr
             return pd.read_csv(io.BytesIO(raw_bytes), encoding="latin1", header=header)
 
     bio = io.BytesIO(raw_bytes)
-    is_zip = raw_bytes[:4] == b"PK\x03\x04"
-    engine = "openpyxl" if is_zip else "xlrd"
-
+    engine = "openpyxl" if raw_bytes[:4] == b"PK\x03\x04" else "xlrd"
     xls = pd.ExcelFile(bio, engine=engine)
-    sheet_to_use = xls.sheet_names[0]
-    if preferred_sheet and preferred_sheet in xls.sheet_names:
-        sheet_to_use = preferred_sheet
-    elif "Sheet" in xls.sheet_names:
-        sheet_to_use = "Sheet"
-
+    sheet_to_use = (
+        preferred_sheet if (preferred_sheet and preferred_sheet in xls.sheet_names)
+        else ("Sheet" if "Sheet" in xls.sheet_names else xls.sheet_names[0])
+    )
     bio.seek(0)
     return pd.read_excel(bio, sheet_name=sheet_to_use, header=header, engine=engine)
 
 
+@st.cache_data(show_spinner=False)
+def _cached_parquet(path: str, mtime: float) -> pd.DataFrame:
+    return pd.read_parquet(path)
+
+
 def load_parquet(path: str) -> pd.DataFrame:
     if os.path.exists(path):
-        return pd.read_parquet(path)
+        return _cached_parquet(path, os.path.getmtime(path)).copy()
     return pd.DataFrame()
 
 
 def save_parquet(df: pd.DataFrame, path: str):
     df_out = df.copy()
-    for col in df_out.select_dtypes(include=["object"]).columns:
+    for col in df_out.select_dtypes(include=["object", "string"]).columns:
         df_out[col] = df_out[col].astype(str).replace({"nan": "", "None": ""})
-    df_out.to_parquet(path, index=False, compression="snappy")
+    df_out.to_parquet(path, index=False, compression="lz4")
+    _cached_parquet.clear()
 
 
 def file_mb(path: str) -> str:
@@ -167,7 +160,6 @@ def file_mb(path: str) -> str:
 
 
 def find_master_template():
-    """Auto-detect master_template.xlsx or Surat Handlers*.xlsx in repo root or data_store."""
     if os.path.exists("master_template.xlsx"):
         return "master_template.xlsx"
     root_matches = glob.glob("Surat Handlers*.xlsx")
@@ -189,8 +181,10 @@ def finalize_io_dataframe(
     cl_month_label: str,
 ) -> pd.DataFrame:
     out = df.copy()
-    out["Stone ID"] = out["Stone ID"].astype(str).str.strip().str.upper()
-    out = out[~out["Stone ID"].isin(["", "NAN", "NONE", "TOTAL", "GRAND TOTAL"])].copy()
+    stone_s = out["Stone ID"].astype(str).str.strip().str.upper()
+    valid_mask = ~stone_s.isin(["", "NAN", "NONE", "TOTAL", "GRAND TOTAL"])
+    out = out[valid_mask].copy()
+    out["Stone ID"] = stone_s[valid_mask]
 
     for txt_col in ["Shape", "Color", "Clarity", "Cut", "Polish", "Symmetry", "Fluo", "Handler"]:
         if txt_col not in out.columns:
@@ -201,7 +195,8 @@ def finalize_io_dataframe(
     out["Rap $"] = clean_numeric(out["Rap $"])
     out["Cost Amount $"] = clean_numeric(out["Cost Amount $"])
     out["Sale/Sold Amount $"] = clean_numeric(out["Sale/Sold Amount $"])
-    out["Date"] = pd.to_datetime(out["Date"], errors="coerce")
+    dt_col = pd.to_datetime(out["Date"], errors="coerce")
+    out["Date"] = dt_col
 
     out["Pcs"] = 1
     out["Status"] = status
@@ -211,11 +206,11 @@ def finalize_io_dataframe(
     out["Cut Group"] = assign_cut_group(out)
     out["Size"] = assign_size_group(out["Weight"])
     out["Out Month"] = (
-        out["Date"].dt.strftime("%b'%Y").fillna("")
+        dt_col.dt.strftime("%b'%Y").fillna("")
         if status_type == "Outward"
         else "In Stock"
     )
-    out["Rap Total"] = (out["Weight"] * out["Rap $"]).round(2)
+    out["Rap Total"] = np.round(out["Weight"] * out["Rap $"], 2)
 
     return out[MASTER_IO_COLS]
 
@@ -336,8 +331,10 @@ def parse_revaluation(file, month_label: str) -> pd.DataFrame:
     df = read_excel_smart(file)
     df.columns = [str(c).strip() for c in df.columns]
     if "Stone ID" in df.columns:
-        df["Stone ID"] = df["Stone ID"].astype(str).str.strip().str.upper()
-        df = df[~df["Stone ID"].isin(["", "NAN", "NONE", "TOTAL"])].copy()
+        s = df["Stone ID"].astype(str).str.strip().str.upper()
+        mask = ~s.isin(["", "NAN", "NONE", "TOTAL"])
+        df = df[mask].copy()
+        df["Stone ID"] = s[mask]
 
     num_cols = [
         "Dia. Cts", "Cost Rap$", "Cost Disc%", "Cost $/Cts", "Cost Amount$",
@@ -369,8 +366,10 @@ def parse_weight_loss(file, month_label: str, existing_io: pd.DataFrame) -> pd.D
         df = df.iloc[:, :23].copy()
         df.columns = expected_23
 
-    df["Stone #"] = df["Stone #"].astype(str).str.strip().str.upper()
-    df = df[~df["Stone #"].isin(["", "NAN", "NONE", "TOTAL"])].copy()
+    s = df["Stone #"].astype(str).str.strip().str.upper()
+    mask = ~s.isin(["", "NAN", "NONE", "TOTAL"])
+    df = df[mask].copy()
+    df["Stone #"] = s[mask]
 
     for c in [
         "Old Rap $", "Old Cts.", "Old Dis%", "Old $/Cts", "Old Amt $",
@@ -397,14 +396,15 @@ def parse_weight_loss(file, month_label: str, existing_io: pd.DataFrame) -> pd.D
 
 
 def parse_current_stock(file, month_label: str) -> pd.DataFrame:
-    """Parses live Current Stock file for the Excel 'Stock' sheet (Stock Summary Pivots)."""
     df = read_excel_smart(file)
     df.columns = [str(c).strip() for c in df.columns]
 
     id_col = next((c for c in ["Stone ID", "Stone #", "Stone No"] if c in df.columns), None)
     if id_col:
-        df[id_col] = df[id_col].astype(str).str.strip().str.upper()
-        df = df[~df[id_col].isin(["", "NAN", "NONE", "TOTAL", "GRAND TOTAL"])].copy()
+        s = df[id_col].astype(str).str.strip().str.upper()
+        mask = ~s.isin(["", "NAN", "NONE", "TOTAL", "GRAND TOTAL"])
+        df = df[mask].copy()
+        df[id_col] = s[mask]
 
     wt_col = next((c for c in ["Weight", "Cts", "WT", "Carat"] if c in df.columns), None)
     if wt_col:
@@ -428,14 +428,13 @@ def upsert_master(existing_df: pd.DataFrame, new_df: pd.DataFrame, keys: list, r
     if existing_df.empty:
         return new_df.reset_index(drop=True)
     if replace_matching:
-        mask = pd.Series(False, index=existing_df.index)
-        unique_combos = new_df[keys].drop_duplicates()
-        for _, row in unique_combos.iterrows():
+        drop_idx = pd.Series(False, index=existing_df.index)
+        for _, row in new_df[keys].drop_duplicates().iterrows():
             cond = pd.Series(True, index=existing_df.index)
             for k in keys:
                 cond &= existing_df[k].astype(str) == str(row[k])
-            mask |= cond
-        existing_df = existing_df[~mask]
+            drop_idx |= cond
+        existing_df = existing_df[~drop_idx]
     return pd.concat([existing_df, new_df], ignore_index=True)
 
 
@@ -901,7 +900,6 @@ def inject_into_master_template(
     df_reval: pd.DataFrame,
     df_wl: pd.DataFrame,
 ) -> bytes:
-    """Auto-fetches app merged data & injects into Master .xlsx preserving 18 Pivots & 3 Slicers."""
     out_buf = io.BytesIO()
     io_aligned = df_io[MASTER_IO_COLS].copy() if not df_io.empty else pd.DataFrame()
 
@@ -1008,7 +1006,7 @@ def inject_into_master_template(
 # SIDEBAR — GLOBAL MONTH & STORAGE STATUS
 # ==============================================================================
 st.sidebar.title("💎 Surat Handlers Platform")
-st.sidebar.caption("Upload, Auto-Merge & Pivot Export Engine")
+st.sidebar.caption("Fast Auto-Merge & Pivot Export Engine")
 
 selected_month = st.sidebar.selectbox("Select Active Month", MONTHS_LIST, index=0)
 cl_month_default = "Nov'2025-26" if selected_month == "Nov'2026-27" else MONTHS_LIST[max(0, MONTHS_LIST.index(selected_month) - 1)]
@@ -1060,7 +1058,7 @@ with tab_upload:
     st.subheader(f"Upload Monthly Raw Files — {selected_month}")
     st.info(
         "Upload whichever files are ready for this month. Multiple files can be uploaded in one go "
-        "(e.g., Inward.xls + Inward2.xls). Uploading Closing Stock will auto-fill 'Closing (Current)' & 'Actual P/L', "
+        "(e.g., Inward.xls + Inward2.xls). Closing Stock auto-fills 'Closing (Current)' & 'Actual P/L', "
         "and Current Stock updates the Stock Summary Pivots."
     )
 
@@ -1088,14 +1086,13 @@ with tab_upload:
         key="up_10_curr_stock",
     )
 
-    if st.button("🚀 Process & Merge Uploaded Files", type="primary", use_container_width=True, key="btn_process_merge"):
+    if st.button("🚀 Fast Process & Merge Uploaded Files", type="primary", use_container_width=True, key="btn_process_merge"):
         new_io_frames = []
         logs = []
-
         next_idx = MONTHS_LIST.index(selected_month) + 1
         next_month = MONTHS_LIST[next_idx] if next_idx < len(MONTHS_LIST) else f"Next_{selected_month}"
 
-        with st.spinner("Reading, mapping, and merging files..."):
+        with st.spinner("Fast parsing and merging files..."):
             try:
                 for f in f_opening:
                     df_p = parse_opening_closing(f, selected_month, selected_cl_month)
@@ -1166,7 +1163,6 @@ with tab_upload:
                 if logs:
                     for line in logs:
                         st.success(line)
-                    st.rerun()
                 else:
                     st.warning("Please upload at least one file before clicking Process.")
             except Exception as e:
@@ -1216,7 +1212,6 @@ with tab_manual:
         )
         save_parquet(df_manual_master, MANUAL_FILE)
         st.success(f"Saved Expense & Interest for {selected_month}!")
-        st.rerun()
 
 # ------------------------------------------------------------------------------
 # TAB 3: MASTER DATA & VALIDATION AUDIT
@@ -1301,6 +1296,7 @@ with tab_ledger:
 # ------------------------------------------------------------------------------
 with tab_export:
     st.subheader("📥 Full Master Excel Export (18 Pivots & 3 Slicers — Auto-Fetch)")
+    st.caption("Note: In Excel, press Data → Refresh All (or Ctrl+Alt+F5) after opening so all Pivot Tables & Slicers recalculate from the updated sheets.")
 
     active_template = find_master_template()
 
@@ -1322,7 +1318,7 @@ with tab_export:
                             active_template, df_io_master, df_stock_master, df_reval_master, df_wl_master
                         )
                         st.session_state["pivot_workbook_bytes"] = full_xlsx
-                        st.success("✅ Done! Click the download button below and open in Excel — all 18 Pivots & 3 Slicers will auto-refresh!")
+                        st.success("✅ Done! Click the download button below and press Ctrl+Alt+F5 in Excel to refresh Pivots & Slicers.")
                     except Exception as e:
                         st.error(f"Export error: {e}")
 
