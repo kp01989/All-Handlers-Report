@@ -1,5 +1,9 @@
 import os
 import io
+import re
+import glob
+import zipfile
+from xml.sax.saxutils import escape
 import pandas as pd
 import numpy as np
 import streamlit as st
@@ -35,6 +39,7 @@ IO_FILE = os.path.join(DATA_DIR, "inward_outward.parquet")
 REVAL_FILE = os.path.join(DATA_DIR, "revaluation.parquet")
 WL_FILE = os.path.join(DATA_DIR, "weight_loss.parquet")
 MANUAL_FILE = os.path.join(DATA_DIR, "manual_expense_interest.parquet")
+TEMPLATE_FILE = os.path.join(DATA_DIR, "master_template.xlsx")
 
 DEFAULT_HANDLERS = [
     "1.00UP-FANCY SHAPE",
@@ -60,23 +65,6 @@ MASTER_IO_COLS = [
     "Cl. Month", "Cut Group", "Size", "Out Month", "Rap Total"
 ]
 
-REVAL_COLS_26 = [
-    "Month", "Revaluation Date", "Handler", "Stone ID", "Dia. Cts",
-    "Cost Rap$", "Cost Disc%", "Cost $/Cts", "Cost Amount$",
-    "New Cost Rap$", "New Cost Disc%", "New Cost $/Cts", "New Cost Amount$",
-    "PL Amount$", "PL Percentage", "Stone Age", "Interest Free Days",
-    "Colour", "Clarity", "Size Group", "Shape Group", "Shape", "Cut",
-    "Cut_G", "Fluo", "Size"
-]
-
-WL_COLS_25 = [
-    "Loss Date", "Stone #", "Shape", "Color", "Clarity", "Cut", "Pol.",
-    "Sym.", "Flu.", "W Loss Type", "Old Rap $", "Old Cts.", "Old Dis%",
-    "Old $/Cts", "Old Amt $", "New Rap $", "New Cts.", "New Dis%",
-    "New $/Cts", "New Amt $", "Loss Cts.", "Diff Dis%", "Diff $/Cts",
-    "Handler", "Month"
-]
-
 SIZE_BINS = [
     (0.01, "0.01 UP"), (0.04, "0.04 UP"), (0.08, "0.08 UP"), (0.15, "0.15 UP"),
     (0.18, "0.18 UP"), (0.23, "0.23 UP"), (0.30, "0.30 UP"), (0.35, "0.35 UP"),
@@ -92,6 +80,7 @@ SIZE_BINS = [
 # HELPER FUNCTIONS (FAST VECTORIZED CALCULATIONS & SMART FILE READERS)
 # ==============================================================================
 def clean_numeric(series: pd.Series) -> pd.Series:
+    """Strip commas/spaces and convert to float safely."""
     if pd.api.types.is_numeric_dtype(series):
         return pd.to_numeric(series, errors="coerce").fillna(0.0)
     return pd.to_numeric(
@@ -121,6 +110,7 @@ def assign_cut_group(df: pd.DataFrame) -> pd.Series:
 
 
 def read_excel_smart(uploaded_file, preferred_sheet=None, header=0) -> pd.DataFrame:
+    """Handles .xlsx, ERP-exported .xls (actually xlsx zip), real BIFF .xls, and .csv."""
     name = uploaded_file.name.lower()
     raw_bytes = uploaded_file.getvalue()
 
@@ -156,6 +146,22 @@ def save_parquet(df: pd.DataFrame, path: str):
     for col in df_out.select_dtypes(include=["object"]).columns:
         df_out[col] = df_out[col].astype(str).replace({"nan": "", "None": ""})
     df_out.to_parquet(path, index=False, compression="snappy")
+
+
+def file_mb(path: str) -> str:
+    return f"{os.path.getsize(path) / (1024*1024):.2f} MB" if os.path.exists(path) else "0.00 MB"
+
+
+def find_master_template():
+    """Auto-detect master_template.xlsx or Surat Handlers*.xlsx in repo root or data_store."""
+    if os.path.exists("master_template.xlsx"):
+        return "master_template.xlsx"
+    root_matches = glob.glob("Surat Handlers*.xlsx")
+    if root_matches:
+        return root_matches[0]
+    if os.path.exists(TEMPLATE_FILE):
+        return TEMPLATE_FILE
+    return None
 
 
 # ==============================================================================
@@ -392,7 +398,7 @@ def upsert_master(existing_df: pd.DataFrame, new_df: pd.DataFrame, keys: list, r
 
 
 # ==============================================================================
-# LEDGER CALCULATION & HTML RENDERER
+# LEDGER CALCULATION, HTML RENDERER & SINGLE LEDGER FORMULA EXPORTER
 # ==============================================================================
 def build_ledger_table(df_io, df_reval, df_wl, df_manual, month_label, handlers_order):
     m_io = df_io[df_io["Month"] == month_label]
@@ -635,9 +641,6 @@ def render_excel_ledger_html(df_led: pd.DataFrame, month_label: str) -> str:
     return "".join(html)
 
 
-# ==============================================================================
-# SINGLE LEDGER EXCEL EXPORT (TAB 4)
-# ==============================================================================
 def generate_ledger_excel_bytes(df_led: pd.DataFrame, month_label: str) -> bytes:
     output = io.BytesIO()
     wb = xlsxwriter.Workbook(output, {"in_memory": True, "nan_inf_to_errors": True})
@@ -649,10 +652,8 @@ def generate_ledger_excel_bytes(df_led: pd.DataFrame, month_label: str) -> bytes
 
     def mk_fmt(bg=None, fg="#000000", bold=False, align="right", num_fmt=None, top_b=1, bot_b=1):
         d = {**base_font, **bdr, "font_color": fg, "bold": bold, "align": align, "valign": "vcenter", "top": top_b, "bottom": bot_b}
-        if bg:
-            d["bg_color"] = bg
-        if num_fmt:
-            d["num_format"] = num_fmt
+        if bg: d["bg_color"] = bg
+        if num_fmt: d["num_format"] = num_fmt
         return wb.add_format(d)
 
     NF_INT, NF_WT, NF_PCT = "#,##0", "#,##0.00", "0.00%"
@@ -689,10 +690,8 @@ def generate_ledger_excel_bytes(df_led: pd.DataFrame, month_label: str) -> bytes
         (35, 36, "Actual P/L", f_ggr),
     ]:
         ws.merge_range(2, sc, 2, ec, title, fm)
-    ws.write(2, 25, "Weight Loss (-)", f_gp1)
-    ws.write(2, 26, "Expense (+)", f_glb)
-    ws.write(2, 27, "Interest (+)", f_glb)
-    ws.write(2, 28, "Stock Revaluation (+/-)", f_gp1)
+    ws.write(2, 25, "Weight Loss (-)", f_gp1); ws.write(2, 26, "Expense (+)", f_glb)
+    ws.write(2, 27, "Interest (+)", f_glb); ws.write(2, 28, "Stock Revaluation (+/-)", f_gp1)
     ws.write(2, 37, "Sale %", f_glg)
 
     ws.set_row(3, 20)
@@ -702,14 +701,10 @@ def generate_ledger_excel_bytes(df_led: pd.DataFrame, month_label: str) -> bytes
         for i, lbl in enumerate(sub4): ws.write(3, bs + i, lbl, f_gb2)
     for bs in [17, 21]:
         for i, lbl in enumerate(sub4): ws.write(3, bs + i, lbl, f_gp2)
-    ws.write(3, 25, "Cts", f_gp2)
-    ws.write(3, 26, "Amount $", f_gb2)
-    ws.write(3, 27, "Amount $", f_gb2)
-    ws.write(3, 28, "Amount $", f_gp2)
+    ws.write(3, 25, "Cts", f_gp2); ws.write(3, 26, "Amount $", f_gb2); ws.write(3, 27, "Amount $", f_gb2); ws.write(3, 28, "Amount $", f_gp2)
     for i, lbl in enumerate(sub4): ws.write(3, 29 + i, lbl, f_gst)
     ws.write(3, 33, "$/Cts", f_ggr); ws.write(3, 34, "Amount $", f_ggr)
-    ws.write(3, 35, "P/L Amount $", f_ggr); ws.write(3, 36, "P/L %", f_ggr)
-    ws.write(3, 37, "Sale %", f_glg)
+    ws.write(3, 35, "P/L Amount $", f_ggr); ws.write(3, 36, "P/L %", f_ggr); ws.write(3, 37, "Sale %", f_glg)
 
     data_only = df_led[df_led["Handler"] != "Total"].reset_index(drop=True)
     for idx, r in data_only.iterrows():
@@ -771,502 +766,195 @@ def generate_ledger_excel_bytes(df_led: pd.DataFrame, month_label: str) -> bytes
 
 
 # ==============================================================================
-# OPTION 1: 100% FORMULA-BASED FULL WORKBOOK GENERATOR (NO TEMPLATE NEEDED!)
+# OPTION 2: MASTER EXCEL TEMPLATE INJECTOR (PRESERVES ALL 18 PIVOTS & 3 SLICERS)
 # ==============================================================================
-def _write_raw_sheet(wb, sheet_name: str, df: pd.DataFrame, cols: list, date_cols: set) -> int:
-    """Writes a clean raw data sheet and returns the last Excel row number (>=2)."""
-    ws = wb.add_worksheet(sheet_name)
-    f_hdr = wb.add_format({"font_name": "Century Gothic", "font_size": 10, "bold": True, "bg_color": "#1F4E78", "font_color": "#FFFFFF", "border": 1})
-    f_dt = wb.add_format({"font_name": "Century Gothic", "font_size": 9, "num_format": "yyyy-mm-dd"})
+def _col_letter(n: int) -> str:
+    res = ""
+    while n > 0:
+        n, rem = divmod(n - 1, 26)
+        res = chr(65 + rem) + res
+    return res
 
-    for ci, col in enumerate(cols):
-        ws.write(0, ci, col, f_hdr)
-        ws.set_column(ci, ci, 14)
 
-    if df.empty:
-        # Write 1 blank row so Excel SUMIFS ranges ($A$2:$A$2) stay 100% valid
-        for ci in range(len(cols)):
-            ws.write_blank(1, ci, None)
-        return 2
+def _to_excel_serial(val):
+    dt = pd.to_datetime(val, errors="coerce")
+    if pd.isna(dt):
+        return None
+    return (dt - pd.Timestamp("1899-12-30")).days
 
-    df_al = df.copy()
-    for c in cols:
-        if c not in df_al.columns:
-            df_al[c] = ""
-    df_al = df_al[cols]
 
-    for r_idx, row_vals in enumerate(df_al.values.tolist(), start=1):
+def _build_sheet_xml_with_data(orig_sheet_xml: str, df: pd.DataFrame, date_cols: set):
+    m_r1 = re.search(r'<row[^>]*r="1"[^>]*>.*?</row>', orig_sheet_xml, flags=re.DOTALL)
+    row1_xml = m_r1.group(0) if m_r1 else ""
+
+    m_r2 = re.search(r'<row[^>]*r="2"[^>]*>.*?</row>', orig_sheet_xml, flags=re.DOTALL)
+    col_styles = {}
+    if m_r2:
+        for c_tag in re.finditer(r'<c\s+r="([A-Z]+)2"[^>]*?s="(\d+)"', m_r2.group(0)):
+            col_styles[c_tag.group(1)] = c_tag.group(2)
+
+    ncols = len(df.columns)
+    col_letters = [_col_letter(i + 1) for i in range(ncols)]
+    col_names = list(df.columns)
+    spans = f"1:{ncols}"
+
+    rows_xml = [row1_xml]
+    values_matrix = df.values.tolist()
+
+    for r_offset, row_vals in enumerate(values_matrix):
+        r_num = r_offset + 2
+        cells = []
         for c_idx, val in enumerate(row_vals):
-            cname = cols[c_idx]
+            cl = col_letters[c_idx]
+            st_id = col_styles.get(cl, "")
+            s_attr = f' s="{st_id}"' if st_id else ""
+            cname = col_names[c_idx]
+
             if val is None or (isinstance(val, float) and np.isnan(val)) or str(val) in ("", "NaT", "nan", "None"):
-                continue
-            if cname in date_cols:
-                dt = pd.to_datetime(val, errors="coerce")
-                if pd.notna(dt):
-                    ws.write_datetime(r_idx, c_idx, dt.to_pydatetime(), f_dt)
+                cells.append(f'<c r="{cl}{r_num}"{s_attr}/>')
+            elif cname in date_cols:
+                serial = _to_excel_serial(val)
+                if serial is not None:
+                    cells.append(f'<c r="{cl}{r_num}"{s_attr}><v>{serial}</v></c>')
                 else:
-                    ws.write(r_idx, c_idx, str(val))
+                    cells.append(f'<c r="{cl}{r_num}"{s_attr} t="inlineStr"><is><t>{escape(str(val))}</t></is></c>')
             elif isinstance(val, (int, float, np.integer, np.floating)):
-                ws.write_number(r_idx, c_idx, float(val))
+                cells.append(f'<c r="{cl}{r_num}"{s_attr}><v>{val}</v></c>')
             else:
-                ws.write_string(r_idx, c_idx, str(val))
+                cells.append(f'<c r="{cl}{r_num}"{s_attr} t="inlineStr"><is><t>{escape(str(val))}</t></is></c>')
 
-    ws.autofilter(0, 0, len(df_al), len(cols) - 1)
-    ws.freeze_panes(1, 1)
-    return len(df_al) + 1
+        rows_xml.append(f'<row r="{r_num}" spans="{spans}">{"".join(cells)}</row>')
+
+    last_row = max(2, len(values_matrix) + 1)
+    new_sheet_data = f"<sheetData>{''.join(rows_xml)}</sheetData>"
+
+    updated_xml = re.sub(r"<sheetData>.*?</sheetData>", lambda _: new_sheet_data, orig_sheet_xml, flags=re.DOTALL)
+    last_col_ltr = col_letters[-1]
+    updated_xml = re.sub(
+        r'<dimension\s+ref="[^"]*"\s*/>',
+        f'<dimension ref="A1:{last_col_ltr}{last_row}"/>',
+        updated_xml,
+    )
+    return updated_xml, last_row
 
 
-def generate_full_formula_workbook(
+def _update_table_xml_ref(table_xml: str, last_col_ltr: str, last_row: int) -> str:
+    new_ref = f"A1:{last_col_ltr}{last_row}"
+    xml = re.sub(r'\bref="A1:[A-Z]+\d+"', f'ref="{new_ref}"', table_xml)
+    xml = re.sub(r'\s*totalsRowCount="1"', ' totalsRowShown="0"', xml)
+    return xml
+
+
+def _enable_pivot_refresh_on_load(pc_xml: str) -> str:
+    if 'refreshOnLoad=' in pc_xml:
+        return re.sub(r'refreshOnLoad="[^"]*"', 'refreshOnLoad="1"', pc_xml)
+    return pc_xml.replace("<pivotCacheDefinition ", '<pivotCacheDefinition refreshOnLoad="1" ', 1)
+
+
+def inject_into_master_template(
+    template_path: str,
     df_io: pd.DataFrame,
     df_reval: pd.DataFrame,
     df_wl: pd.DataFrame,
-    df_manual: pd.DataFrame,
-    active_month: str,
 ) -> bytes:
-    """
-    Option 1: Builds a complete 9-sheet Excel workbook from scratch with ZERO template.
-    Every summary/report sheet uses 100% LIVE Excel SUMIFS/COUNTIFS formulas!
-    """
-    output = io.BytesIO()
-    wb = xlsxwriter.Workbook(output, {"in_memory": True, "nan_inf_to_errors": True})
+    """Auto-fetches app merged data & injects into Master .xlsx preserving 18 Pivots & 3 Slicers."""
+    out_buf = io.BytesIO()
+    io_aligned = df_io[MASTER_IO_COLS].copy() if not df_io.empty else pd.DataFrame()
 
-    # Shared styles
-    bf = {"font_name": "Century Gothic", "font_size": 10}
-    bdr = {"border": 1, "border_color": "#808080"}
-
-    def mf(bg=None, fg="#000000", bold=False, align="right", nf=None, tb=1, bb=1):
-        d = {**bf, **bdr, "font_color": fg, "bold": bold, "align": align, "valign": "vcenter", "top": tb, "bottom": bb}
-        if bg: d["bg_color"] = bg
-        if nf: d["num_format"] = nf
-        return wb.add_format(d)
-
-    NF_I, NF_W, NF_P = "#,##0", "#,##0.00", "0.00%"
-    NF_C = '_($* #,##0.00_);_($* (#,##0.00);_($* "-"??_);_(@_)'
-
-    f_ban = wb.add_format({**bf, "font_size": 14, "bold": True, "font_color": "#FFFFFF", "bg_color": "#1F4E78", "align": "center", "valign": "vcenter"})
-    f_sub = wb.add_format({**bf, "font_size": 11, "bold": True, "font_color": "#1F4E78", "bg_color": "#D9E1F2", "align": "left", "valign": "vcenter", "border": 1})
-    f_hdr = mf("#4472C4", "#FFFFFF", True, "center")
-    f_txt = mf("#FFFFFF", "#1F4E78", True, "left")
-    f_num_i, f_num_w, f_num_c, f_num_p = mf("#FFFFFF", "#000000", False, "right", NF_I), mf("#FFFFFF", "#000000", False, "right", NF_W), mf("#FFFFFF", "#000000", False, "right", NF_C), mf("#FFFFFF", "#000000", False, "right", NF_P)
-    f_tot_t = mf("#D9E1F2", "#000000", True, "left", None, 2, 2)
-    f_tot_i, f_tot_w, f_tot_c, f_tot_p = mf("#D9E1F2", "#000000", True, "right", NF_I, 2, 2), mf("#D9E1F2", "#000000", True, "right", NF_W, 2, 2), mf("#D9E1F2", "#000000", True, "right", NF_C, 2, 2), mf("#D9E1F2", "#000000", True, "right", NF_P, 2, 2)
-    f_pos = wb.add_format({"bg_color": "#00B050", "font_color": "#FFFFFF", "bold": True})
-    f_neg = wb.add_format({"bg_color": "#FF0000", "font_color": "#FFFFFF", "bold": True})
-
-    # Prepare aligned DataFrames & exact row counts
-    reval_al = df_reval.copy() if not df_reval.empty else pd.DataFrame(columns=REVAL_COLS_26)
-    if not reval_al.empty:
-        if "Column1" in reval_al.columns and "Revaluation Date" not in reval_al.columns:
-            reval_al["Revaluation Date"] = reval_al["Column1"]
-        if "Cut_G" not in reval_al.columns: reval_al["Cut_G"] = reval_al.get("Cut", "")
-        if "Fluo" not in reval_al.columns: reval_al["Fluo"] = ""
-
-    io_lr = max(2, len(df_io) + 1)
-    rev_lr = max(2, len(reval_al) + 1)
-    wl_lr = max(2, len(df_wl) + 1)
-
-    IO = "'Inward & Outward Details'"
-    RV = "'Revaluation Details'"
-    WL = "'Weight Loss'"
-
-    # Handler list (ordered)
-    present_h = [h for h in df_io["Handler"].unique() if str(h).strip()] if not df_io.empty else []
-    handlers = [h for h in DEFAULT_HANDLERS if h in present_h] + [h for h in sorted(present_h) if h not in DEFAULT_HANDLERS]
-    if not handlers:
-        handlers = DEFAULT_HANDLERS.copy()
-
-    # Manual Expense / Interest maps for active month
-    exp_map, int_map = {}, {}
-    if not df_manual.empty:
-        mm = df_manual[df_manual["Month"] == active_month]
-        exp_map = mm.set_index("Handler")["Expense ($)"].to_dict()
-        int_map = mm.set_index("Handler")["Interest ($)"].to_dict()
-
-    # ==========================================================================
-    # SHEET 1: LEDGER (100% LIVE SUMIFS LINKED TO RAW DATA SHEETS)
-    # ==========================================================================
-    ws_led = wb.add_worksheet("Ledger")
-    ws_led.hide_gridlines(2)
-    f_h_col = mf("#D9E1F2", "#000000", True, "center")
-    f_gb1, f_gb2 = mf("#DDEBF7", "#1F4E78", True, "center"), mf("#5B9BD5", "#000000", True, "center")
-    f_gp1, f_gp2 = mf("#F8CBAD", "#9C0006", True, "center"), mf("#F4B084", "#000000", True, "center")
-    f_glb, f_gst = mf("#D9E1F2", "#1F4E78", True, "center"), mf("#8EA9DB", "#000000", True, "center")
-    f_ggr, f_glg = mf("#A9D08E", "#000000", True, "center"), mf("#C6E0B4", "#000000", True, "center")
-    f_b_i, f_b_w, f_b_c = mf("#EFF5FB", "#1F4E78", False, "right", NF_I), mf("#EFF5FB", "#1F4E78", False, "right", NF_W), mf("#EFF5FB", "#1F4E78", False, "right", NF_C)
-    f_p_i, f_p_w, f_p_c = mf("#FDF2EB", "#9C0006", False, "right", NF_I), mf("#FDF2EB", "#9C0006", False, "right", NF_W), mf("#FDF2EB", "#9C0006", False, "right", NF_C)
-    f_s_i, f_s_w, f_s_c = mf("#E8EEF8", "#1F4E78", False, "right", NF_I), mf("#E8EEF8", "#1F4E78", False, "right", NF_W), mf("#E8EEF8", "#1F4E78", False, "right", NF_C)
-    f_g_c, f_g_p = mf("#EDF6E8", "#000000", False, "right", NF_C), mf("#EDF6E8", "#000000", False, "right", NF_P)
-    f_th = mf("#5B9BD5", "#000000", True, "left", None, 2, 2)
-    f_tb_i, f_tb_w, f_tb_c = mf("#5B9BD5", "#000000", True, "right", NF_I, 2, 2), mf("#5B9BD5", "#000000", True, "right", NF_W, 2, 2), mf("#5B9BD5", "#000000", True, "right", NF_C, 2, 2)
-    f_tp_i, f_tp_w, f_tp_c = mf("#F4B084", "#9C0006", True, "right", NF_I, 2, 2), mf("#F4B084", "#9C0006", True, "right", NF_W, 2, 2), mf("#F4B084", "#9C0006", True, "right", NF_C, 2, 2)
-    f_ts_i, f_ts_w, f_ts_c = mf("#8EA9DB", "#000000", True, "right", NF_I, 2, 2), mf("#8EA9DB", "#000000", True, "right", NF_W, 2, 2), mf("#8EA9DB", "#000000", True, "right", NF_C, 2, 2)
-    f_tg_c, f_tg_p = mf("#A9D08E", "#000000", True, "right", NF_C, 2, 2), mf("#A9D08E", "#000000", True, "right", NF_P, 2, 2)
-
-    ws_led.set_row(1, 26)
-    ws_led.merge_range(1, 0, 1, 37, f"Ledger — {active_month} (100% Live SUMIFS Formulas)", f_ban)
-    ws_led.set_row(2, 22)
-    ws_led.write(2, 0, "", f_h_col)
-    for sc, ec, t, fm in [
-        (1, 4, "Opening", f_gb1), (5, 8, "Purchase", f_gb1), (9, 12, "New Inward", f_gb1), (13, 16, "Transfer (+)", f_gb1),
-        (17, 20, "Sales Invoice", f_gp1), (21, 24, "Transfer (-)", f_gp1),
-        (29, 32, "Closing (Effective)", f_gst), (33, 34, "Closing (Current)", f_ggr), (35, 36, "Actual P/L", f_ggr),
-    ]:
-        ws_led.merge_range(2, sc, 2, ec, t, fm)
-    ws_led.write(2, 25, "Weight Loss (-)", f_gp1); ws_led.write(2, 26, "Expense (+)", f_glb)
-    ws_led.write(2, 27, "Interest (+)", f_glb); ws_led.write(2, 28, "Stock Revaluation (+/-)", f_gp1)
-    ws_led.write(2, 37, "Sale %", f_glg)
-
-    ws_led.set_row(3, 20)
-    ws_led.write(3, 0, active_month, f_h_col)
-    sub4 = ["Pcs", "Weight", "$/Cts", "Amount $"]
-    for bs in [1, 5, 9, 13]:
-        for i, l in enumerate(sub4): ws_led.write(3, bs + i, l, f_gb2)
-    for bs in [17, 21]:
-        for i, l in enumerate(sub4): ws_led.write(3, bs + i, l, f_gp2)
-    ws_led.write(3, 25, "Cts", f_gp2); ws_led.write(3, 26, "Amount $", f_gb2); ws_led.write(3, 27, "Amount $", f_gb2); ws_led.write(3, 28, "Amount $", f_gp2)
-    for i, l in enumerate(sub4): ws_led.write(3, 29 + i, l, f_gst)
-    ws_led.write(3, 33, "$/Cts", f_ggr); ws_led.write(3, 34, "Amount $", f_ggr)
-    ws_led.write(3, 35, "P/L Amount $", f_ggr); ws_led.write(3, 36, "P/L %", f_ggr); ws_led.write(3, 37, "Sale %", f_glg)
-
-    def io_sumifs(sum_col, row_er, status_cell):
-        return f"=IFERROR(SUMIFS({IO}!${sum_col}$2:${sum_col}${io_lr},{IO}!$N$2:$N${io_lr},$A{row_er},{IO}!$R$2:$R${io_lr},$A$4,{IO}!$P$2:$P${io_lr},{status_cell}),0)"
-
-    for idx, h in enumerate(handlers):
-        ri = 4 + idx
-        er = ri + 1
-        ws_led.set_row(ri, 19)
-        ws_led.write(ri, 0, h, f_txt)
-
-        # Opening (B..E), Purchase (F..I), New Inward (J..M), Transfer (+) (N..Q)
-        for bs, hdr_ref in [(1, "B$3"), (5, "F$3"), (9, "J$3"), (13, "N$3")]:
-            c_wt = xlsxwriter.utility.xl_col_to_name(bs + 1)
-            c_am = xlsxwriter.utility.xl_col_to_name(bs + 3)
-            ws_led.write_formula(ri, bs,     io_sumifs("O", er, hdr_ref), f_b_i)
-            ws_led.write_formula(ri, bs + 1, io_sumifs("C", er, hdr_ref), f_b_w)
-            ws_led.write_formula(ri, bs + 2, f'=IFERROR({c_am}{er}/{c_wt}{er},"")', f_b_c)
-            ws_led.write_formula(ri, bs + 3, io_sumifs("K", er, hdr_ref), f_b_c)
-
-        # Sales Invoice (R..U), Transfer (-) (V..Y) — Amount from Col L (Sale/Sold Amount $)
-        for bs, hdr_ref in [(17, "R$3"), (21, "V$3")]:
-            c_wt = xlsxwriter.utility.xl_col_to_name(bs + 1)
-            c_am = xlsxwriter.utility.xl_col_to_name(bs + 3)
-            ws_led.write_formula(ri, bs,     io_sumifs("O", er, hdr_ref), f_p_i)
-            ws_led.write_formula(ri, bs + 1, io_sumifs("C", er, hdr_ref), f_p_w)
-            ws_led.write_formula(ri, bs + 2, f'=IFERROR({c_am}{er}/{c_wt}{er},"")', f_p_c)
-            ws_led.write_formula(ri, bs + 3, io_sumifs("L", er, hdr_ref), f_p_c)
-
-        # Weight Loss (Z), Expense (AA), Interest (AB), Revaluation (AC)
-        ws_led.write_formula(ri, 25, f"=IFERROR(SUMIFS({WL}!$U$2:$U${wl_lr},{WL}!$Y$2:$Y${wl_lr},$A$4,{WL}!$X$2:$X${wl_lr},$A{er}),0)", f_p_w)
-        ws_led.write_number(ri, 26, float(exp_map.get(h, 0.0)), f_b_c)
-        ws_led.write_number(ri, 27, float(int_map.get(h, 0.0)), f_b_c)
-        ws_led.write_formula(ri, 28, f"=IFERROR(SUMIFS({RV}!$N$2:$N${rev_lr},{RV}!$C$2:$C${rev_lr},$A{er},{RV}!$A$2:$A${rev_lr},$A$4),0)", f_p_c)
-
-        # Closing Effective (AD..AG)
-        ws_led.write_formula(ri, 29, f"=IFERROR(B{er}+F{er}+J{er}+N{er}-R{er}-V{er},0)", f_s_i)
-        ws_led.write_formula(ri, 30, f"=IFERROR(C{er}+G{er}+K{er}+O{er}-S{er}-W{er}-Z{er},0)", f_s_w)
-        ws_led.write_formula(ri, 31, f'=IFERROR(AG{er}/AE{er},"")', f_s_c)
-        ws_led.write_formula(ri, 32, f"=IFERROR(E{er}+I{er}+M{er}+Q{er}-U{er}-Y{er}-AA{er}+AB{er},0)", f_s_c)
-
-        # Closing Current (AH..AI) linked via Cl. Month (Col S)
-        ws_led.write_formula(ri, 33, f'=IFERROR(AI{er}/AE{er},"")', f_g_c)
-        ws_led.write_formula(ri, 34, f"=IFERROR(SUMIFS({IO}!$K$2:$K${io_lr},{IO}!$S$2:$S${io_lr},$A$4,{IO}!$N$2:$N${io_lr},$A{er},{IO}!$P$2:$P${io_lr},$B$3),0)", f_g_c)
-
-        # Actual P/L & Sale % (AJ..AL)
-        ws_led.write_formula(ri, 35, f"=IF(AI{er}>0,IFERROR(AI{er}-AG{er},0),0)", f_g_c)
-        ws_led.write_formula(ri, 36, f"=IFERROR(ROUND(AJ{er}/AI{er},4),0)", f_g_p)
-        ws_led.write_formula(ri, 37, f"=IFERROR((U{er}+Y{er})/(E{er}+I{er}+M{er}+Q{er}),0)", f_g_p)
-
-    # Ledger Total Row
-    l_last = 4 + len(handlers)
-    ti = 4 + len(handlers)
-    tr = ti + 1
-    ws_led.set_row(ti, 21)
-    ws_led.write(ti, 0, "Total", f_th)
-    for ci, cl, fm in [
-        (1, "B", f_tb_i), (2, "C", f_tb_w), (4, "E", f_tb_c), (5, "F", f_tb_i), (6, "G", f_tb_w), (8, "I", f_tb_c),
-        (9, "J", f_tb_i), (10, "K", f_tb_w), (12, "M", f_tb_c), (13, "N", f_tb_i), (14, "O", f_tb_w), (16, "Q", f_tb_c),
-        (17, "R", f_tp_i), (18, "S", f_tp_w), (20, "U", f_tp_c), (21, "V", f_tp_i), (22, "W", f_tp_w), (24, "Y", f_tp_c),
-        (25, "Z", f_tp_w), (26, "AA", f_tb_c), (27, "AB", f_tb_c), (28, "AC", f_tp_c),
-        (29, "AD", f_ts_i), (30, "AE", f_ts_w), (32, "AG", f_ts_c), (34, "AI", f_tg_c), (35, "AJ", f_tg_c),
-    ]:
-        ws_led.write_formula(ti, ci, f"=SUM({cl}5:{cl}{l_last})", fm)
-    for ci, nc, dc, fm in [
-        (3, "E", "C", f_tb_c), (7, "I", "G", f_tb_c), (11, "M", "K", f_tb_c), (15, "Q", "O", f_tb_c),
-        (19, "U", "S", f_tp_c), (23, "Y", "W", f_tp_c), (31, "AG", "AE", f_ts_c), (33, "AI", "AE", f_tg_c),
-    ]:
-        ws_led.write_formula(ti, ci, f'=IFERROR({nc}{tr}/{dc}{tr},"")', fm)
-    ws_led.write_formula(ti, 36, f"=IFERROR(ROUND(AJ{tr}/AI{tr},4),0)", f_tg_p)
-    ws_led.write_formula(ti, 37, f"=IFERROR((U{tr}+Y{tr})/(E{tr}+I{tr}+M{tr}+Q{tr}),0)", f_tg_p)
-    ws_led.conditional_format(4, 36, ti, 36, {"type": "cell", "criteria": ">", "value": 0, "format": f_pos})
-    ws_led.conditional_format(4, 36, ti, 36, {"type": "cell", "criteria": "<", "value": 0, "format": f_neg})
-    ws_led.set_column(0, 0, 24)
-    for c in range(1, 38):
-        ws_led.set_column(c, c, 9 if c in [1, 5, 9, 13, 17, 21, 29] else (11 if c in [2, 6, 10, 14, 18, 22, 25, 30, 36, 37] else (13 if c in [3, 7, 11, 15, 19, 23, 31, 33] else 16)))
-    ws_led.freeze_panes(4, 1)
-
-    # ==========================================================================
-    # SHEET 2: GOODS IN-OUT SUMMARY (12 MONTHS LIVE SUMIFS)
-    # ==========================================================================
-    ws_gio = wb.add_worksheet("Goods In-Out Summary")
-    ws_gio.hide_gridlines(2)
-    ws_gio.set_row(1, 25)
-    ws_gio.merge_range(1, 0, 1, 16, "Goods In-Out Summary (Live Monthly Movement)", f_ban)
-    ws_gio.set_row(2, 20)
-    ws_gio.write(2, 0, "Month", f_hdr)
-    ws_gio.merge_range(2, 1, 2, 3, "Opening", f_gb1)
-    ws_gio.merge_range(2, 4, 2, 6, "Inward", f_gb1)
-    ws_gio.merge_range(2, 7, 2, 11, "Outward", f_gp1)
-    ws_gio.merge_range(2, 12, 2, 14, "Balance", f_gst)
-    ws_gio.merge_range(2, 15, 2, 16, "Current Stock", f_ggr)
-
-    gio_sub = ["Month", "Pcs", "Weight", "Cost Amt $", "Pcs", "Weight", "Cost Amt $",
-               "Pcs", "Weight", "Cost Amt $", "Sold Amt $", "P/L $", "Pcs", "Weight", "Cost Amt $", "Cost Amt $", "P/L %"]
-    for ci, lbl in enumerate(gio_sub):
-        ws_gio.write(3, ci, lbl, f_hdr)
-
-    for idx, m in enumerate(MONTHS_LIST):
-        ri = 4 + idx
-        er = ri + 1
-        ws_gio.write(ri, 0, m, f_txt)
-        # Opening (Status Type = "Opening")
-        ws_gio.write_formula(ri, 1, f'=IFERROR(SUMIFS({IO}!$O$2:$O${io_lr},{IO}!$R$2:$R${io_lr},$A{er},{IO}!$Q$2:$Q${io_lr},"Opening"),0)', f_num_i)
-        ws_gio.write_formula(ri, 2, f'=IFERROR(SUMIFS({IO}!$C$2:$C${io_lr},{IO}!$R$2:$R${io_lr},$A{er},{IO}!$Q$2:$Q${io_lr},"Opening"),0)', f_num_w)
-        ws_gio.write_formula(ri, 3, f'=IFERROR(SUMIFS({IO}!$K$2:$K${io_lr},{IO}!$R$2:$R${io_lr},$A{er},{IO}!$Q$2:$Q${io_lr},"Opening"),0)', f_num_c)
-        # Inward (Status Type = "Inward")
-        ws_gio.write_formula(ri, 4, f'=IFERROR(SUMIFS({IO}!$O$2:$O${io_lr},{IO}!$R$2:$R${io_lr},$A{er},{IO}!$Q$2:$Q${io_lr},"Inward"),0)', f_num_i)
-        ws_gio.write_formula(ri, 5, f'=IFERROR(SUMIFS({IO}!$C$2:$C${io_lr},{IO}!$R$2:$R${io_lr},$A{er},{IO}!$Q$2:$Q${io_lr},"Inward"),0)', f_num_w)
-        ws_gio.write_formula(ri, 6, f'=IFERROR(SUMIFS({IO}!$K$2:$K${io_lr},{IO}!$R$2:$R${io_lr},$A{er},{IO}!$Q$2:$Q${io_lr},"Inward"),0)', f_num_c)
-        # Outward (Status Type = "Outward")
-        ws_gio.write_formula(ri, 7,  f'=IFERROR(SUMIFS({IO}!$O$2:$O${io_lr},{IO}!$R$2:$R${io_lr},$A{er},{IO}!$Q$2:$Q${io_lr},"Outward"),0)', f_num_i)
-        ws_gio.write_formula(ri, 8,  f'=IFERROR(SUMIFS({IO}!$C$2:$C${io_lr},{IO}!$R$2:$R${io_lr},$A{er},{IO}!$Q$2:$Q${io_lr},"Outward"),0)', f_num_w)
-        ws_gio.write_formula(ri, 9,  f'=IFERROR(SUMIFS({IO}!$K$2:$K${io_lr},{IO}!$R$2:$R${io_lr},$A{er},{IO}!$Q$2:$Q${io_lr},"Outward"),0)', f_num_c)
-        ws_gio.write_formula(ri, 10, f'=IFERROR(SUMIFS({IO}!$L$2:$L${io_lr},{IO}!$R$2:$R${io_lr},$A{er},{IO}!$Q$2:$Q${io_lr},"Outward"),0)', f_num_c)
-        ws_gio.write_formula(ri, 11, f"=K{er}-J{er}", f_num_c)
-        # Balance
-        ws_gio.write_formula(ri, 12, f"=B{er}+E{er}-H{er}", f_num_i)
-        ws_gio.write_formula(ri, 13, f"=C{er}+F{er}-I{er}", f_num_w)
-        ws_gio.write_formula(ri, 14, f"=D{er}+G{er}-J{er}", f_num_c)
-        # Current Stock (Next Month Opening where Cl. Month == A{er})
-        ws_gio.write_formula(ri, 15, f'=IFERROR(SUMIFS({IO}!$K$2:$K${io_lr},{IO}!$S$2:$S${io_lr},$A{er},{IO}!$P$2:$P${io_lr},"Opening"),0)', f_num_c)
-        ws_gio.write_formula(ri, 16, f"=IFERROR(L{er}/J{er},0)", f_num_p)
-
-    ws_gio.set_column(0, 0, 15)
-    for c in range(1, 17): ws_gio.set_column(c, c, 14)
-    ws_gio.freeze_panes(4, 1)
-
-    # ==========================================================================
-    # SHEET 3: TOTAL STOCK.REVALUATION (HANDLER-WISE P/L VS REVALUATION)
-    # ==========================================================================
-    ws_tsr = wb.add_worksheet("TOTAL STOCK.REVALUATION")
-    ws_tsr.hide_gridlines(2)
-    ws_tsr.set_row(1, 25)
-    ws_tsr.merge_range(1, 0, 1, 10, f"TOTAL STOCK & REVALUATION IMPACT — {active_month}", f_ban)
-    tsr_hdrs = [
-        "Handler", "Pcs", "Weight", "Cost Amount $", "Sold Amount $",
-        "P/L Amount $", "P/L %", "Stock Revaluation (+/-) $",
-        "Profit Margin Impact %", "P/L Comp With S.REV $", "Net P/L %"
+    reval_cols_26 = [
+        "Month", "Revaluation Date", "Handler", "Stone ID", "Dia. Cts",
+        "Cost Rap$", "Cost Disc%", "Cost $/Cts", "Cost Amount$",
+        "New Cost Rap$", "New Cost Disc%", "New Cost $/Cts", "New Cost Amount$",
+        "PL Amount$", "PL Percentage", "Stone Age", "Interest Free Days",
+        "Colour", "Clarity", "Size Group", "Shape Group", "Shape", "Cut",
+        "Cut_G", "Fluo", "Size"
     ]
-    for ci, lbl in enumerate(tsr_hdrs):
-        ws_tsr.write(3, ci, lbl, f_hdr)
+    reval_aligned = pd.DataFrame()
+    if not df_reval.empty:
+        reval_aligned = df_reval.copy()
+        if "Column1" in reval_aligned.columns and "Revaluation Date" not in reval_aligned.columns:
+            reval_aligned["Revaluation Date"] = reval_aligned["Column1"]
+        if "Cut_G" not in reval_aligned.columns:
+            reval_aligned["Cut_G"] = reval_aligned.get("Cut", "")
+        if "Fluo" not in reval_aligned.columns:
+            reval_aligned["Fluo"] = ""
+        for c in reval_cols_26:
+            if c not in reval_aligned.columns:
+                reval_aligned[c] = ""
+        reval_aligned = reval_aligned[reval_cols_26]
 
-    for idx, h in enumerate(handlers):
-        ri = 4 + idx
-        er = ri + 1
-        ws_tsr.write(ri, 0, h, f_txt)
-        ws_tsr.write_formula(ri, 1, f'=IFERROR(SUMIFS({IO}!$O$2:$O${io_lr},{IO}!$N$2:$N${io_lr},$A{er},{IO}!$R$2:$R${io_lr},"{active_month}",{IO}!$Q$2:$Q${io_lr},"Outward"),0)', f_num_i)
-        ws_tsr.write_formula(ri, 2, f'=IFERROR(SUMIFS({IO}!$C$2:$C${io_lr},{IO}!$N$2:$N${io_lr},$A{er},{IO}!$R$2:$R${io_lr},"{active_month}",{IO}!$Q$2:$Q${io_lr},"Outward"),0)', f_num_w)
-        ws_tsr.write_formula(ri, 3, f'=IFERROR(SUMIFS({IO}!$K$2:$K${io_lr},{IO}!$N$2:$N${io_lr},$A{er},{IO}!$R$2:$R${io_lr},"{active_month}",{IO}!$Q$2:$Q${io_lr},"Outward"),0)', f_num_c)
-        ws_tsr.write_formula(ri, 4, f'=IFERROR(SUMIFS({IO}!$L$2:$L${io_lr},{IO}!$N$2:$N${io_lr},$A{er},{IO}!$R$2:$R${io_lr},"{active_month}",{IO}!$Q$2:$Q${io_lr},"Outward"),0)', f_num_c)
-        ws_tsr.write_formula(ri, 5, f"=E{er}-D{er}", f_num_c)
-        ws_tsr.write_formula(ri, 6, f"=IFERROR(F{er}/D{er},0)", f_num_p)
-        ws_tsr.write_formula(ri, 7, f'=IFERROR(SUMIFS({RV}!$N$2:$N${rev_lr},{RV}!$C$2:$C${rev_lr},$A{er},{RV}!$A$2:$A${rev_lr},"{active_month}"),0)', f_num_c)
-        ws_tsr.write_formula(ri, 8, f"=IFERROR(H{er}/E{er},0)", f_num_p)
-        ws_tsr.write_formula(ri, 9, f"=F{er}+H{er}", f_num_c)
-        ws_tsr.write_formula(ri, 10, f"=IFERROR(J{er}/E{er},0)", f_num_p)
-
-    t_ri = 4 + len(handlers)
-    t_er = t_ri + 1
-    ws_tsr.write(t_ri, 0, "Total", f_tot_t)
-    for ci, cl, fm in [(1, "B", f_tot_i), (2, "C", f_tot_w), (3, "D", f_tot_c), (4, "E", f_tot_c), (5, "F", f_tot_c), (7, "H", f_tot_c), (9, "J", f_tot_c)]:
-        ws_tsr.write_formula(t_ri, ci, f"=SUM({cl}5:{cl}{t_ri})", fm)
-    ws_tsr.write_formula(t_ri, 6, f"=IFERROR(F{t_er}/D{t_er},0)", f_tot_p)
-    ws_tsr.write_formula(t_ri, 8, f"=IFERROR(H{t_er}/E{t_er},0)", f_tot_p)
-    ws_tsr.write_formula(t_ri, 10, f"=IFERROR(J{t_er}/E{t_er},0)", f_tot_p)
-    ws_tsr.conditional_format(4, 10, t_ri, 10, {"type": "cell", "criteria": ">", "value": 0, "format": f_pos})
-    ws_tsr.conditional_format(4, 10, t_ri, 10, {"type": "cell", "criteria": "<", "value": 0, "format": f_neg})
-    ws_tsr.set_column(0, 0, 24)
-    for c in range(1, 11): ws_tsr.set_column(c, c, 16)
-
-    # ==========================================================================
-    # SHEET 4: STOCK SUMMARY (MULTI-BLOCK LIVE SUMIFS REPLACING PIVOTS)
-    # ==========================================================================
-    ws_ss = wb.add_worksheet("Stock Summary")
-    ws_ss.hide_gridlines(2)
-    ws_ss.set_row(1, 25)
-    ws_ss.merge_range(1, 0, 1, 16, f"Stock Summary — Closing of {active_month} (100% Live Formulas)", f_ban)
-
-    # Determine whether closing stock exists (Cl. Month == active_month), else fallback to Opening of active_month
-    has_closing = (not df_io.empty) and ((df_io["Cl. Month"] == active_month) & (df_io["Status"] == "Opening")).any()
-    stk_month_col = "S" if has_closing else "R"
-    stk_subset = df_io[(df_io["Cl. Month" if has_closing else "Month"] == active_month) & (df_io["Status"] == "Opening")] if not df_io.empty else pd.DataFrame()
-
-    def write_summary_block(ws, start_row, start_col, title, group_col_name, io_col_ltr, items):
-        ws.merge_range(start_row, start_col, start_row, start_col + 4, title, f_sub)
-        for i, h_lbl in enumerate([group_col_name, "Stones", "Weight", "$ / Cts", "Amount $"]):
-            ws.write(start_row + 1, start_col + i, h_lbl, f_hdr)
-        first_er = start_row + 3
-        c_lbl = xlsxwriter.utility.xl_col_to_name(start_col)
-        c_wt = xlsxwriter.utility.xl_col_to_name(start_col + 2)
-        c_am = xlsxwriter.utility.xl_col_to_name(start_col + 4)
-
-        for idx, item in enumerate(items):
-            r_i = start_row + 2 + idx
-            er = r_i + 1
-            ws.write(r_i, start_col, item, f_txt)
-            ws.write_formula(r_i, start_col + 1, f'=IFERROR(SUMIFS({IO}!$O$2:$O${io_lr},{IO}!${io_col_ltr}$2:${io_col_ltr}${io_lr},{c_lbl}{er},{IO}!${stk_month_col}$2:${stk_month_col}${io_lr},"{active_month}",{IO}!$P$2:$P${io_lr},"Opening"),0)', f_num_i)
-            ws.write_formula(r_i, start_col + 2, f'=IFERROR(SUMIFS({IO}!$C$2:$C${io_lr},{IO}!${io_col_ltr}$2:${io_col_ltr}${io_lr},{c_lbl}{er},{IO}!${stk_month_col}$2:${stk_month_col}${io_lr},"{active_month}",{IO}!$P$2:$P${io_lr},"Opening"),0)', f_num_w)
-            ws.write_formula(r_i, start_col + 3, f'=IFERROR({c_am}{er}/{c_wt}{er},0)', f_num_c)
-            ws.write_formula(r_i, start_col + 4, f'=IFERROR(SUMIFS({IO}!$K$2:$K${io_lr},{IO}!${io_col_ltr}$2:${io_col_ltr}${io_lr},{c_lbl}{er},{IO}!${stk_month_col}$2:${stk_month_col}${io_lr},"{active_month}",{IO}!$P$2:$P${io_lr},"Opening"),0)', f_num_c)
-
-        tot_r = start_row + 2 + len(items)
-        tot_er = tot_r + 1
-        last_er = tot_r
-        ws.write(tot_r, start_col, "Total", f_tot_t)
-        c_st = xlsxwriter.utility.xl_col_to_name(start_col + 1)
-        ws.write_formula(tot_r, start_col + 1, f"=SUM({c_st}{first_er}:{c_st}{last_er})", f_tot_i)
-        ws.write_formula(tot_r, start_col + 2, f"=SUM({c_wt}{first_er}:{c_wt}{last_er})", f_tot_w)
-        ws.write_formula(tot_r, start_col + 3, f"=IFERROR({c_am}{tot_er}/{c_wt}{tot_er},0)", f_tot_c)
-        ws.write_formula(tot_r, start_col + 4, f"=SUM({c_am}{first_er}:{c_am}{last_er})", f_tot_c)
-        return tot_r + 3
-
-    def top_vals(col_name, fallback):
-        if stk_subset.empty or col_name not in stk_subset.columns:
-            return fallback
-        vals = [v for v in stk_subset[col_name].dropna().astype(str).unique().tolist() if v.strip()]
-        return sorted(vals)[:20] if vals else fallback
-
-    # Left Column Blocks (Col A..E): Handler, Shape
-    r_next = write_summary_block(ws_ss, 3, 0, "Handler Wise Stock", "Handler", "N", handlers)
-    write_summary_block(ws_ss, r_next, 0, "Shape Wise Stock", "Shape", "B", top_vals("Shape", ["RBC", "Oval", "Pear", "Emerald"]))
-    # Middle Column Blocks (Col G..K): Color, Cut Group
-    r_mid = write_summary_block(ws_ss, 3, 6, "Color Wise Stock", "Color", "D", top_vals("Color", ["D", "E", "F", "G", "H", "I", "J"]))
-    write_summary_block(ws_ss, r_mid, 6, "Cut Group Wise Stock", "Cut Group", "T", top_vals("Cut Group", ["3EX", "EX", "VG", "-"]))
-    # Right Column Blocks (Col M..Q): Clarity, Size
-    r_rgt = write_summary_block(ws_ss, 3, 12, "Clarity Wise Stock", "Clarity", "E", top_vals("Clarity", ["IF", "VVS1", "VVS2", "VS1", "VS2", "SI1", "SI2"]))
-    write_summary_block(ws_ss, r_rgt, 12, "Size Wise Stock", "Size", "U", top_vals("Size", ["0.18 UP", "0.30 UP", "0.50 UP", "1.00 UP"]))
-
-    for base_c in [0, 6, 12]:
-        ws_ss.set_column(base_c, base_c, 22)
-        ws_ss.set_column(base_c + 1, base_c + 2, 11)
-        ws_ss.set_column(base_c + 3, base_c + 4, 15)
-        ws_ss.set_column(base_c + 5, base_c + 5, 3)
-
-    # ==========================================================================
-    # SHEET 5: REVALUATION BREAKUP (LIVE SUMIFS / COUNTIFS)
-    # ==========================================================================
-    ws_rb = wb.add_worksheet("Revaluation Breakup")
-    ws_rb.hide_gridlines(2)
-    ws_rb.set_row(1, 25)
-    ws_rb.merge_range(1, 0, 1, 6, f"Stock Revaluation Breakup — {active_month}", f_ban)
-    rb_hdrs = ["Handler", "Stones", "Dia. Cts", "Old Cost Amt $", "New Cost Amt $", "PL Amount $", "PL %"]
-    for ci, lbl in enumerate(rb_hdrs):
-        ws_rb.write(3, ci, lbl, f_hdr)
-
-    for idx, h in enumerate(handlers):
-        ri = 4 + idx
-        er = ri + 1
-        ws_rb.write(ri, 0, h, f_txt)
-        ws_rb.write_formula(ri, 1, f'=IFERROR(COUNTIFS({RV}!$C$2:$C${rev_lr},$A{er},{RV}!$A$2:$A${rev_lr},"{active_month}"),0)', f_num_i)
-        ws_rb.write_formula(ri, 2, f'=IFERROR(SUMIFS({RV}!$E$2:$E${rev_lr},{RV}!$C$2:$C${rev_lr},$A{er},{RV}!$A$2:$A${rev_lr},"{active_month}"),0)', f_num_w)
-        ws_rb.write_formula(ri, 3, f'=IFERROR(SUMIFS({RV}!$I$2:$I${rev_lr},{RV}!$C$2:$C${rev_lr},$A{er},{RV}!$A$2:$A${rev_lr},"{active_month}"),0)', f_num_c)
-        ws_rb.write_formula(ri, 4, f'=IFERROR(SUMIFS({RV}!$M$2:$M${rev_lr},{RV}!$C$2:$C${rev_lr},$A{er},{RV}!$A$2:$A${rev_lr},"{active_month}"),0)', f_num_c)
-        ws_rb.write_formula(ri, 5, f'=IFERROR(SUMIFS({RV}!$N$2:$N${rev_lr},{RV}!$C$2:$C${rev_lr},$A{er},{RV}!$A$2:$A${rev_lr},"{active_month}"),0)', f_num_c)
-        ws_rb.write_formula(ri, 6, f"=IFERROR(F{er}/D{er},0)", f_num_p)
-
-    rb_t = 4 + len(handlers)
-    rb_er = rb_t + 1
-    ws_rb.write(rb_t, 0, "Total", f_tot_t)
-    for ci, cl, fm in [(1, "B", f_tot_i), (2, "C", f_tot_w), (3, "D", f_tot_c), (4, "E", f_tot_c), (5, "F", f_tot_c)]:
-        ws_rb.write_formula(rb_t, ci, f"=SUM({cl}5:{cl}{rb_t})", fm)
-    ws_rb.write_formula(rb_t, 6, f"=IFERROR(F{rb_er}/D{rb_er},0)", f_tot_p)
-    ws_rb.set_column(0, 0, 24)
-    for c in range(1, 7): ws_rb.set_column(c, c, 16)
-
-    # ==========================================================================
-    # SHEET 6: Y-O-Y COMPARISON (HISTORICAL + LIVE 2026-27)
-    # ==========================================================================
-    ws_yoy = wb.add_worksheet("Y-O-Y Comparison")
-    ws_yoy.hide_gridlines(2)
-    ws_yoy.set_row(1, 25)
-    ws_yoy.merge_range(1, 0, 1, 15, "Inventory Movement Comparison (Y-O-Y)", f_ban)
-    yoy_hdrs = [
-        "Year", "Op. Stone", "Op. Carat", "Op. Amount $",
-        "Inw. Stone", "Inw. Carat", "Inw. Amount $",
-        "Out. Stone", "Out. Carat", "Out. Amount $",
-        "Bal. Stone", "Bal. Carat", "Bal. Amount $",
-        "Per Day Sale $", "Days to Sale", "Month to Sale"
+    wl_cols_25 = [
+        "Loss Date", "Stone #", "Shape", "Color", "Clarity", "Cut", "Pol.",
+        "Sym.", "Flu.", "W Loss Type", "Old Rap $", "Old Cts.", "Old Dis%",
+        "Old $/Cts", "Old Amt $", "New Rap $", "New Cts.", "New Dis%",
+        "New $/Cts", "New Amt $", "Loss Cts.", "Diff Dis%", "Diff $/Cts",
+        "Handler", "Month"
     ]
-    for ci, lbl in enumerate(yoy_hdrs):
-        ws_yoy.write(3, ci, lbl, f_hdr)
+    wl_aligned = pd.DataFrame()
+    if not df_wl.empty:
+        wl_aligned = df_wl.copy()
+        for c in wl_cols_25:
+            if c not in wl_aligned.columns:
+                wl_aligned[c] = ""
+        wl_aligned = wl_aligned[wl_cols_25]
 
-    hist_yoy = [
-        ("2018-19", 41696, 18194.51, 46174745.35, 80877, 36062.93, 91786212.98, 91084, 40668.75, 105506256.95, 365),
-        ("2019-20", 31489, 13588.24, 33011741.21, 72857, 38474.74, 101741657.00, 73333, 35090.05, 89845536.38, 366),
-        ("2020-21", 31013, 16970.93, 46831108.51, 111649, 55531.55, 159580551.12, 103784, 53596.98, 156785667.47, 365),
-    ]
-    for idx, row_h in enumerate(hist_yoy):
-        ri = 4 + idx
-        er = ri + 1
-        yr, op_p, op_w, op_a, in_p, in_w, in_a, ou_p, ou_w, ou_a, days = row_h
-        ws_yoy.write(ri, 0, yr, f_txt)
-        ws_yoy.write_number(ri, 1, op_p, f_num_i); ws_yoy.write_number(ri, 2, op_w, f_num_w); ws_yoy.write_number(ri, 3, op_a, f_num_c)
-        ws_yoy.write_number(ri, 4, in_p, f_num_i); ws_yoy.write_number(ri, 5, in_w, f_num_w); ws_yoy.write_number(ri, 6, in_a, f_num_c)
-        ws_yoy.write_number(ri, 7, ou_p, f_num_i); ws_yoy.write_number(ri, 8, ou_w, f_num_w); ws_yoy.write_number(ri, 9, ou_a, f_num_c)
-        ws_yoy.write_formula(ri, 10, f"=B{er}+E{er}-H{er}", f_num_i)
-        ws_yoy.write_formula(ri, 11, f"=C{er}+F{er}-I{er}", f_num_w)
-        ws_yoy.write_formula(ri, 12, f"=D{er}+G{er}-J{er}", f_num_c)
-        ws_yoy.write_formula(ri, 13, f"=IFERROR(J{er}/{days},0)", f_num_c)
-        ws_yoy.write_formula(ri, 14, f"=IFERROR(M{er}/N{er},0)", f_num_w)
-        ws_yoy.write_formula(ri, 15, f"=IFERROR(O{er}/30.42,0)", f_num_w)
+    table_updates = {}
 
-    # Live 2026-27 row linked to Inward & Outward Details
-    cur_ri = 4 + len(hist_yoy)
-    cur_er = cur_ri + 1
-    ws_yoy.write(cur_ri, 0, "2026-27 (Live)", f_txt)
-    ws_yoy.write_formula(cur_ri, 1, f'=IFERROR(SUMIFS({IO}!$O$2:$O${io_lr},{IO}!$R$2:$R${io_lr},"Nov\'2026-27",{IO}!$Q$2:$Q${io_lr},"Opening"),0)', f_num_i)
-    ws_yoy.write_formula(cur_ri, 2, f'=IFERROR(SUMIFS({IO}!$C$2:$C${io_lr},{IO}!$R$2:$R${io_lr},"Nov\'2026-27",{IO}!$Q$2:$Q${io_lr},"Opening"),0)', f_num_w)
-    ws_yoy.write_formula(cur_ri, 3, f'=IFERROR(SUMIFS({IO}!$K$2:$K${io_lr},{IO}!$R$2:$R${io_lr},"Nov\'2026-27",{IO}!$Q$2:$Q${io_lr},"Opening"),0)', f_num_c)
-    ws_yoy.write_formula(cur_ri, 4, f'=IFERROR(SUMIFS({IO}!$O$2:$O${io_lr},{IO}!$Q$2:$Q${io_lr},"Inward"),0)', f_num_i)
-    ws_yoy.write_formula(cur_ri, 5, f'=IFERROR(SUMIFS({IO}!$C$2:$C${io_lr},{IO}!$Q$2:$Q${io_lr},"Inward"),0)', f_num_w)
-    ws_yoy.write_formula(cur_ri, 6, f'=IFERROR(SUMIFS({IO}!$K$2:$K${io_lr},{IO}!$Q$2:$Q${io_lr},"Inward"),0)', f_num_c)
-    ws_yoy.write_formula(cur_ri, 7, f'=IFERROR(SUMIFS({IO}!$O$2:$O${io_lr},{IO}!$Q$2:$Q${io_lr},"Outward"),0)', f_num_i)
-    ws_yoy.write_formula(cur_ri, 8, f'=IFERROR(SUMIFS({IO}!$C$2:$C${io_lr},{IO}!$Q$2:$Q${io_lr},"Outward"),0)', f_num_w)
-    ws_yoy.write_formula(cur_ri, 9, f'=IFERROR(SUMIFS({IO}!$L$2:$L${io_lr},{IO}!$Q$2:$Q${io_lr},"Outward"),0)', f_num_c)
-    ws_yoy.write_formula(cur_ri, 10, f"=B{cur_er}+E{cur_er}-H{cur_er}", f_num_i)
-    ws_yoy.write_formula(cur_ri, 11, f"=C{cur_er}+F{cur_er}-I{cur_er}", f_num_w)
-    ws_yoy.write_formula(cur_ri, 12, f"=D{cur_er}+G{cur_er}-J{cur_er}", f_num_c)
-    ws_yoy.write_formula(cur_ri, 13, f"=IFERROR(J{cur_er}/30,0)", f_num_c)
-    ws_yoy.write_formula(cur_ri, 14, f"=IFERROR(M{cur_er}/N{cur_er},0)", f_num_w)
-    ws_yoy.write_formula(cur_ri, 15, f"=IFERROR(O{cur_er}/30.42,0)", f_num_w)
-    ws_yoy.set_column(0, 0, 16)
-    for c in range(1, 16): ws_yoy.set_column(c, c, 15)
+    with zipfile.ZipFile(template_path, "r") as zin, zipfile.ZipFile(out_buf, "w", zipfile.ZIP_DEFLATED) as zout:
+        sheet_replacements = {}
 
-    # ==========================================================================
-    # SHEETS 7, 8, 9: RAW DATA SHEETS (SOURCE FOR ALL LIVE FORMULAS ABOVE)
-    # ==========================================================================
-    _write_raw_sheet(wb, "Inward & Outward Details", df_io, MASTER_IO_COLS, {"Date"})
-    _write_raw_sheet(wb, "Revaluation Details", reval_al, REVAL_COLS_26, {"Revaluation Date"})
-    _write_raw_sheet(wb, "Weight Loss", df_wl, WL_COLS_25, {"Loss Date"})
+        if not io_aligned.empty and "xl/worksheets/sheet5.xml" in zin.namelist():
+            xml_new, lr = _build_sheet_xml_with_data(
+                zin.read("xl/worksheets/sheet5.xml").decode("utf-8"),
+                io_aligned,
+                date_cols={"Date"},
+            )
+            sheet_replacements["xl/worksheets/sheet5.xml"] = xml_new.encode("utf-8")
+            table_updates["xl/tables/table4.xml"] = ("W", lr)
 
-    wb.close()
-    return output.getvalue()
+        if not reval_aligned.empty and "xl/worksheets/sheet4.xml" in zin.namelist():
+            xml_new, lr = _build_sheet_xml_with_data(
+                zin.read("xl/worksheets/sheet4.xml").decode("utf-8"),
+                reval_aligned,
+                date_cols={"Revaluation Date"},
+            )
+            sheet_replacements["xl/worksheets/sheet4.xml"] = xml_new.encode("utf-8")
+            table_updates["xl/tables/table3.xml"] = ("Z", lr)
+
+        if not wl_aligned.empty and "xl/worksheets/sheet3.xml" in zin.namelist():
+            xml_new, lr = _build_sheet_xml_with_data(
+                zin.read("xl/worksheets/sheet3.xml").decode("utf-8"),
+                wl_aligned,
+                date_cols={"Loss Date"},
+            )
+            sheet_replacements["xl/worksheets/sheet3.xml"] = xml_new.encode("utf-8")
+            table_updates["xl/tables/table2.xml"] = ("Y", lr)
+
+        for item in zin.infolist():
+            fname = item.filename
+            if fname == "xl/calcChain.xml":
+                continue
+
+            if fname in sheet_replacements:
+                zout.writestr(item, sheet_replacements[fname])
+            elif fname in table_updates:
+                col_ltr, lr = table_updates[fname]
+                t_xml = zin.read(fname).decode("utf-8")
+                zout.writestr(item, _update_table_xml_ref(t_xml, col_ltr, lr).encode("utf-8"))
+            elif fname.startswith("xl/pivotCache/pivotCacheDefinition") and fname.endswith(".xml"):
+                pc_xml = zin.read(fname).decode("utf-8")
+                zout.writestr(item, _enable_pivot_refresh_on_load(pc_xml).encode("utf-8"))
+            else:
+                zout.writestr(item, zin.read(fname))
+
+    return out_buf.getvalue()
 
 
 # ==============================================================================
 # SIDEBAR — GLOBAL MONTH & STORAGE STATUS
 # ==============================================================================
 st.sidebar.title("💎 Surat Handlers Platform")
-st.sidebar.caption("Upload, Auto-Merge & Formula Workbook")
+st.sidebar.caption("Upload, Auto-Merge & Pivot Export Engine")
 
 selected_month = st.sidebar.selectbox("Select Active Month", MONTHS_LIST, index=0)
 cl_month_default = "Nov'2025-26" if selected_month == "Nov'2026-27" else MONTHS_LIST[max(0, MONTHS_LIST.index(selected_month) - 1)]
@@ -1286,15 +974,17 @@ df_reval_master = load_parquet(REVAL_FILE)
 df_wl_master = load_parquet(WL_FILE)
 df_manual_master = load_parquet(MANUAL_FILE)
 
-
-def file_mb(path):
-    return f"{os.path.getsize(path) / (1024*1024):.2f} MB" if os.path.exists(path) else "0.00 MB"
-
-
 st.sidebar.write(f"**Inward/Outward:** {len(df_io_master):,} rows ({file_mb(IO_FILE)})")
 st.sidebar.write(f"**Revaluation:** {len(df_reval_master):,} rows ({file_mb(REVAL_FILE)})")
 st.sidebar.write(f"**Weight Loss:** {len(df_wl_master):,} rows ({file_mb(WL_FILE)})")
 st.sidebar.write(f"**Expense/Interest:** {len(df_manual_master):,} rows")
+
+active_tpl = find_master_template()
+st.sidebar.divider()
+if active_tpl:
+    st.sidebar.success(f"📑 Pivot Template: Auto-Detected ({file_mb(active_tpl)})")
+else:
+    st.sidebar.warning("📑 Pivot Template: Not found (Upload in Tab 5 or GitHub)")
 
 # ==============================================================================
 # MAIN TABS (5 TABS)
@@ -1304,7 +994,7 @@ tab_upload, tab_manual, tab_audit, tab_ledger, tab_export = st.tabs([
     "✍️ Expense & Interest (Manual)",
     "🔍 Master Data & Audit",
     "📊 Quick Ledger Preview",
-    "📥 Full Formula Workbook Export",
+    "📥 Full Pivot Workbook Export (Auto-Fetch)",
 ])
 
 # ------------------------------------------------------------------------------
@@ -1536,43 +1226,54 @@ with tab_ledger:
             )
 
 # ------------------------------------------------------------------------------
-# TAB 5: OPTION 1 — 100% FORMULA-BASED FULL WORKBOOK (ZERO TEMPLATE NEEDED)
+# TAB 5: FULL PIVOT WORKBOOK EXPORT (AUTO-FETCH DATA + AUTO-FETCH TEMPLATE)
 # ------------------------------------------------------------------------------
 with tab_export:
-    st.subheader(f"📥 Full 9-Sheet Formula Workbook Export — {selected_month}")
-    st.info(
-        "No Template Required! Click Generate to build a complete 9-sheet Excel file "
-        "(`Ledger`, `Goods In-Out Summary`, `TOTAL STOCK.REVALUATION`, `Stock Summary`, "
-        "`Revaluation Breakup`, `Y-O-Y Comparison`, and all 3 Raw Data sheets) "
-        "with 100% live Excel `SUMIFS` / `COUNTIFS` formulas."
-    )
+    st.subheader("📥 Full Master Excel Export (18 Pivots & 3 Slicers — Auto-Fetch)")
 
-    if df_io_master.empty:
-        st.warning("Please upload and merge at least one month's data in Tab 1 first.")
-    else:
+    active_template = find_master_template()
+
+    if active_template:
         st.success(
-            f"Merged Data Ready: **{len(df_io_master):,}** Inward/Outward rows | "
-            f"**{len(df_reval_master):,}** Revaluation rows | **{len(df_wl_master):,}** Weight Loss rows."
+            f"✅ **Template Auto-Fetched:** `{active_template}` ({file_mb(active_template)})\n\n"
+            f"✅ **App Merged Data Auto-Fetched:** `{len(df_io_master):,}` Inward/Outward rows | "
+            f"`{len(df_reval_master):,}` Revaluation rows | `{len(df_wl_master):,}` Weight Loss rows"
         )
 
-        if st.button("⚡ Generate Full 9-Sheet Formula Workbook (.xlsx)", type="primary", use_container_width=True):
-            with st.spinner("Building 9-sheet Excel workbook with live SUMIFS formulas..."):
-                try:
-                    wb_bytes = generate_full_formula_workbook(
-                        df_io_master, df_reval_master, df_wl_master, df_manual_master, selected_month
-                    )
-                    st.session_state["opt1_workbook_bytes"] = wb_bytes
-                    st.success("✅ Full 9-Sheet Formula Workbook is ready!")
-                except Exception as e:
-                    st.error(f"Error generating workbook: {e}")
+        if st.button("⚡ Generate Full Pivot Workbook (.xlsx)", type="primary", use_container_width=True):
+            if df_io_master.empty:
+                st.warning("Please upload and merge at least one month's data in Tab 1 first.")
+            else:
+                with st.spinner("Auto-fetching merged sheets & injecting into Master Pivot Template..."):
+                    try:
+                        full_xlsx = inject_into_master_template(
+                            active_template, df_io_master, df_reval_master, df_wl_master
+                        )
+                        st.session_state["pivot_workbook_bytes"] = full_xlsx
+                        st.success("✅ Done! Open the downloaded `.xlsx` in Excel — all 18 Pivots & 3 Slicers will auto-refresh!")
+                    except Exception as e:
+                        st.error(f"Export error: {e}")
 
-        if "opt1_workbook_bytes" in st.session_state:
+        if "pivot_workbook_bytes" in st.session_state:
             st.download_button(
-                label=f"⬇️ Download Full Formula Workbook — Surat Handlers ({selected_month}).xlsx",
-                data=st.session_state["opt1_workbook_bytes"],
-                file_name=f"Surat_Handlers_Full_Report_{selected_month.replace(chr(39), '')}.xlsx",
+                label=f"⬇️ Download Full Pivot Workbook — Surat Handlers ({selected_month}).xlsx",
+                data=st.session_state["pivot_workbook_bytes"],
+                file_name=f"Surat_Handlers_Pivot_Analysis_{selected_month.replace(chr(39), '')}.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 type="primary",
                 use_container_width=True,
-                key="dl_opt1_workbook",
+                key="dl_pivot_workbook",
             )
+    else:
+        st.warning(
+            "Master Template not found yet. Upload your `.xlsx` file ONCE below (or push it as `master_template.xlsx` to GitHub) "
+            "to enable 1-click Auto-Fetch Pivot Export."
+        )
+
+    with st.expander("🔄 Upload / Replace Master Pivot Template (.xlsx)", expanded=(active_template is None)):
+        tpl_upload = st.file_uploader("Upload Master Excel Template (.xlsx only)", type=["xlsx"], key="tpl_uploader")
+        if tpl_upload is not None:
+            with open(TEMPLATE_FILE, "wb") as fp:
+                fp.write(tpl_upload.getvalue())
+            st.success(f"✅ Master Template saved ({file_mb(TEMPLATE_FILE)})!")
+            st.rerun()
