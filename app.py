@@ -18,7 +18,7 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-    .block-container { padding-top: 1.5rem; padding-bottom: 2rem; }
+    .block-container { padding-top: 4rem; padding-bottom: 2rem; }
     div[data-testid="stMetricValue"] { font-size: 1.4rem; }
     </style>
     """,
