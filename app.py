@@ -36,6 +36,7 @@ DATA_DIR = "data_store"
 os.makedirs(DATA_DIR, exist_ok=True)
 
 IO_FILE = os.path.join(DATA_DIR, "inward_outward.parquet")
+STOCK_FILE = os.path.join(DATA_DIR, "stock.parquet")
 REVAL_FILE = os.path.join(DATA_DIR, "revaluation.parquet")
 WL_FILE = os.path.join(DATA_DIR, "weight_loss.parquet")
 MANUAL_FILE = os.path.join(DATA_DIR, "manual_expense_interest.parquet")
@@ -75,6 +76,12 @@ SIZE_BINS = [
     (7.00, "7.00 UP"), (8.00, "8.00 UP"), (9.00, "9.00 UP"), (10.00, "10.00 UP"),
 ]
 
+AGE_BINS = [
+    (0, "< 15 Days"), (15, ">= 15 Days"), (31, ">=30 Days"), (61, ">=60 Days"),
+    (91, ">=90 Days"), (181, ">=180 Days"), (301, ">=300 Days"),
+    (601, ">= 500 Days"), (901, ">=1000 Days"), (1201, ">1200 Days"),
+]
+
 
 # ==============================================================================
 # HELPER FUNCTIONS (FAST VECTORIZED CALCULATIONS & SMART FILE READERS)
@@ -94,6 +101,13 @@ def assign_size_group(weights: pd.Series) -> pd.Series:
     labels = [b[1] for b in SIZE_BINS]
     w = clean_numeric(weights)
     return pd.cut(w, bins=edges, labels=labels, right=False).astype(str).replace("nan", "")
+
+
+def assign_age_group(days: pd.Series) -> pd.Series:
+    edges = [b[0] for b in AGE_BINS] + [float("inf")]
+    labels = [b[1] for b in AGE_BINS]
+    d = clean_numeric(days)
+    return pd.cut(d, bins=edges, labels=labels, right=False).astype(str).replace("nan", "")
 
 
 def assign_cut_group(df: pd.DataFrame) -> pd.Series:
@@ -379,6 +393,34 @@ def parse_weight_loss(file, month_label: str, existing_io: pd.DataFrame) -> pd.D
     else:
         df["Handler"] = "UNMAPPED"
 
+    return df
+
+
+def parse_current_stock(file, month_label: str) -> pd.DataFrame:
+    """Parses live Current Stock file for the Excel 'Stock' sheet (Stock Summary Pivots)."""
+    df = read_excel_smart(file)
+    df.columns = [str(c).strip() for c in df.columns]
+
+    id_col = next((c for c in ["Stone ID", "Stone #", "Stone No"] if c in df.columns), None)
+    if id_col:
+        df[id_col] = df[id_col].astype(str).str.strip().str.upper()
+        df = df[~df[id_col].isin(["", "NAN", "NONE", "TOTAL", "GRAND TOTAL"])].copy()
+
+    wt_col = next((c for c in ["Weight", "Cts", "WT", "Carat"] if c in df.columns), None)
+    if wt_col:
+        df[wt_col] = clean_numeric(df[wt_col])
+        if "Size" not in df.columns:
+            df["Size"] = assign_size_group(df[wt_col])
+
+    if "Cut" in df.columns and "Polish" in df.columns and "Symmetry" in df.columns and "Cut Group" not in df.columns:
+        df["Cut Group"] = assign_cut_group(df)
+
+    age_col = next((c for c in ["Age", "Stone Age", "Days"] if c in df.columns), None)
+    if age_col and "Age Group" not in df.columns:
+        df["Age Group"] = assign_age_group(df[age_col])
+
+    df["Stones"] = 1
+    df["Month"] = month_label
     return df
 
 
@@ -704,7 +746,8 @@ def generate_ledger_excel_bytes(df_led: pd.DataFrame, month_label: str) -> bytes
     ws.write(3, 25, "Cts", f_gp2); ws.write(3, 26, "Amount $", f_gb2); ws.write(3, 27, "Amount $", f_gb2); ws.write(3, 28, "Amount $", f_gp2)
     for i, lbl in enumerate(sub4): ws.write(3, 29 + i, lbl, f_gst)
     ws.write(3, 33, "$/Cts", f_ggr); ws.write(3, 34, "Amount $", f_ggr)
-    ws.write(3, 35, "P/L Amount $", f_ggr); ws.write(3, 36, "P/L %", f_ggr); ws.write(3, 37, "Sale %", f_glg)
+    ws.write(3, 35, "P/L Amount $", f_ggr); ws.write(3, 36, "P/L %", f_ggr)
+    ws.write(3, 37, "Sale %", f_glg)
 
     data_only = df_led[df_led["Handler"] != "Total"].reset_index(drop=True)
     for idx, r in data_only.iterrows():
@@ -766,7 +809,7 @@ def generate_ledger_excel_bytes(df_led: pd.DataFrame, month_label: str) -> bytes
 
 
 # ==============================================================================
-# OPTION 2: MASTER EXCEL TEMPLATE INJECTOR (PRESERVES ALL 18 PIVOTS & 3 SLICERS)
+# MASTER EXCEL TEMPLATE INJECTOR (PRESERVES ALL 18 PIVOTS & 3 SLICERS)
 # ==============================================================================
 def _col_letter(n: int) -> str:
     res = ""
@@ -854,6 +897,7 @@ def _enable_pivot_refresh_on_load(pc_xml: str) -> str:
 def inject_into_master_template(
     template_path: str,
     df_io: pd.DataFrame,
+    df_stock: pd.DataFrame,
     df_reval: pd.DataFrame,
     df_wl: pd.DataFrame,
 ) -> bytes:
@@ -902,6 +946,16 @@ def inject_into_master_template(
 
     with zipfile.ZipFile(template_path, "r") as zin, zipfile.ZipFile(out_buf, "w", zipfile.ZIP_DEFLATED) as zout:
         sheet_replacements = {}
+
+        if not df_stock.empty and "xl/worksheets/sheet2.xml" in zin.namelist():
+            stk_date_cols = {c for c in df_stock.columns if "date" in c.lower()}
+            xml_new, lr = _build_sheet_xml_with_data(
+                zin.read("xl/worksheets/sheet2.xml").decode("utf-8"),
+                df_stock,
+                date_cols=stk_date_cols,
+            )
+            sheet_replacements["xl/worksheets/sheet2.xml"] = xml_new.encode("utf-8")
+            table_updates["xl/tables/table1.xml"] = (_col_letter(len(df_stock.columns)), lr)
 
         if not io_aligned.empty and "xl/worksheets/sheet5.xml" in zin.namelist():
             xml_new, lr = _build_sheet_xml_with_data(
@@ -970,11 +1024,13 @@ st.sidebar.divider()
 st.sidebar.subheader("📦 Parquet Storage Status")
 
 df_io_master = load_parquet(IO_FILE)
+df_stock_master = load_parquet(STOCK_FILE)
 df_reval_master = load_parquet(REVAL_FILE)
 df_wl_master = load_parquet(WL_FILE)
 df_manual_master = load_parquet(MANUAL_FILE)
 
 st.sidebar.write(f"**Inward/Outward:** {len(df_io_master):,} rows ({file_mb(IO_FILE)})")
+st.sidebar.write(f"**Current Stock:** {len(df_stock_master):,} rows ({file_mb(STOCK_FILE)})")
 st.sidebar.write(f"**Revaluation:** {len(df_reval_master):,} rows ({file_mb(REVAL_FILE)})")
 st.sidebar.write(f"**Weight Loss:** {len(df_wl_master):,} rows ({file_mb(WL_FILE)})")
 st.sidebar.write(f"**Expense/Interest:** {len(df_manual_master):,} rows")
@@ -1004,26 +1060,35 @@ with tab_upload:
     st.subheader(f"Upload Monthly Raw Files — {selected_month}")
     st.info(
         "Upload whichever files are ready for this month. Multiple files can be uploaded in one go "
-        "(e.g., Inward.xls + Inward2.xls). Uploading Closing Stock will auto-fill 'Closing (Current)' & 'Actual P/L'."
+        "(e.g., Inward.xls + Inward2.xls). Uploading Closing Stock will auto-fill 'Closing (Current)' & 'Actual P/L', "
+        "and Current Stock updates the Stock Summary Pivots."
     )
 
     c1, c2, c3 = st.columns(3)
     with c1:
-        f_opening = st.file_uploader("1. Opening Stock", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
-        f_closing = st.file_uploader("2. Closing Stock (Current)", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
-        f_inward = st.file_uploader("3. New Inward (Multiple allowed)", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
+        f_opening = st.file_uploader("1. Opening Stock", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_1")
+        f_closing = st.file_uploader("2. Closing Stock (Current)", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_2")
+        f_inward = st.file_uploader("3. New Inward (Multiple allowed)", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_3")
 
     with c2:
-        f_sales = st.file_uploader("4. Sales Invoice", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
-        f_trn_plus = st.file_uploader("5. Transfer (+) [Uses Handler To]", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
-        f_trn_minus = st.file_uploader("6. Transfer (-) [Uses Handler From]", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
+        f_sales = st.file_uploader("4. Sales Invoice", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_4")
+        f_trn_plus = st.file_uploader("5. Transfer (+) [Uses Handler To]", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_5")
+        f_trn_minus = st.file_uploader("6. Transfer (-) [Uses Handler From]", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_6")
 
     with c3:
-        f_purchase = st.file_uploader("7. Purchase", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
-        f_reval = st.file_uploader("8. Stock Revaluation (.csv / .xlsx)", type=["csv", "xlsx", "xls"], accept_multiple_files=True)
-        f_wl = st.file_uploader("9. Weight Loss (.xlsx / .xls)", type=["xlsx", "xls"], accept_multiple_files=True)
+        f_purchase = st.file_uploader("7. Purchase", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_7")
+        f_reval = st.file_uploader("8. Stock Revaluation (.csv / .xlsx)", type=["csv", "xlsx", "xls"], accept_multiple_files=True, key="up_8")
+        f_wl = st.file_uploader("9. Weight Loss (.xlsx / .xls)", type=["xlsx", "xls"], accept_multiple_files=True, key="up_9")
 
-    if st.button("🚀 Process & Merge Uploaded Files", type="primary", use_container_width=True):
+    st.divider()
+    f_curr_stock = st.file_uploader(
+        "10. Current Stock (For Stock Summary Pivots & Slicers)",
+        type=["xlsx", "xls", "csv"],
+        accept_multiple_files=True,
+        key="up_10_curr_stock",
+    )
+
+    if st.button("🚀 Process & Merge Uploaded Files", type="primary", use_container_width=True, key="btn_process_merge"):
         new_io_frames = []
         logs = []
 
@@ -1073,6 +1138,12 @@ with tab_upload:
                         df_io_master, merged_batch, keys=["Month", "Status"], replace_matching=replace_mode
                     )
                     save_parquet(df_io_master, IO_FILE)
+
+                if f_curr_stock:
+                    stk_frames = [parse_current_stock(f, selected_month) for f in f_curr_stock]
+                    df_stock_master = pd.concat(stk_frames, ignore_index=True)
+                    save_parquet(df_stock_master, STOCK_FILE)
+                    logs.append(f"✅ Current Stock (Stock Summary): {len(df_stock_master):,} rows updated")
 
                 if f_reval:
                     reval_frames = [parse_revaluation(f, selected_month) for f in f_reval]
@@ -1137,7 +1208,7 @@ with tab_manual:
         },
     )
 
-    if st.button("💾 Save Expense & Interest", type="primary"):
+    if st.button("💾 Save Expense & Interest", type="primary", key="btn_save_manual"):
         edited["Month"] = selected_month
         save_batch = edited[["Month", "Handler", "Expense ($)", "Interest ($)"]]
         df_manual_master = upsert_master(
@@ -1237,17 +1308,18 @@ with tab_export:
         st.success(
             f"✅ **Template Auto-Fetched:** `{active_template}` ({file_mb(active_template)})\n\n"
             f"✅ **App Merged Data Auto-Fetched:** `{len(df_io_master):,}` Inward/Outward rows | "
+            f"`{len(df_stock_master):,}` Current Stock rows | "
             f"`{len(df_reval_master):,}` Revaluation rows | `{len(df_wl_master):,}` Weight Loss rows"
         )
 
         if st.button("⚡ Generate Full Pivot Workbook (.xlsx)", type="primary", use_container_width=True, key="btn_gen_pivot_wb"):
-            if df_io_master.empty:
-                st.warning("Please upload and merge at least one month's data in Tab 1 first.")
+            if df_io_master.empty and df_stock_master.empty:
+                st.warning("Please upload and merge data in Tab 1 first.")
             else:
                 with st.spinner("Auto-fetching merged sheets & injecting into Master Pivot Template..."):
                     try:
                         full_xlsx = inject_into_master_template(
-                            active_template, df_io_master, df_reval_master, df_wl_master
+                            active_template, df_io_master, df_stock_master, df_reval_master, df_wl_master
                         )
                         st.session_state["pivot_workbook_bytes"] = full_xlsx
                         st.success("✅ Done! Click the download button below and open in Excel — all 18 Pivots & 3 Slicers will auto-refresh!")
