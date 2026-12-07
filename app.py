@@ -1,12 +1,12 @@
 import os
 import io
+import re
+import zipfile
+from xml.sax.saxutils import escape
 import pandas as pd
 import numpy as np
 import streamlit as st
 import xlsxwriter
-import re
-import zipfile
-from xml.sax.saxutils import escape
 
 # ==============================================================================
 # PAGE CONFIG & STYLING
@@ -117,9 +117,7 @@ def assign_cut_group(df: pd.DataFrame) -> pd.Series:
 
 
 def read_excel_smart(uploaded_file, preferred_sheet=None, header=0) -> pd.DataFrame:
-    """
-    Handles .xlsx, ERP-exported .xls (actually xlsx zip), real BIFF .xls, and .csv.
-    """
+    """Handles .xlsx, ERP-exported .xls (actually xlsx zip), real BIFF .xls, and .csv."""
     name = uploaded_file.name.lower()
     raw_bytes = uploaded_file.getvalue()
 
@@ -651,11 +649,195 @@ def generate_ledger_excel_bytes(df_led: pd.DataFrame, month_label: str) -> bytes
     base_font = {"font_name": "Century Gothic", "font_size": 10}
     bdr = {"border": 1, "border_color": "#808080"}
 
-    # ==============================================================================
+    def mk_fmt(bg=None, fg="#000000", bold=False, align="right", num_fmt=None, top_b=1, bot_b=1):
+        d = {**base_font, **bdr, "font_color": fg, "bold": bold, "align": align, "valign": "vcenter", "top": top_b, "bottom": bot_b}
+        if bg:
+            d["bg_color"] = bg
+        if num_fmt:
+            d["num_format"] = num_fmt
+        return wb.add_format(d)
+
+    NF_INT = "#,##0"
+    NF_WT = "#,##0.00"
+    NF_CUR = '_($* #,##0.00_);_($* (#,##0.00);_($* "-"??_);_(@_)'
+    NF_PCT = "0.00%"
+
+    f_banner = wb.add_format({**base_font, "font_size": 14, "bold": True, "font_color": "#FFFFFF", "bg_color": "#4472C4", "align": "center", "valign": "vcenter"})
+    f_h_col  = mk_fmt("#D9E1F2", "#000000", True, "center")
+    f_gb1    = mk_fmt("#DDEBF7", "#1F4E78", True, "center")
+    f_gb2    = mk_fmt("#5B9BD5", "#000000", True, "center")
+    f_gp1    = mk_fmt("#F8CBAD", "#9C0006", True, "center")
+    f_gp2    = mk_fmt("#F4B084", "#000000", True, "center")
+    f_glb    = mk_fmt("#D9E1F2", "#1F4E78", True, "center")
+    f_gst    = mk_fmt("#8EA9DB", "#000000", True, "center")
+    f_ggr    = mk_fmt("#A9D08E", "#000000", True, "center")
+    f_glg    = mk_fmt("#C6E0B4", "#000000", True, "center")
+
+    f_handler = mk_fmt("#FFFFFF", "#1F4E78", True, "left")
+    f_b_int, f_b_wt, f_b_cur = mk_fmt("#EFF5FB", "#1F4E78", False, "right", NF_INT), mk_fmt("#EFF5FB", "#1F4E78", False, "right", NF_WT), mk_fmt("#EFF5FB", "#1F4E78", False, "right", NF_CUR)
+    f_p_int, f_p_wt, f_p_cur = mk_fmt("#FDF2EB", "#9C0006", False, "right", NF_INT), mk_fmt("#FDF2EB", "#9C0006", False, "right", NF_WT), mk_fmt("#FDF2EB", "#9C0006", False, "right", NF_CUR)
+    f_s_int, f_s_wt, f_s_cur = mk_fmt("#E8EEF8", "#1F4E78", False, "right", NF_INT), mk_fmt("#E8EEF8", "#1F4E78", False, "right", NF_WT), mk_fmt("#E8EEF8", "#1F4E78", False, "right", NF_CUR)
+    f_g_cur, f_g_pct = mk_fmt("#EDF6E8", "#000000", False, "right", NF_CUR), mk_fmt("#EDF6E8", "#000000", False, "right", NF_PCT)
+
+    f_th = mk_fmt("#5B9BD5", "#000000", True, "left", None, 2, 2)
+    f_tb_i, f_tb_w, f_tb_c = mk_fmt("#5B9BD5", "#000000", True, "right", NF_INT, 2, 2), mk_fmt("#5B9BD5", "#000000", True, "right", NF_WT, 2, 2), mk_fmt("#5B9BD5", "#000000", True, "right", NF_CUR, 2, 2)
+    f_tp_i, f_tp_w, f_tp_c = mk_fmt("#F4B084", "#9C0006", True, "right", NF_INT, 2, 2), mk_fmt("#F4B084", "#9C0006", True, "right", NF_WT, 2, 2), mk_fmt("#F4B084", "#9C0006", True, "right", NF_CUR, 2, 2)
+    f_ts_i, f_ts_w, f_ts_c = mk_fmt("#8EA9DB", "#000000", True, "right", NF_INT, 2, 2), mk_fmt("#8EA9DB", "#000000", True, "right", NF_WT, 2, 2), mk_fmt("#8EA9DB", "#000000", True, "right", NF_CUR, 2, 2)
+    f_tg_c, f_tg_p = mk_fmt("#A9D08E", "#000000", True, "right", NF_CUR, 2, 2), mk_fmt("#A9D08E", "#000000", True, "right", NF_PCT, 2, 2)
+
+    ws.set_row(1, 26)
+    ws.merge_range(1, 0, 1, 37, f"Ledger — {month_label}", f_banner)
+
+    ws.set_row(2, 22)
+    ws.write(2, 0, "", f_h_col)
+    ws.merge_range(2, 1, 2, 4, "Opening", f_gb1)
+    ws.merge_range(2, 5, 2, 8, "Purchase", f_gb1)
+    ws.merge_range(2, 9, 2, 12, "New Inward", f_gb1)
+    ws.merge_range(2, 13, 2, 16, "Transfer (+)", f_gb1)
+    ws.merge_range(2, 17, 2, 20, "Sales Invoice", f_gp1)
+    ws.merge_range(2, 21, 2, 24, "Transfer (-)", f_gp1)
+    ws.write(2, 25, "Weight Loss (-)", f_gp1)
+    ws.write(2, 26, "Expense (+)", f_glb)
+    ws.write(2, 27, "Interest (+)", f_glb)
+    ws.write(2, 28, "Stock Revaluation (+/-)", f_gp1)
+    ws.merge_range(2, 29, 2, 32, "Closing (Effective)", f_gst)
+    ws.merge_range(2, 33, 2, 34, "Closing (Current)", f_ggr)
+    ws.merge_range(2, 35, 2, 36, "Actual P/L", f_ggr)
+    ws.write(2, 37, "Sale %", f_glg)
+
+    ws.set_row(3, 20)
+    ws.write(3, 0, month_label, f_h_col)
+    sub4 = ["Pcs", "Weight", "$/Cts", "Amount $"]
+    for block_start in [1, 5, 9, 13]:
+        for i, lbl in enumerate(sub4):
+            ws.write(3, block_start + i, lbl, f_gb2)
+    for block_start in [17, 21]:
+        for i, lbl in enumerate(sub4):
+            ws.write(3, block_start + i, lbl, f_gp2)
+    ws.write(3, 25, "Cts", f_gp2)
+    ws.write(3, 26, "Amount $", f_gb2)
+    ws.write(3, 27, "Amount $", f_gb2)
+    ws.write(3, 28, "Amount $", f_gp2)
+    for i, lbl in enumerate(sub4):
+        ws.write(3, 29 + i, lbl, f_gst)
+    ws.write(3, 33, "$/Cts", f_ggr)
+    ws.write(3, 34, "Amount $", f_ggr)
+    ws.write(3, 35, "P/L Amount $", f_ggr)
+    ws.write(3, 36, "P/L %", f_ggr)
+    ws.write(3, 37, "Sale %", f_glg)
+
+    data_only = df_led[df_led["Handler"] != "Total"].reset_index(drop=True)
+    start_excel_r = 5
+
+    for idx, r in data_only.iterrows():
+        row_i = 4 + idx
+        er = row_i + 1
+        ws.set_row(row_i, 19)
+
+        ws.write(row_i, 0, r["Handler"], f_handler)
+        ws.write_number(row_i, 1, r["op_p"], f_b_int)
+        ws.write_number(row_i, 2, r["op_w"], f_b_wt)
+        ws.write_formula(row_i, 3, f'=IFERROR(E{er}/C{er},"")', f_b_cur)
+        ws.write_number(row_i, 4, r["op_a"], f_b_cur)
+
+        ws.write_number(row_i, 5, r["pu_p"], f_b_int)
+        ws.write_number(row_i, 6, r["pu_w"], f_b_wt)
+        ws.write_formula(row_i, 7, f'=IFERROR(I{er}/G{er},"")', f_b_cur)
+        ws.write_number(row_i, 8, r["pu_a"], f_b_cur)
+
+        ws.write_number(row_i, 9, r["in_p"], f_b_int)
+        ws.write_number(row_i, 10, r["in_w"], f_b_wt)
+        ws.write_formula(row_i, 11, f'=IFERROR(M{er}/K{er},"")', f_b_cur)
+        ws.write_number(row_i, 12, r["in_a"], f_b_cur)
+
+        ws.write_number(row_i, 13, r["tp_p"], f_b_int)
+        ws.write_number(row_i, 14, r["tp_w"], f_b_wt)
+        ws.write_formula(row_i, 15, f'=IFERROR(Q{er}/O{er},"")', f_b_cur)
+        ws.write_number(row_i, 16, r["tp_a"], f_b_cur)
+
+        ws.write_number(row_i, 17, r["sa_p"], f_p_int)
+        ws.write_number(row_i, 18, r["sa_w"], f_p_wt)
+        ws.write_formula(row_i, 19, f'=IFERROR(U{er}/S{er},"")', f_p_cur)
+        ws.write_number(row_i, 20, r["sa_a"], f_p_cur)
+
+        ws.write_number(row_i, 21, r["tm_p"], f_p_int)
+        ws.write_number(row_i, 22, r["tm_w"], f_p_wt)
+        ws.write_formula(row_i, 23, f'=IFERROR(Y{er}/W{er},"")', f_p_cur)
+        ws.write_number(row_i, 24, r["tm_a"], f_p_cur)
+
+        ws.write_number(row_i, 25, r["wl_w"], f_p_wt)
+        ws.write_number(row_i, 26, r["exp_a"], f_b_cur)
+        ws.write_number(row_i, 27, r["int_a"], f_b_cur)
+        ws.write_number(row_i, 28, r["rev_a"], f_p_cur)
+
+        ws.write_formula(row_i, 29, f"=IFERROR(B{er}+F{er}+J{er}+N{er}-R{er}-V{er},0)", f_s_int)
+        ws.write_formula(row_i, 30, f"=IFERROR(C{er}+G{er}+K{er}+O{er}-S{er}-W{er}-Z{er},0)", f_s_wt)
+        ws.write_formula(row_i, 31, f'=IFERROR(AG{er}/AE{er},"")', f_s_cur)
+        ws.write_formula(row_i, 32, f"=IFERROR(E{er}+I{er}+M{er}+Q{er}-U{er}-Y{er}-AA{er}+AB{er},0)", f_s_cur)
+
+        ws.write_formula(row_i, 33, f'=IFERROR(AI{er}/AE{er},"")', f_g_cur)
+        ws.write_number(row_i, 34, r["cc_a"], f_g_cur)
+
+        ws.write_formula(row_i, 35, f"=IF(AI{er}>0,IFERROR(AI{er}-AG{er},0),0)", f_g_cur)
+        ws.write_formula(row_i, 36, f"=IFERROR(ROUND(AJ{er}/AI{er},4),0)", f_g_pct)
+        ws.write_formula(row_i, 37, f"=IFERROR((U{er}+Y{er})/(E{er}+I{er}+M{er}+Q{er}),0)", f_g_pct)
+
+    last_excel_r = 4 + len(data_only)
+    tot_i = 4 + len(data_only)
+    tr = tot_i + 1
+    ws.set_row(tot_i, 21)
+    ws.write(tot_i, 0, "Total", f_th)
+
+    sum_col_specs = [
+        (1, "B", f_tb_i), (2, "C", f_tb_w), (4, "E", f_tb_c),
+        (5, "F", f_tb_i), (6, "G", f_tb_w), (8, "I", f_tb_c),
+        (9, "J", f_tb_i), (10, "K", f_tb_w), (12, "M", f_tb_c),
+        (13, "N", f_tb_i), (14, "O", f_tb_w), (16, "Q", f_tb_c),
+        (17, "R", f_tp_i), (18, "S", f_tp_w), (20, "U", f_tp_c),
+        (21, "V", f_tp_i), (22, "W", f_tp_w), (24, "Y", f_tp_c),
+        (25, "Z", f_tp_w), (26, "AA", f_tb_c), (27, "AB", f_tb_c), (28, "AC", f_tp_c),
+        (29, "AD", f_ts_i), (30, "AE", f_ts_w), (32, "AG", f_ts_c),
+        (34, "AI", f_tg_c), (35, "AJ", f_tg_c),
+    ]
+    for ci, col_ltr, fmt in sum_col_specs:
+        ws.write_formula(tot_i, ci, f"=SUM({col_ltr}{start_excel_r}:{col_ltr}{last_excel_r})", fmt)
+
+    ws.write_formula(tot_i, 3, f'=IFERROR(E{tr}/C{tr},"")', f_tb_c)
+    ws.write_formula(tot_i, 7, f'=IFERROR(I{tr}/G{tr},"")', f_tb_c)
+    ws.write_formula(tot_i, 11, f'=IFERROR(M{tr}/K{tr},"")', f_tb_c)
+    ws.write_formula(tot_i, 15, f'=IFERROR(Q{tr}/O{tr},"")', f_tb_c)
+    ws.write_formula(tot_i, 19, f'=IFERROR(U{tr}/S{tr},"")', f_tp_c)
+    ws.write_formula(tot_i, 23, f'=IFERROR(Y{tr}/W{tr},"")', f_tp_c)
+    ws.write_formula(tot_i, 31, f'=IFERROR(AG{tr}/AE{tr},"")', f_ts_c)
+    ws.write_formula(tot_i, 33, f'=IFERROR(AI{tr}/AE{tr},"")', f_tg_c)
+    ws.write_formula(tot_i, 36, f"=IFERROR(ROUND(AJ{tr}/AI{tr},4),0)", f_tg_p)
+    ws.write_formula(tot_i, 37, f"=IFERROR((U{tr}+Y{tr})/(E{tr}+I{tr}+M{tr}+Q{tr}),0)", f_tg_p)
+
+    f_pos = wb.add_format({"bg_color": "#00B050", "font_color": "#FFFFFF", "bold": True})
+    f_neg = wb.add_format({"bg_color": "#FF0000", "font_color": "#FFFFFF", "bold": True})
+    ws.conditional_format(4, 36, tot_i, 36, {"type": "cell", "criteria": ">", "value": 0, "format": f_pos})
+    ws.conditional_format(4, 36, tot_i, 36, {"type": "cell", "criteria": "<", "value": 0, "format": f_neg})
+
+    ws.set_column(0, 0, 24)
+    for c in range(1, 38):
+        if c in [1, 5, 9, 13, 17, 21, 29]:
+            ws.set_column(c, c, 9)
+        elif c in [2, 6, 10, 14, 18, 22, 25, 30, 36, 37]:
+            ws.set_column(c, c, 11)
+        elif c in [3, 7, 11, 15, 19, 23, 31, 33]:
+            ws.set_column(c, c, 13)
+        else:
+            ws.set_column(c, c, 16)
+    ws.freeze_panes(4, 1)
+
+    wb.close()
+    return output.getvalue()
+
+
+# ==============================================================================
 # OPTION 2: MASTER EXCEL TEMPLATE INJECTOR (PRESERVES ALL 18 PIVOTS & 3 SLICERS)
 # ==============================================================================
 def _col_letter(n: int) -> str:
-    """1-based column index to Excel column letter (1 -> A, 27 -> AA)."""
     res = ""
     while n > 0:
         n, rem = divmod(n - 1, 26)
@@ -663,23 +845,17 @@ def _col_letter(n: int) -> str:
     return res
 
 
-def _to_excel_serial(val) -> float:
+def _to_excel_serial(val):
     dt = pd.to_datetime(val, errors="coerce")
     if pd.isna(dt):
         return None
     return (dt - pd.Timestamp("1899-12-30")).days
 
 
-def _build_sheet_xml_with_data(orig_sheet_xml: str, df: pd.DataFrame, date_cols: set) -> tuple[str, int]:
-    """
-    Keeps original Row 1 (headers & styles) intact and injects df rows from Row 2 onwards
-    using inline strings and original Row 2 cell styles. Returns (new_xml, last_row_num).
-    """
-    # Extract Row 1 XML intact
+def _build_sheet_xml_with_data(orig_sheet_xml: str, df: pd.DataFrame, date_cols: set):
     m_r1 = re.search(r'<row[^>]*r="1"[^>]*>.*?</row>', orig_sheet_xml, flags=re.DOTALL)
     row1_xml = m_r1.group(0) if m_r1 else ""
 
-    # Extract style IDs from Row 2 to preserve exact number/date formatting
     m_r2 = re.search(r'<row[^>]*r="2"[^>]*>.*?</row>', orig_sheet_xml, flags=re.DOTALL)
     col_styles = {}
     if m_r2:
@@ -721,7 +897,6 @@ def _build_sheet_xml_with_data(orig_sheet_xml: str, df: pd.DataFrame, date_cols:
     last_row = max(2, len(values_matrix) + 1)
     new_sheet_data = f"<sheetData>{''.join(rows_xml)}</sheetData>"
 
-    # Replace <sheetData>...</sheetData> and update <dimension ref="..."/>
     updated_xml = re.sub(r"<sheetData>.*?</sheetData>", lambda _: new_sheet_data, orig_sheet_xml, flags=re.DOTALL)
     last_col_ltr = col_letters[-1]
     updated_xml = re.sub(
@@ -733,16 +908,13 @@ def _build_sheet_xml_with_data(orig_sheet_xml: str, df: pd.DataFrame, date_cols:
 
 
 def _update_table_xml_ref(table_xml: str, last_col_ltr: str, last_row: int) -> str:
-    """Resize Excel Table & AutoFilter range to exact injected row count."""
     new_ref = f"A1:{last_col_ltr}{last_row}"
     xml = re.sub(r'\bref="A1:[A-Z]+\d+"', f'ref="{new_ref}"', table_xml)
-    # Remove totalsRowCount="1" so Excel doesn't expect a manual total row at the bottom
     xml = re.sub(r'\s*totalsRowCount="1"', ' totalsRowShown="0"', xml)
     return xml
 
 
 def _enable_pivot_refresh_on_load(pc_xml: str) -> str:
-    """Force Excel to auto-refresh all Pivot Tables & Slicers when workbook opens."""
     if 'refreshOnLoad=' in pc_xml:
         return re.sub(r'refreshOnLoad="[^"]*"', 'refreshOnLoad="1"', pc_xml)
     return pc_xml.replace("<pivotCacheDefinition ", '<pivotCacheDefinition refreshOnLoad="1" ', 1)
@@ -756,8 +928,6 @@ def inject_into_master_template(
 ) -> bytes:
     """Injects updated Parquet tables into Master .xlsx preserving 18 Pivots & 3 Slicers."""
     out_buf = io.BytesIO()
-
-    # Prepare aligned DataFrames matching exact Master Excel Table schemas
     io_aligned = df_io[MASTER_IO_COLS].copy() if not df_io.empty else pd.DataFrame()
 
     reval_cols_26 = [
@@ -797,10 +967,9 @@ def inject_into_master_template(
                 wl_aligned[c] = ""
         wl_aligned = wl_aligned[wl_cols_25]
 
-    table_updates = {}  # e.g. 'xl/tables/table4.xml': ('W', last_row)
+    table_updates = {}
 
     with zipfile.ZipFile(template_path, "r") as zin, zipfile.ZipFile(out_buf, "w", zipfile.ZIP_DEFLATED) as zout:
-        # First pass: build updated worksheet XMLs so we know exact last_row for tables
         sheet_replacements = {}
 
         if not io_aligned.empty and "xl/worksheets/sheet5.xml" in zin.namelist():
@@ -830,10 +999,8 @@ def inject_into_master_template(
             sheet_replacements["xl/worksheets/sheet3.xml"] = xml_new.encode("utf-8")
             table_updates["xl/tables/table2.xml"] = ("Y", lr)
 
-        # Second pass: write all files into output zip
         for item in zin.infolist():
             fname = item.filename
-            # Drop calcChain so Excel cleanly recalculates all formulas on open
             if fname == "xl/calcChain.xml":
                 continue
 
@@ -851,202 +1018,12 @@ def inject_into_master_template(
 
     return out_buf.getvalue()
 
-    def mk_fmt(bg=None, fg="#000000", bold=False, align="right", num_fmt=None, top_b=1, bot_b=1):
-        d = {**base_font, **bdr, "font_color": fg, "bold": bold, "align": align, "valign": "vcenter", "top": top_b, "bottom": bot_b}
-        if bg:
-            d["bg_color"] = bg
-        if num_fmt:
-            d["num_format"] = num_fmt
-        return wb.add_format(d)
-
-    NF_INT = "#,##0"
-    NF_WT = "#,##0.00"
-    NF_CUR = '_($* #,##0.00_);_($* (#,##0.00);_($* "-"??_);_(@_)'
-    NF_PCT = "0.00%"
-
-    f_banner = wb.add_format({**base_font, "font_size": 14, "bold": True, "font_color": "#FFFFFF", "bg_color": "#4472C4", "align": "center", "valign": "vcenter"})
-    f_h_col  = mk_fmt("#D9E1F2", "#000000", True, "center")
-    f_gb1    = mk_fmt("#DDEBF7", "#1F4E78", True, "center")
-    f_gb2    = mk_fmt("#5B9BD5", "#000000", True, "center")
-    f_gp1    = mk_fmt("#F8CBAD", "#9C0006", True, "center")
-    f_gp2    = mk_fmt("#F4B084", "#000000", True, "center")
-    f_glb    = mk_fmt("#D9E1F2", "#1F4E78", True, "center")
-    f_gst    = mk_fmt("#8EA9DB", "#000000", True, "center")
-    f_ggr    = mk_fmt("#A9D08E", "#000000", True, "center")
-    f_glg    = mk_fmt("#C6E0B4", "#000000", True, "center")
-
-    f_handler = mk_fmt("#FFFFFF", "#1F4E78", True, "left")
-    f_b_int, f_b_wt, f_b_cur = mk_fmt("#EFF5FB", "#1F4E78", False, "right", NF_INT), mk_fmt("#EFF5FB", "#1F4E78", False, "right", NF_WT), mk_fmt("#EFF5FB", "#1F4E78", False, "right", NF_CUR)
-    f_p_int, f_p_wt, f_p_cur = mk_fmt("#FDF2EB", "#9C0006", False, "right", NF_INT), mk_fmt("#FDF2EB", "#9C0006", False, "right", NF_WT), mk_fmt("#FDF2EB", "#9C0006", False, "right", NF_CUR)
-    f_s_int, f_s_wt, f_s_cur = mk_fmt("#E8EEF8", "#1F4E78", False, "right", NF_INT), mk_fmt("#E8EEF8", "#1F4E78", False, "right", NF_WT), mk_fmt("#E8EEF8", "#1F4E78", False, "right", NF_CUR)
-    f_g_cur, f_g_pct = mk_fmt("#EDF6E8", "#000000", False, "right", NF_CUR), mk_fmt("#EDF6E8", "#000000", False, "right", NF_PCT)
-
-    f_th = mk_fmt("#5B9BD5", "#000000", True, "left", None, 2, 2)
-    f_tb_i, f_tb_w, f_tb_c = mk_fmt("#5B9BD5", "#000000", True, "right", NF_INT, 2, 2), mk_fmt("#5B9BD5", "#000000", True, "right", NF_WT, 2, 2), mk_fmt("#5B9BD5", "#000000", True, "right", NF_CUR, 2, 2)
-    f_tp_i, f_tp_w, f_tp_c = mk_fmt("#F4B084", "#9C0006", True, "right", NF_INT, 2, 2), mk_fmt("#F4B084", "#9C0006", True, "right", NF_WT, 2, 2), mk_fmt("#F4B084", "#9C0006", True, "right", NF_CUR, 2, 2)
-    f_ts_i, f_ts_w, f_ts_c = mk_fmt("#8EA9DB", "#000000", True, "right", NF_INT, 2, 2), mk_fmt("#8EA9DB", "#000000", True, "right", NF_WT, 2, 2), mk_fmt("#8EA9DB", "#000000", True, "right", NF_CUR, 2, 2)
-    f_tg_c, f_tg_p = mk_fmt("#A9D08E", "#000000", True, "right", NF_CUR, 2, 2), mk_fmt("#A9D08E", "#000000", True, "right", NF_PCT, 2, 2)
-
-    # Row 2 (index 1): Banner
-    ws.set_row(1, 26)
-    ws.merge_range(1, 0, 1, 37, f"Ledger — {month_label}", f_banner)
-
-    # Row 3 (index 2): Group Headers
-    ws.set_row(2, 22)
-    ws.write(2, 0, "", f_h_col)
-    ws.merge_range(2, 1, 2, 4, "Opening", f_gb1)
-    ws.merge_range(2, 5, 2, 8, "Purchase", f_gb1)
-    ws.merge_range(2, 9, 2, 12, "New Inward", f_gb1)
-    ws.merge_range(2, 13, 2, 16, "Transfer (+)", f_gb1)
-    ws.merge_range(2, 17, 2, 20, "Sales Invoice", f_gp1)
-    ws.merge_range(2, 21, 2, 24, "Transfer (-)", f_gp1)
-    ws.write(2, 25, "Weight Loss (-)", f_gp1)
-    ws.write(2, 26, "Expense (+)", f_glb)
-    ws.write(2, 27, "Interest (+)", f_glb)
-    ws.write(2, 28, "Stock Revaluation (+/-)", f_gp1)
-    ws.merge_range(2, 29, 2, 32, "Closing (Effective)", f_gst)
-    ws.merge_range(2, 33, 2, 34, "Closing (Current)", f_ggr)
-    ws.merge_range(2, 35, 2, 36, "Actual P/L", f_ggr)
-    ws.write(2, 37, "Sale %", f_glg)
-
-    # Row 4 (index 3): Sub-headers
-    ws.set_row(3, 20)
-    ws.write(3, 0, month_label, f_h_col)
-    sub4 = ["Pcs", "Weight", "$/Cts", "Amount $"]
-    for block_start in [1, 5, 9, 13]:
-        for i, lbl in enumerate(sub4):
-            ws.write(3, block_start + i, lbl, f_gb2)
-    for block_start in [17, 21]:
-        for i, lbl in enumerate(sub4):
-            ws.write(3, block_start + i, lbl, f_gp2)
-    ws.write(3, 25, "Cts", f_gp2)
-    ws.write(3, 26, "Amount $", f_gb2)
-    ws.write(3, 27, "Amount $", f_gb2)
-    ws.write(3, 28, "Amount $", f_gp2)
-    for i, lbl in enumerate(sub4):
-        ws.write(3, 29 + i, lbl, f_gst)
-    ws.write(3, 33, "$/Cts", f_ggr)
-    ws.write(3, 34, "Amount $", f_ggr)
-    ws.write(3, 35, "P/L Amount $", f_ggr)
-    ws.write(3, 36, "P/L %", f_ggr)
-    ws.write(3, 37, "Sale %", f_glg)
-
-    data_only = df_led[df_led["Handler"] != "Total"].reset_index(drop=True)
-    start_excel_r = 5
-
-    for idx, r in data_only.iterrows():
-        row_i = 4 + idx
-        er = row_i + 1
-        ws.set_row(row_i, 19)
-
-        ws.write(row_i, 0, r["Handler"], f_handler)
-        # Opening (B..E)
-        ws.write_number(row_i, 1, r["op_p"], f_b_int)
-        ws.write_number(row_i, 2, r["op_w"], f_b_wt)
-        ws.write_formula(row_i, 3, f'=IFERROR(E{er}/C{er},"")', f_b_cur)
-        ws.write_number(row_i, 4, r["op_a"], f_b_cur)
-        # Purchase (F..I)
-        ws.write_number(row_i, 5, r["pu_p"], f_b_int)
-        ws.write_number(row_i, 6, r["pu_w"], f_b_wt)
-        ws.write_formula(row_i, 7, f'=IFERROR(I{er}/G{er},"")', f_b_cur)
-        ws.write_number(row_i, 8, r["pu_a"], f_b_cur)
-        # New Inward (J..M)
-        ws.write_number(row_i, 9, r["in_p"], f_b_int)
-        ws.write_number(row_i, 10, r["in_w"], f_b_wt)
-        ws.write_formula(row_i, 11, f'=IFERROR(M{er}/K{er},"")', f_b_cur)
-        ws.write_number(row_i, 12, r["in_a"], f_b_cur)
-        # Transfer (+) (N..Q)
-        ws.write_number(row_i, 13, r["tp_p"], f_b_int)
-        ws.write_number(row_i, 14, r["tp_w"], f_b_wt)
-        ws.write_formula(row_i, 15, f'=IFERROR(Q{er}/O{er},"")', f_b_cur)
-        ws.write_number(row_i, 16, r["tp_a"], f_b_cur)
-        # Sales Invoice (R..U)
-        ws.write_number(row_i, 17, r["sa_p"], f_p_int)
-        ws.write_number(row_i, 18, r["sa_w"], f_p_wt)
-        ws.write_formula(row_i, 19, f'=IFERROR(U{er}/S{er},"")', f_p_cur)
-        ws.write_number(row_i, 20, r["sa_a"], f_p_cur)
-        # Transfer (-) (V..Y)
-        ws.write_number(row_i, 21, r["tm_p"], f_p_int)
-        ws.write_number(row_i, 22, r["tm_w"], f_p_wt)
-        ws.write_formula(row_i, 23, f'=IFERROR(Y{er}/W{er},"")', f_p_cur)
-        ws.write_number(row_i, 24, r["tm_a"], f_p_cur)
-        # Weight Loss, Expense, Interest, Revaluation (Z..AC)
-        ws.write_number(row_i, 25, r["wl_w"], f_p_wt)
-        ws.write_number(row_i, 26, r["exp_a"], f_b_cur)
-        ws.write_number(row_i, 27, r["int_a"], f_b_cur)
-        ws.write_number(row_i, 28, r["rev_a"], f_p_cur)
-        # Closing (Effective) (AD..AG)
-        ws.write_formula(row_i, 29, f"=IFERROR(B{er}+F{er}+J{er}+N{er}-R{er}-V{er},0)", f_s_int)
-        ws.write_formula(row_i, 30, f"=IFERROR(C{er}+G{er}+K{er}+O{er}-S{er}-W{er}-Z{er},0)", f_s_wt)
-        ws.write_formula(row_i, 31, f'=IFERROR(AG{er}/AE{er},"")', f_s_cur)
-        ws.write_formula(row_i, 32, f"=IFERROR(E{er}+I{er}+M{er}+Q{er}-U{er}-Y{er}-AA{er}+AB{er},0)", f_s_cur)
-        # Closing (Current) (AH..AI)
-        ws.write_formula(row_i, 33, f'=IFERROR(AI{er}/AE{er},"")', f_g_cur)
-        ws.write_number(row_i, 34, r["cc_a"], f_g_cur)
-        # Actual P/L & Sale % (AJ..AL)
-        ws.write_formula(row_i, 35, f"=IF(AI{er}>0,IFERROR(AI{er}-AG{er},0),0)", f_g_cur)
-        ws.write_formula(row_i, 36, f"=IFERROR(ROUND(AJ{er}/AI{er},4),0)", f_g_pct)
-        ws.write_formula(row_i, 37, f"=IFERROR((U{er}+Y{er})/(E{er}+I{er}+M{er}+Q{er}),0)", f_g_pct)
-
-    # Grand Total Row
-    last_excel_r = 4 + len(data_only)
-    tot_i = 4 + len(data_only)
-    tr = tot_i + 1
-    ws.set_row(tot_i, 21)
-    ws.write(tot_i, 0, "Total", f_th)
-
-    sum_col_specs = [
-        (1, "B", f_tb_i), (2, "C", f_tb_w), (4, "E", f_tb_c),
-        (5, "F", f_tb_i), (6, "G", f_tb_w), (8, "I", f_tb_c),
-        (9, "J", f_tb_i), (10, "K", f_tb_w), (12, "M", f_tb_c),
-        (13, "N", f_tb_i), (14, "O", f_tb_w), (16, "Q", f_tb_c),
-        (17, "R", f_tp_i), (18, "S", f_tp_w), (20, "U", f_tp_c),
-        (21, "V", f_tp_i), (22, "W", f_tp_w), (24, "Y", f_tp_c),
-        (25, "Z", f_tp_w), (26, "AA", f_tb_c), (27, "AB", f_tb_c), (28, "AC", f_tp_c),
-        (29, "AD", f_ts_i), (30, "AE", f_ts_w), (32, "AG", f_ts_c),
-        (34, "AI", f_tg_c), (35, "AJ", f_tg_c),
-    ]
-    for ci, col_ltr, fmt in sum_col_specs:
-        ws.write_formula(tot_i, ci, f"=SUM({col_ltr}{start_excel_r}:{col_ltr}{last_excel_r})", fmt)
-
-    ws.write_formula(tot_i, 3, f'=IFERROR(E{tr}/C{tr},"")', f_tb_c)
-    ws.write_formula(tot_i, 7, f'=IFERROR(I{tr}/G{tr},"")', f_tb_c)
-    ws.write_formula(tot_i, 11, f'=IFERROR(M{tr}/K{tr},"")', f_tb_c)
-    ws.write_formula(tot_i, 15, f'=IFERROR(Q{tr}/O{tr},"")', f_tb_c)
-    ws.write_formula(tot_i, 19, f'=IFERROR(U{tr}/S{tr},"")', f_tp_c)
-    ws.write_formula(tot_i, 23, f'=IFERROR(Y{tr}/W{tr},"")', f_tp_c)
-    ws.write_formula(tot_i, 31, f'=IFERROR(AG{tr}/AE{tr},"")', f_ts_c)
-    ws.write_formula(tot_i, 33, f'=IFERROR(AI{tr}/AE{tr},"")', f_tg_c)
-    ws.write_formula(tot_i, 36, f"=IFERROR(ROUND(AJ{tr}/AI{tr},4),0)", f_tg_p)
-    ws.write_formula(tot_i, 37, f"=IFERROR((U{tr}+Y{tr})/(E{tr}+I{tr}+M{tr}+Q{tr}),0)", f_tg_p)
-
-    # Conditional formatting for P/L % (Col AK / index 36)
-    f_pos = wb.add_format({"bg_color": "#00B050", "font_color": "#FFFFFF", "bold": True})
-    f_neg = wb.add_format({"bg_color": "#FF0000", "font_color": "#FFFFFF", "bold": True})
-    ws.conditional_format(4, 36, tot_i, 36, {"type": "cell", "criteria": ">", "value": 0, "format": f_pos})
-    ws.conditional_format(4, 36, tot_i, 36, {"type": "cell", "criteria": "<", "value": 0, "format": f_neg})
-
-    ws.set_column(0, 0, 24)
-    for c in range(1, 38):
-        if c in [1, 5, 9, 13, 17, 21, 29]:
-            ws.set_column(c, c, 9)
-        elif c in [2, 6, 10, 14, 18, 22, 25, 30, 36, 37]:
-            ws.set_column(c, c, 11)
-        elif c in [3, 7, 11, 15, 19, 23, 31, 33]:
-            ws.set_column(c, c, 13)
-        else:
-            ws.set_column(c, c, 16)
-    ws.freeze_panes(4, 1)
-
-    wb.close()
-    return output.getvalue()
-
 
 # ==============================================================================
 # SIDEBAR — GLOBAL MONTH & STORAGE STATUS
 # ==============================================================================
 st.sidebar.title("💎 Surat Handlers Platform")
-st.sidebar.caption("Phase 1: Upload, Auto-Merge & Parquet Engine")
+st.sidebar.caption("Upload, Auto-Merge & Full Excel Export")
 
 months_list = [
     "Nov'2026-27", "Dec'2026-27", "Jan'2026-27", "Feb'2026-27",
@@ -1083,7 +1060,7 @@ st.sidebar.write(f"**Weight Loss:** {len(df_wl_master):,} rows ({file_mb(WL_FILE
 st.sidebar.write(f"**Expense/Interest:** {len(df_manual_master):,} rows")
 
 # ==============================================================================
-# MAIN TABS
+# MAIN TABS (5 TABS)
 # ==============================================================================
 tab_upload, tab_manual, tab_audit, tab_ledger, tab_export = st.tabs([
     "📤 Monthly Upload & Auto-Merge",
@@ -1285,8 +1262,9 @@ with tab_audit:
         st.download_button(
             "⬇️ Download Merged Inward & Outward Master (CSV)",
             data=csv_bytes,
-            file_name=f"Master_Inward_Outward_{selected_month}.csv",
+            file_name=f"Master_Inward_Outward_{selected_month.replace(chr(39), '')}.csv",
             mime="text/csv",
+            key="dl_master_csv",
         )
 
 # ------------------------------------------------------------------------------
@@ -1318,7 +1296,9 @@ with tab_ledger:
                 file_name=f"Ledger_{selected_month.replace(chr(39), '')}.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 type="primary",
+                key="dl_ledger_xlsx",
             )
+
 # ------------------------------------------------------------------------------
 # TAB 5: FULL WORKBOOK EXPORT (OPTION 2 — TEMPLATE + 18 PIVOTS & 3 SLICERS)
 # ------------------------------------------------------------------------------
@@ -1331,7 +1311,7 @@ with tab_export:
         "Step 3: Open the downloaded `.xlsx` in Excel — all Pivots & Slicers will auto-refresh on open!"
     )
 
-    tpl_upload = st.file_uploader("Upload Master Excel Template (.xlsx only)", type=["xlsx"])
+    tpl_upload = st.file_uploader("Upload Master Excel Template (.xlsx only)", type=["xlsx"], key="tpl_uploader")
     if tpl_upload is not None:
         with open(TEMPLATE_FILE, "wb") as fp:
             fp.write(tpl_upload.getvalue())
@@ -1362,6 +1342,7 @@ with tab_export:
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 type="primary",
                 use_container_width=True,
+                key="dl_full_workbook",
             )
     else:
-        st.warning("No Master Template uploaded yet. Upload your `.xlsx` file above to enable Full Export.")            
+        st.warning("No Master Template uploaded yet. Upload your `.xlsx` file above to enable Full Export.")
