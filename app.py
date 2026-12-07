@@ -1,9 +1,9 @@
 import os
 import io
-import zipfile
 import pandas as pd
 import numpy as np
 import streamlit as st
+import xlsxwriter
 
 # ==============================================================================
 # PAGE CONFIG & STYLING
@@ -18,7 +18,7 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-    .block-container { padding-top: 4rem; padding-bottom: 2rem; }
+    .block-container { padding-top: 3.8rem; padding-bottom: 2rem; }
     div[data-testid="stMetricValue"] { font-size: 1.4rem; }
     </style>
     """,
@@ -42,9 +42,9 @@ DEFAULT_HANDLERS = [
     "1.00UP-RBC",
     "DOSSIERS-FANCY SHAPE",
     "DOSSIERS-RBC",
-    "FANCY COLOR",
     "MINI-DOSSIER",
     "HEEREN 29/07/23",
+    "FANCY COLOR",
     "SALE RETURN ( HK )",
 ]
 
@@ -112,18 +112,6 @@ def assign_cut_group(df: pd.DataFrame) -> pd.Series:
     return pd.Series(result, index=df.index)
 
 
-def format_month_from_date(dt_series: pd.Series) -> pd.Series:
-    """Convert dates to financial year month format e.g. Nov'2026-27."""
-    dt = pd.to_datetime(dt_series, errors="coerce")
-    def _fmt(d):
-        if pd.isna(d):
-            return ""
-        yr = d.year
-        nxt = str(yr + 1)[-2:]
-        return f"{d.strftime('%b')}'{yr}-{nxt}"
-    return dt.apply(_fmt)
-
-
 def read_excel_smart(uploaded_file, preferred_sheet=None, header=0) -> pd.DataFrame:
     """
     Handles .xlsx, ERP-exported .xls (actually xlsx zip), real BIFF .xls, and .csv.
@@ -159,7 +147,6 @@ def load_parquet(path: str) -> pd.DataFrame:
 
 
 def save_parquet(df: pd.DataFrame, path: str):
-    # Ensure mixed object columns are converted cleanly to string for pyarrow
     df_out = df.copy()
     for col in df_out.select_dtypes(include=["object"]).columns:
         df_out[col] = df_out[col].astype(str).replace({"nan": "", "None": ""})
@@ -179,7 +166,6 @@ def finalize_io_dataframe(
     """Clean, compute derived columns, and enforce exact 23-column master schema."""
     out = df.copy()
     out["Stone ID"] = out["Stone ID"].astype(str).str.strip().str.upper()
-    # Drop blank/total rows where Stone ID is missing or 'NAN'
     out = out[~out["Stone ID"].isin(["", "NAN", "NONE", "TOTAL", "GRAND TOTAL"])].copy()
 
     for txt_col in ["Shape", "Color", "Clarity", "Cut", "Polish", "Symmetry", "Fluo", "Handler"]:
@@ -212,7 +198,6 @@ def finalize_io_dataframe(
 
 def parse_opening_closing(file, month_label, cl_month_label) -> pd.DataFrame:
     df = read_excel_smart(file)
-    # Supports exact Inward & Outward Details format OR Stock sheet format
     col_map = {
         "Stone ID": ["Stone ID", "Stone #", "Stone No"],
         "Shape": ["Shape"],
@@ -351,11 +336,9 @@ def parse_revaluation(file, month_label: str) -> pd.DataFrame:
 
 
 def parse_weight_loss(file, month_label: str, existing_io: pd.DataFrame) -> pd.DataFrame:
-    # Book1.xlsx has grouped header on row 0, actual column names on row 1
     df = read_excel_smart(file, header=1)
     df.columns = [str(c).strip() for c in df.columns]
 
-    # Rename duplicate columns from Org. Cost / New Cost / Diff cleanly by position if needed
     expected_23 = [
         "Loss Date", "Stone #", "Shape", "Color", "Clarity", "Cut", "Pol.",
         "Sym.", "Flu.", "W Loss Type", "Old Rap $", "Old Cts.", "Old Dis%",
@@ -380,7 +363,6 @@ def parse_weight_loss(file, month_label: str, existing_io: pd.DataFrame) -> pd.D
     df["Loss Amt $"] = (df["Old Amt $"] - df["New Amt $"]).round(2)
     df["Month"] = month_label
 
-    # Auto-lookup Handler from Master Inward & Outward table
     if not existing_io.empty and "Stone ID" in existing_io.columns:
         lookup = (
             existing_io[["Stone ID", "Handler"]]
@@ -399,7 +381,6 @@ def upsert_master(existing_df: pd.DataFrame, new_df: pd.DataFrame, keys: list, r
     if existing_df.empty:
         return new_df.reset_index(drop=True)
     if replace_matching:
-        # Remove rows matching the same key combinations (e.g., Month + Status)
         mask = pd.Series(False, index=existing_df.index)
         unique_combos = new_df[keys].drop_duplicates()
         for _, row in unique_combos.iterrows():
@@ -412,259 +393,11 @@ def upsert_master(existing_df: pd.DataFrame, new_df: pd.DataFrame, keys: list, r
 
 
 # ==============================================================================
-# SIDEBAR — GLOBAL MONTH & STORAGE STATUS
+# LEDGER CALCULATION, HTML RENDERER & EXCEL FORMULA EXPORTER
 # ==============================================================================
-st.sidebar.title("💎 Surat Handlers Platform")
-st.sidebar.caption("Phase 1: Upload, Auto-Merge & Parquet Engine")
-
-months_list = [
-    "Nov'2026-27", "Dec'2026-27", "Jan'2026-27", "Feb'2026-27",
-    "Mar'2026-27", "Apr'2026-27", "May'2026-27", "Jun'2026-27",
-    "Jul'2026-27", "Aug'2026-27", "Sep'2026-27", "Oct'2026-27",
-]
-
-selected_month = st.sidebar.selectbox("Select Active Month", months_list, index=0)
-cl_month_default = "Nov'2025-26" if selected_month == "Nov'2026-27" else months_list[max(0, months_list.index(selected_month) - 1)]
-selected_cl_month = st.sidebar.text_input("Closing / Prev Month (Cl. Month)", value=cl_month_default)
-
-replace_mode = st.sidebar.checkbox(
-    "Replace existing data for selected Month & Status",
-    value=True,
-    help="Prevents duplicates if you re-upload a corrected file for the same month.",
-)
-
-st.sidebar.divider()
-st.sidebar.subheader("📦 Parquet Storage Status")
-
-df_io_master = load_parquet(IO_FILE)
-df_reval_master = load_parquet(REVAL_FILE)
-df_wl_master = load_parquet(WL_FILE)
-df_manual_master = load_parquet(MANUAL_FILE)
-
-def file_mb(path):
-    return f"{os.path.getsize(path) / (1024*1024):.2f} MB" if os.path.exists(path) else "0.00 MB"
-
-st.sidebar.write(f"**Inward/Outward:** {len(df_io_master):,} rows ({file_mb(IO_FILE)})")
-st.sidebar.write(f"**Revaluation:** {len(df_reval_master):,} rows ({file_mb(REVAL_FILE)})")
-st.sidebar.write(f"**Weight Loss:** {len(df_wl_master):,} rows ({file_mb(WL_FILE)})")
-st.sidebar.write(f"**Expense/Interest:** {len(df_manual_master):,} rows")
-
-# ==============================================================================
-# MAIN TABS
-# ==============================================================================
-tab_upload, tab_manual, tab_audit, tab_ledger = st.tabs([
-    "📤 Monthly Upload & Auto-Merge",
-    "✍️ Expense & Interest (Manual)",
-    "🔍 Master Data & Audit",
-    "📊 Quick Ledger Preview",
-])
-
-# ------------------------------------------------------------------------------
-# TAB 1: MONTHLY UPLOAD & AUTO-MERGE
-# ------------------------------------------------------------------------------
-with tab_upload:
-    st.subheader(f"Upload Monthly Raw Files — {selected_month}")
-    st.info(
-        "Upload whichever files are ready for this month. Multiple files can be uploaded in one go "
-        "(e.g., Inward.xls + Inward2.xls). Uploading Closing Stock will auto-fill 'Closing (Current)' & 'Actual P/L'."
-    )
-
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        f_opening = st.file_uploader("1. Opening Stock", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
-        f_closing = st.file_uploader("2. Closing Stock (Current)", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
-        f_inward = st.file_uploader("3. New Inward (Multiple allowed)", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
-
-    with c2:
-        f_sales = st.file_uploader("4. Sales Invoice", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
-        f_trn_plus = st.file_uploader("5. Transfer (+) [Uses Handler To]", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
-        f_trn_minus = st.file_uploader("6. Transfer (-) [Uses Handler From]", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
-
-    with c3:
-        f_purchase = st.file_uploader("7. Purchase", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
-        f_reval = st.file_uploader("8. Stock Revaluation (.csv / .xlsx)", type=["csv", "xlsx", "xls"], accept_multiple_files=True)
-        f_wl = st.file_uploader("9. Weight Loss (.xlsx / .xls)", type=["xlsx", "xls"], accept_multiple_files=True)
-
-    if st.button("🚀 Process & Merge Uploaded Files", type="primary", use_container_width=True):
-        new_io_frames = []
-        logs = []
-
-        # Auto-determine next month for Closing Stock -> Next Month Opening linkage
-        next_idx = months_list.index(selected_month) + 1
-        next_month = months_list[next_idx] if next_idx < len(months_list) else f"Next_{selected_month}"
-
-        with st.spinner("Reading, mapping, and merging files..."):
-            try:
-                for f in f_opening:
-                    df_p = parse_opening_closing(f, selected_month, selected_cl_month)
-                    new_io_frames.append(df_p)
-                    logs.append(f"✅ Opening Stock ({f.name}): {len(df_p):,} rows")
-
-                for f in f_closing:
-                    df_p = parse_opening_closing(f, next_month, selected_month)
-                    new_io_frames.append(df_p)
-                    logs.append(f"✅ Closing Stock ({f.name}): {len(df_p):,} rows (Linked as {selected_month} Closing & {next_month} Opening)")
-
-                for f in f_inward:
-                    df_p = parse_inward(f, selected_month, selected_cl_month)
-                    new_io_frames.append(df_p)
-                    logs.append(f"✅ New Inward ({f.name}): {len(df_p):,} rows")
-
-                for f in f_purchase:
-                    df_p = parse_purchase(f, selected_month, selected_cl_month)
-                    new_io_frames.append(df_p)
-                    logs.append(f"✅ Purchase ({f.name}): {len(df_p):,} rows")
-
-                for f in f_sales:
-                    df_p = parse_sales(f, selected_month, selected_cl_month)
-                    new_io_frames.append(df_p)
-                    logs.append(f"✅ Sales Invoice ({f.name}): {len(df_p):,} rows")
-
-                for f in f_trn_plus:
-                    df_p = parse_transfer(f, "Transfer (+)", selected_month, selected_cl_month)
-                    new_io_frames.append(df_p)
-                    logs.append(f"✅ Transfer (+) ({f.name}): {len(df_p):,} rows")
-
-                for f in f_trn_minus:
-                    df_p = parse_transfer(f, "Transfer (-)", selected_month, selected_cl_month)
-                    new_io_frames.append(df_p)
-                    logs.append(f"✅ Transfer (-) ({f.name}): {len(df_p):,} rows")
-
-                if new_io_frames:
-                    merged_batch = pd.concat(new_io_frames, ignore_index=True)
-                    df_io_master = upsert_master(
-                        df_io_master, merged_batch, keys=["Month", "Status"], replace_matching=replace_mode
-                    )
-                    save_parquet(df_io_master, IO_FILE)
-
-                if f_reval:
-                    reval_frames = [parse_revaluation(f, selected_month) for f in f_reval]
-                    reval_batch = pd.concat(reval_frames, ignore_index=True)
-                    df_reval_master = upsert_master(
-                        df_reval_master, reval_batch, keys=["Month"], replace_matching=replace_mode
-                    )
-                    save_parquet(df_reval_master, REVAL_FILE)
-                    logs.append(f"✅ Revaluation: {len(reval_batch):,} rows merged")
-
-                if f_wl:
-                    wl_frames = [parse_weight_loss(f, selected_month, df_io_master) for f in f_wl]
-                    wl_batch = pd.concat(wl_frames, ignore_index=True)
-                    df_wl_master = upsert_master(
-                        df_wl_master, wl_batch, keys=["Month"], replace_matching=replace_mode
-                    )
-                    save_parquet(df_wl_master, WL_FILE)
-                    logs.append(f"✅ Weight Loss: {len(wl_batch):,} rows merged")
-
-                if logs:
-                    for line in logs:
-                        st.success(line)
-                    st.rerun()
-                else:
-                    st.warning("Please upload at least one file before clicking Process.")
-            except Exception as e:
-                st.error(f"Error while processing files: {e}")
-# ------------------------------------------------------------------------------
-# TAB 2: MANUAL EXPENSE & INTEREST ENTRY
-# ------------------------------------------------------------------------------
-with tab_manual:
-    st.subheader(f"Manual Expense & Interest Entry — {selected_month}")
-
-    # Collect known handlers from master data + defaults
-    known_handlers = set(DEFAULT_HANDLERS)
-    if not df_io_master.empty and "Handler" in df_io_master.columns:
-        known_handlers.update(h for h in df_io_master["Handler"].unique() if str(h).strip())
-    handlers_sorted = sorted(known_handlers)
-
-    if not df_manual_master.empty:
-        existing_m = df_manual_master[df_manual_master["Month"] == selected_month]
-    else:
-        existing_m = pd.DataFrame(columns=["Month", "Handler", "Expense ($)", "Interest ($)"])
-
-    edit_df = pd.DataFrame({"Handler": handlers_sorted})
-    edit_df = edit_df.merge(
-        existing_m[["Handler", "Expense ($)", "Interest ($)"]],
-        on="Handler",
-        how="left",
-    )
-    edit_df["Expense ($)"] = edit_df["Expense ($)"].fillna(0.0)
-    edit_df["Interest ($)"] = edit_df["Interest ($)"].fillna(0.0)
-
-    edited = st.data_editor(
-        edit_df,
-        use_container_width=True,
-        hide_index=True,
-        disabled=["Handler"],
-        column_config={
-            "Expense ($)": st.column_config.NumberColumn("Expense ($)", format="$%.2f", step=10.0),
-            "Interest ($)": st.column_config.NumberColumn("Interest ($)", format="$%.2f", step=10.0),
-        },
-    )
-
-    if st.button("💾 Save Expense & Interest", type="primary"):
-        edited["Month"] = selected_month
-        save_batch = edited[["Month", "Handler", "Expense ($)", "Interest ($)"]]
-        df_manual_master = upsert_master(
-            df_manual_master, save_batch, keys=["Month", "Handler"], replace_matching=True
-        )
-        save_parquet(df_manual_master, MANUAL_FILE)
-        st.success(f"Saved Expense & Interest for {selected_month}!")
-        st.rerun()
-
-# ------------------------------------------------------------------------------
-# TAB 3: MASTER DATA & VALIDATION AUDIT
-# ------------------------------------------------------------------------------
-with tab_audit:
-    st.subheader("Master Inward & Outward Data Explorer")
-    if df_io_master.empty:
-        st.info("No data uploaded yet. Go to the Upload tab to load your first month.")
-    else:
-        m1, m2, m3, m4 = st.columns(4)
-        m1.metric("Total Merged Rows", f"{len(df_io_master):,}")
-        m2.metric("Total Carats", f"{df_io_master['Weight'].sum():,.2f}")
-        m3.metric("Total Cost ($)", f"${df_io_master['Cost Amount $'].sum():,.2f}")
-        m4.metric("Total Sale/Sold ($)", f"${df_io_master['Sale/Sold Amount $'].sum():,.2f}")
-
-        # Validation Checks
-        missing_h = (df_io_master["Handler"].astype(str).str.strip() == "").sum()
-        zero_rap = (df_io_master["Rap $"] <= 0).sum()
-        dupes = df_io_master.duplicated(subset=["Month", "Status", "Stone ID"]).sum()
-
-        if missing_h > 0 or zero_rap > 0 or dupes > 0:
-            st.warning(
-                f"Data Audit Alerts — Missing Handler: {missing_h:,} | "
-                f"Zero/Blank Rap $: {zero_rap:,} | Duplicate Stone IDs (same Month & Status): {dupes:,}"
-            )
-        else:
-            st.success("All Data Quality Checks Passed (Zero duplicates, zero missing handlers).")
-
-        st.markdown("**Breakdown by Month & Status:**")
-        summary_tbl = (
-            df_io_master.groupby(["Month", "Status", "Status Type"], as_index=False)
-            .agg(
-                Pcs=("Pcs", "sum"),
-                Weight=("Weight", "sum"),
-                Cost_Amt=("Cost Amount $", "sum"),
-                Sold_Amt=("Sale/Sold Amount $", "sum"),
-            )
-        )
-        st.dataframe(summary_tbl, use_container_width=True, hide_index=True)
-
-        # Export merged master CSV
-        csv_bytes = df_io_master.to_csv(index=False).encode("utf-8")
-        st.download_button(
-            "⬇️ Download Merged Inward & Outward Master (CSV)",
-            data=csv_bytes,
-            file_name=f"Master_Inward_Outward_{selected_month}.csv",
-            mime="text/csv",
-        )
-
-# ------------------------------------------------------------------------------
-# TAB 4: DITTO EXCEL LEDGER VIEW
-# ------------------------------------------------------------------------------
 def build_ledger_table(df_io, df_reval, df_wl, df_manual, month_label, handlers_order):
     """Exact Excel Ledger formulas replicated 1-to-1."""
     m_io = df_io[df_io["Month"] == month_label]
-    # Closing (Current) comes from next month's Opening where Cl. Month == month_label
     cl_io = df_io[(df_io["Cl. Month"] == month_label) & (df_io["Status"] == "Opening")]
 
     piv = m_io.pivot_table(
@@ -709,15 +442,12 @@ def build_ledger_table(df_io, df_reval, df_wl, df_manual, month_label, handlers_
         int_a = float(int_map.get(h, 0.0))
         rev_a = float(rev_map.get(h, 0.0))
 
-        # Closing (Effective) exact Excel formulas
         ce_p = op_p + pu_p + in_p + tp_p - sa_p - tm_p
         ce_w = op_w + pu_w + in_w + tp_w - sa_w - tm_w - wl_w
         ce_a = op_a + pu_a + in_a + tp_a - sa_a - tm_a - exp_a + int_a
 
-        # Closing (Current)
         cc_a = float(cl_cost_map.get(h, 0.0))
 
-        # Actual P/L & Sale %
         pl_a = (cc_a - ce_a) if cc_a > 0 else 0.0
         pl_pct = (pl_a / cc_a * 100.0) if cc_a > 0 else 0.0
         inflow_a = op_a + pu_a + in_a + tp_a
@@ -739,7 +469,6 @@ def build_ledger_table(df_io, df_reval, df_wl, df_manual, month_label, handlers_
 
     df_res = pd.DataFrame(rows)
 
-    # Grand Total row
     tot = {"Handler": "Total"}
     sum_cols = [
         "op_p", "op_w", "op_a", "pu_p", "pu_w", "pu_a",
@@ -818,7 +547,6 @@ def render_excel_ledger_html(df_led: pd.DataFrame, month_label: str) -> str:
         text-align: center;
         padding: 6px;
     }
-    /* Group Header Colors */
     .g-blue   { background: #ddebf7; color: #1f4e78; }
     .g-blue2  { background: #5b9bd5; color: #000; }
     .g-peach  { background: #f8cbad; color: #9c0006; }
@@ -827,7 +555,6 @@ def render_excel_ledger_html(df_led: pd.DataFrame, month_label: str) -> str:
     .g-steel  { background: #8ea9db; color: #000; }
     .g-green  { background: #a9d08e; color: #000; }
     .g-lgreen { background: #c6e0b4; color: #000; }
-    /* Data Cell Tints */
     .c-blue   { background: #eff5fb; color: #1f4e78; }
     .c-peach  { background: #fdf2eb; color: #9c0006; }
     .c-steel  { background: #e8eef8; color: #1f4e78; }
@@ -846,7 +573,6 @@ def render_excel_ledger_html(df_led: pd.DataFrame, month_label: str) -> str:
     html = [css, '<div class="ledger-outer">']
     html.append(f'<div class="banner-row">Ledger — {month_label}</div>')
     html.append('<div class="ledger-wrap"><table class="xl-ledger"><thead>')
-    # Row 1: Group Headers
     html.append(
         '<tr>'
         '<th class="col-h" rowspan="1"></th>'
@@ -866,13 +592,11 @@ def render_excel_ledger_html(df_led: pd.DataFrame, month_label: str) -> str:
         '<th class="g-lgreen" colspan="1">Sale %</th>'
         '</tr>'
     )
-    # Row 2: Sub-headers
-    sub_4 = '<th>Pcs</th><th>Weight</th><th>$/Cts</th><th>Amount $</th>'
     html.append(
         '<tr>'
         f'<th class="col-h">{month_label}</th>'
-        + (f'<th class="g-blue2">Pcs</th><th class="g-blue2">Weight</th><th class="g-blue2">$/Cts</th><th class="g-blue2">Amount $</th>' * 4)
-        + (f'<th class="g-peach2">Pcs</th><th class="g-peach2">Weight</th><th class="g-peach2">$/Cts</th><th class="g-peach2">Amount $</th>' * 2)
+        + ('<th class="g-blue2">Pcs</th><th class="g-blue2">Weight</th><th class="g-blue2">$/Cts</th><th class="g-blue2">Amount $</th>' * 4)
+        + ('<th class="g-peach2">Pcs</th><th class="g-peach2">Weight</th><th class="g-peach2">$/Cts</th><th class="g-peach2">Amount $</th>' * 2)
         + '<th class="g-peach2">Cts</th>'
         + '<th class="g-blue2">Amount $</th>'
         + '<th class="g-blue2">Amount $</th>'
@@ -913,6 +637,456 @@ def render_excel_ledger_html(df_led: pd.DataFrame, month_label: str) -> str:
     return "".join(html)
 
 
+def generate_ledger_excel_bytes(df_led: pd.DataFrame, month_label: str) -> bytes:
+    """Generates ditto-formatted Excel Ledger with live Excel formulas using xlsxwriter."""
+    output = io.BytesIO()
+    wb = xlsxwriter.Workbook(output, {"in_memory": True})
+    ws = wb.add_worksheet("Ledger")
+    ws.hide_gridlines(2)
+
+    base_font = {"font_name": "Century Gothic", "font_size": 10}
+    bdr = {"border": 1, "border_color": "#808080"}
+
+    def mk_fmt(bg=None, fg="#000000", bold=False, align="right", num_fmt=None, top_b=1, bot_b=1):
+        d = {**base_font, **bdr, "font_color": fg, "bold": bold, "align": align, "valign": "vcenter", "top": top_b, "bottom": bot_b}
+        if bg:
+            d["bg_color"] = bg
+        if num_fmt:
+            d["num_format"] = num_fmt
+        return wb.add_format(d)
+
+    NF_INT = "#,##0"
+    NF_WT = "#,##0.00"
+    NF_CUR = '_($* #,##0.00_);_($* (#,##0.00);_($* "-"??_);_(@_)'
+    NF_PCT = "0.00%"
+
+    f_banner = wb.add_format({**base_font, "font_size": 14, "bold": True, "font_color": "#FFFFFF", "bg_color": "#4472C4", "align": "center", "valign": "vcenter"})
+    f_h_col  = mk_fmt("#D9E1F2", "#000000", True, "center")
+    f_gb1    = mk_fmt("#DDEBF7", "#1F4E78", True, "center")
+    f_gb2    = mk_fmt("#5B9BD5", "#000000", True, "center")
+    f_gp1    = mk_fmt("#F8CBAD", "#9C0006", True, "center")
+    f_gp2    = mk_fmt("#F4B084", "#000000", True, "center")
+    f_glb    = mk_fmt("#D9E1F2", "#1F4E78", True, "center")
+    f_gst    = mk_fmt("#8EA9DB", "#000000", True, "center")
+    f_ggr    = mk_fmt("#A9D08E", "#000000", True, "center")
+    f_glg    = mk_fmt("#C6E0B4", "#000000", True, "center")
+
+    f_handler = mk_fmt("#FFFFFF", "#1F4E78", True, "left")
+    f_b_int, f_b_wt, f_b_cur = mk_fmt("#EFF5FB", "#1F4E78", False, "right", NF_INT), mk_fmt("#EFF5FB", "#1F4E78", False, "right", NF_WT), mk_fmt("#EFF5FB", "#1F4E78", False, "right", NF_CUR)
+    f_p_int, f_p_wt, f_p_cur = mk_fmt("#FDF2EB", "#9C0006", False, "right", NF_INT), mk_fmt("#FDF2EB", "#9C0006", False, "right", NF_WT), mk_fmt("#FDF2EB", "#9C0006", False, "right", NF_CUR)
+    f_s_int, f_s_wt, f_s_cur = mk_fmt("#E8EEF8", "#1F4E78", False, "right", NF_INT), mk_fmt("#E8EEF8", "#1F4E78", False, "right", NF_WT), mk_fmt("#E8EEF8", "#1F4E78", False, "right", NF_CUR)
+    f_g_cur, f_g_pct = mk_fmt("#EDF6E8", "#000000", False, "right", NF_CUR), mk_fmt("#EDF6E8", "#000000", False, "right", NF_PCT)
+
+    f_th = mk_fmt("#5B9BD5", "#000000", True, "left", None, 2, 2)
+    f_tb_i, f_tb_w, f_tb_c = mk_fmt("#5B9BD5", "#000000", True, "right", NF_INT, 2, 2), mk_fmt("#5B9BD5", "#000000", True, "right", NF_WT, 2, 2), mk_fmt("#5B9BD5", "#000000", True, "right", NF_CUR, 2, 2)
+    f_tp_i, f_tp_w, f_tp_c = mk_fmt("#F4B084", "#9C0006", True, "right", NF_INT, 2, 2), mk_fmt("#F4B084", "#9C0006", True, "right", NF_WT, 2, 2), mk_fmt("#F4B084", "#9C0006", True, "right", NF_CUR, 2, 2)
+    f_ts_i, f_ts_w, f_ts_c = mk_fmt("#8EA9DB", "#000000", True, "right", NF_INT, 2, 2), mk_fmt("#8EA9DB", "#000000", True, "right", NF_WT, 2, 2), mk_fmt("#8EA9DB", "#000000", True, "right", NF_CUR, 2, 2)
+    f_tg_c, f_tg_p = mk_fmt("#A9D08E", "#000000", True, "right", NF_CUR, 2, 2), mk_fmt("#A9D08E", "#000000", True, "right", NF_PCT, 2, 2)
+
+    # Row 2 (index 1): Banner
+    ws.set_row(1, 26)
+    ws.merge_range(1, 0, 1, 37, f"Ledger — {month_label}", f_banner)
+
+    # Row 3 (index 2): Group Headers
+    ws.set_row(2, 22)
+    ws.write(2, 0, "", f_h_col)
+    ws.merge_range(2, 1, 2, 4, "Opening", f_gb1)
+    ws.merge_range(2, 5, 2, 8, "Purchase", f_gb1)
+    ws.merge_range(2, 9, 2, 12, "New Inward", f_gb1)
+    ws.merge_range(2, 13, 2, 16, "Transfer (+)", f_gb1)
+    ws.merge_range(2, 17, 2, 20, "Sales Invoice", f_gp1)
+    ws.merge_range(2, 21, 2, 24, "Transfer (-)", f_gp1)
+    ws.write(2, 25, "Weight Loss (-)", f_gp1)
+    ws.write(2, 26, "Expense (+)", f_glb)
+    ws.write(2, 27, "Interest (+)", f_glb)
+    ws.write(2, 28, "Stock Revaluation (+/-)", f_gp1)
+    ws.merge_range(2, 29, 2, 32, "Closing (Effective)", f_gst)
+    ws.merge_range(2, 33, 2, 34, "Closing (Current)", f_ggr)
+    ws.merge_range(2, 35, 2, 36, "Actual P/L", f_ggr)
+    ws.write(2, 37, "Sale %", f_glg)
+
+    # Row 4 (index 3): Sub-headers
+    ws.set_row(3, 20)
+    ws.write(3, 0, month_label, f_h_col)
+    sub4 = ["Pcs", "Weight", "$/Cts", "Amount $"]
+    for block_start in [1, 5, 9, 13]:
+        for i, lbl in enumerate(sub4):
+            ws.write(3, block_start + i, lbl, f_gb2)
+    for block_start in [17, 21]:
+        for i, lbl in enumerate(sub4):
+            ws.write(3, block_start + i, lbl, f_gp2)
+    ws.write(3, 25, "Cts", f_gp2)
+    ws.write(3, 26, "Amount $", f_gb2)
+    ws.write(3, 27, "Amount $", f_gb2)
+    ws.write(3, 28, "Amount $", f_gp2)
+    for i, lbl in enumerate(sub4):
+        ws.write(3, 29 + i, lbl, f_gst)
+    ws.write(3, 33, "$/Cts", f_ggr)
+    ws.write(3, 34, "Amount $", f_ggr)
+    ws.write(3, 35, "P/L Amount $", f_ggr)
+    ws.write(3, 36, "P/L %", f_ggr)
+    ws.write(3, 37, "Sale %", f_glg)
+
+    data_only = df_led[df_led["Handler"] != "Total"].reset_index(drop=True)
+    start_excel_r = 5
+
+    for idx, r in data_only.iterrows():
+        row_i = 4 + idx
+        er = row_i + 1
+        ws.set_row(row_i, 19)
+
+        ws.write(row_i, 0, r["Handler"], f_handler)
+        # Opening (B..E)
+        ws.write_number(row_i, 1, r["op_p"], f_b_int)
+        ws.write_number(row_i, 2, r["op_w"], f_b_wt)
+        ws.write_formula(row_i, 3, f'=IFERROR(E{er}/C{er},"")', f_b_cur)
+        ws.write_number(row_i, 4, r["op_a"], f_b_cur)
+        # Purchase (F..I)
+        ws.write_number(row_i, 5, r["pu_p"], f_b_int)
+        ws.write_number(row_i, 6, r["pu_w"], f_b_wt)
+        ws.write_formula(row_i, 7, f'=IFERROR(I{er}/G{er},"")', f_b_cur)
+        ws.write_number(row_i, 8, r["pu_a"], f_b_cur)
+        # New Inward (J..M)
+        ws.write_number(row_i, 9, r["in_p"], f_b_int)
+        ws.write_number(row_i, 10, r["in_w"], f_b_wt)
+        ws.write_formula(row_i, 11, f'=IFERROR(M{er}/K{er},"")', f_b_cur)
+        ws.write_number(row_i, 12, r["in_a"], f_b_cur)
+        # Transfer (+) (N..Q)
+        ws.write_number(row_i, 13, r["tp_p"], f_b_int)
+        ws.write_number(row_i, 14, r["tp_w"], f_b_wt)
+        ws.write_formula(row_i, 15, f'=IFERROR(Q{er}/O{er},"")', f_b_cur)
+        ws.write_number(row_i, 16, r["tp_a"], f_b_cur)
+        # Sales Invoice (R..U)
+        ws.write_number(row_i, 17, r["sa_p"], f_p_int)
+        ws.write_number(row_i, 18, r["sa_w"], f_p_wt)
+        ws.write_formula(row_i, 19, f'=IFERROR(U{er}/S{er},"")', f_p_cur)
+        ws.write_number(row_i, 20, r["sa_a"], f_p_cur)
+        # Transfer (-) (V..Y)
+        ws.write_number(row_i, 21, r["tm_p"], f_p_int)
+        ws.write_number(row_i, 22, r["tm_w"], f_p_wt)
+        ws.write_formula(row_i, 23, f'=IFERROR(Y{er}/W{er},"")', f_p_cur)
+        ws.write_number(row_i, 24, r["tm_a"], f_p_cur)
+        # Weight Loss, Expense, Interest, Revaluation (Z..AC)
+        ws.write_number(row_i, 25, r["wl_w"], f_p_wt)
+        ws.write_number(row_i, 26, r["exp_a"], f_b_cur)
+        ws.write_number(row_i, 27, r["int_a"], f_b_cur)
+        ws.write_number(row_i, 28, r["rev_a"], f_p_cur)
+        # Closing (Effective) (AD..AG)
+        ws.write_formula(row_i, 29, f"=IFERROR(B{er}+F{er}+J{er}+N{er}-R{er}-V{er},0)", f_s_int)
+        ws.write_formula(row_i, 30, f"=IFERROR(C{er}+G{er}+K{er}+O{er}-S{er}-W{er}-Z{er},0)", f_s_wt)
+        ws.write_formula(row_i, 31, f'=IFERROR(AG{er}/AE{er},"")', f_s_cur)
+        ws.write_formula(row_i, 32, f"=IFERROR(E{er}+I{er}+M{er}+Q{er}-U{er}-Y{er}-AA{er}+AB{er},0)", f_s_cur)
+        # Closing (Current) (AH..AI)
+        ws.write_formula(row_i, 33, f'=IFERROR(AI{er}/AE{er},"")', f_g_cur)
+        ws.write_number(row_i, 34, r["cc_a"], f_g_cur)
+        # Actual P/L & Sale % (AJ..AL)
+        ws.write_formula(row_i, 35, f"=IF(AI{er}>0,IFERROR(AI{er}-AG{er},0),0)", f_g_cur)
+        ws.write_formula(row_i, 36, f"=IFERROR(ROUND(AJ{er}/AI{er},4),0)", f_g_pct)
+        ws.write_formula(row_i, 37, f"=IFERROR((U{er}+Y{er})/(E{er}+I{er}+M{er}+Q{er}),0)", f_g_pct)
+
+    # Grand Total Row
+    last_excel_r = 4 + len(data_only)
+    tot_i = 4 + len(data_only)
+    tr = tot_i + 1
+    ws.set_row(tot_i, 21)
+    ws.write(tot_i, 0, "Total", f_th)
+
+    sum_col_specs = [
+        (1, "B", f_tb_i), (2, "C", f_tb_w), (4, "E", f_tb_c),
+        (5, "F", f_tb_i), (6, "G", f_tb_w), (8, "I", f_tb_c),
+        (9, "J", f_tb_i), (10, "K", f_tb_w), (12, "M", f_tb_c),
+        (13, "N", f_tb_i), (14, "O", f_tb_w), (16, "Q", f_tb_c),
+        (17, "R", f_tp_i), (18, "S", f_tp_w), (20, "U", f_tp_c),
+        (21, "V", f_tp_i), (22, "W", f_tp_w), (24, "Y", f_tp_c),
+        (25, "Z", f_tp_w), (26, "AA", f_tb_c), (27, "AB", f_tb_c), (28, "AC", f_tp_c),
+        (29, "AD", f_ts_i), (30, "AE", f_ts_w), (32, "AG", f_ts_c),
+        (34, "AI", f_tg_c), (35, "AJ", f_tg_c),
+    ]
+    for ci, col_ltr, fmt in sum_col_specs:
+        ws.write_formula(tot_i, ci, f"=SUM({col_ltr}{start_excel_r}:{col_ltr}{last_excel_r})", fmt)
+
+    ws.write_formula(tot_i, 3, f'=IFERROR(E{tr}/C{tr},"")', f_tb_c)
+    ws.write_formula(tot_i, 7, f'=IFERROR(I{tr}/G{tr},"")', f_tb_c)
+    ws.write_formula(tot_i, 11, f'=IFERROR(M{tr}/K{tr},"")', f_tb_c)
+    ws.write_formula(tot_i, 15, f'=IFERROR(Q{tr}/O{tr},"")', f_tb_c)
+    ws.write_formula(tot_i, 19, f'=IFERROR(U{tr}/S{tr},"")', f_tp_c)
+    ws.write_formula(tot_i, 23, f'=IFERROR(Y{tr}/W{tr},"")', f_tp_c)
+    ws.write_formula(tot_i, 31, f'=IFERROR(AG{tr}/AE{tr},"")', f_ts_c)
+    ws.write_formula(tot_i, 33, f'=IFERROR(AI{tr}/AE{tr},"")', f_tg_c)
+    ws.write_formula(tot_i, 36, f"=IFERROR(ROUND(AJ{tr}/AI{tr},4),0)", f_tg_p)
+    ws.write_formula(tot_i, 37, f"=IFERROR((U{tr}+Y{tr})/(E{tr}+I{tr}+M{tr}+Q{tr}),0)", f_tg_p)
+
+    # Conditional formatting for P/L % (Col AK / index 36)
+    f_pos = wb.add_format({"bg_color": "#00B050", "font_color": "#FFFFFF", "bold": True})
+    f_neg = wb.add_format({"bg_color": "#FF0000", "font_color": "#FFFFFF", "bold": True})
+    ws.conditional_format(4, 36, tot_i, 36, {"type": "cell", "criteria": ">", "value": 0, "format": f_pos})
+    ws.conditional_format(4, 36, tot_i, 36, {"type": "cell", "criteria": "<", "value": 0, "format": f_neg})
+
+    ws.set_column(0, 0, 24)
+    for c in range(1, 38):
+        if c in [1, 5, 9, 13, 17, 21, 29]:
+            ws.set_column(c, c, 9)
+        elif c in [2, 6, 10, 14, 18, 22, 25, 30, 36, 37]:
+            ws.set_column(c, c, 11)
+        elif c in [3, 7, 11, 15, 19, 23, 31, 33]:
+            ws.set_column(c, c, 13)
+        else:
+            ws.set_column(c, c, 16)
+    ws.freeze_panes(4, 1)
+
+    wb.close()
+    return output.getvalue()
+
+
+# ==============================================================================
+# SIDEBAR — GLOBAL MONTH & STORAGE STATUS
+# ==============================================================================
+st.sidebar.title("💎 Surat Handlers Platform")
+st.sidebar.caption("Phase 1: Upload, Auto-Merge & Parquet Engine")
+
+months_list = [
+    "Nov'2026-27", "Dec'2026-27", "Jan'2026-27", "Feb'2026-27",
+    "Mar'2026-27", "Apr'2026-27", "May'2026-27", "Jun'2026-27",
+    "Jul'2026-27", "Aug'2026-27", "Sep'2026-27", "Oct'2026-27",
+]
+
+selected_month = st.sidebar.selectbox("Select Active Month", months_list, index=0)
+cl_month_default = "Nov'2025-26" if selected_month == "Nov'2026-27" else months_list[max(0, months_list.index(selected_month) - 1)]
+selected_cl_month = st.sidebar.text_input("Closing / Prev Month (Cl. Month)", value=cl_month_default)
+
+replace_mode = st.sidebar.checkbox(
+    "Replace existing data for selected Month & Status",
+    value=True,
+    help="Prevents duplicates if you re-upload a corrected file for the same month.",
+)
+
+st.sidebar.divider()
+st.sidebar.subheader("📦 Parquet Storage Status")
+
+df_io_master = load_parquet(IO_FILE)
+df_reval_master = load_parquet(REVAL_FILE)
+df_wl_master = load_parquet(WL_FILE)
+df_manual_master = load_parquet(MANUAL_FILE)
+
+
+def file_mb(path):
+    return f"{os.path.getsize(path) / (1024*1024):.2f} MB" if os.path.exists(path) else "0.00 MB"
+
+
+st.sidebar.write(f"**Inward/Outward:** {len(df_io_master):,} rows ({file_mb(IO_FILE)})")
+st.sidebar.write(f"**Revaluation:** {len(df_reval_master):,} rows ({file_mb(REVAL_FILE)})")
+st.sidebar.write(f"**Weight Loss:** {len(df_wl_master):,} rows ({file_mb(WL_FILE)})")
+st.sidebar.write(f"**Expense/Interest:** {len(df_manual_master):,} rows")
+
+# ==============================================================================
+# MAIN TABS
+# ==============================================================================
+tab_upload, tab_manual, tab_audit, tab_ledger = st.tabs([
+    "📤 Monthly Upload & Auto-Merge",
+    "✍️ Expense & Interest (Manual)",
+    "🔍 Master Data & Audit",
+    "📊 Quick Ledger Preview",
+])
+
+# ------------------------------------------------------------------------------
+# TAB 1: MONTHLY UPLOAD & AUTO-MERGE
+# ------------------------------------------------------------------------------
+with tab_upload:
+    st.subheader(f"Upload Monthly Raw Files — {selected_month}")
+    st.info(
+        "Upload whichever files are ready for this month. Multiple files can be uploaded in one go "
+        "(e.g., Inward.xls + Inward2.xls). Uploading Closing Stock will auto-fill 'Closing (Current)' & 'Actual P/L'."
+    )
+
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        f_opening = st.file_uploader("1. Opening Stock", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
+        f_closing = st.file_uploader("2. Closing Stock (Current)", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
+        f_inward = st.file_uploader("3. New Inward (Multiple allowed)", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
+
+    with c2:
+        f_sales = st.file_uploader("4. Sales Invoice", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
+        f_trn_plus = st.file_uploader("5. Transfer (+) [Uses Handler To]", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
+        f_trn_minus = st.file_uploader("6. Transfer (-) [Uses Handler From]", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
+
+    with c3:
+        f_purchase = st.file_uploader("7. Purchase", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
+        f_reval = st.file_uploader("8. Stock Revaluation (.csv / .xlsx)", type=["csv", "xlsx", "xls"], accept_multiple_files=True)
+        f_wl = st.file_uploader("9. Weight Loss (.xlsx / .xls)", type=["xlsx", "xls"], accept_multiple_files=True)
+
+    if st.button("🚀 Process & Merge Uploaded Files", type="primary", use_container_width=True):
+        new_io_frames = []
+        logs = []
+
+        next_idx = months_list.index(selected_month) + 1
+        next_month = months_list[next_idx] if next_idx < len(months_list) else f"Next_{selected_month}"
+
+        with st.spinner("Reading, mapping, and merging files..."):
+            try:
+                for f in f_opening:
+                    df_p = parse_opening_closing(f, selected_month, selected_cl_month)
+                    new_io_frames.append(df_p)
+                    logs.append(f"✅ Opening Stock ({f.name}): {len(df_p):,} rows")
+
+                for f in f_closing:
+                    df_p = parse_opening_closing(f, next_month, selected_month)
+                    new_io_frames.append(df_p)
+                    logs.append(f"✅ Closing Stock ({f.name}): {len(df_p):,} rows (Linked as {selected_month} Closing & {next_month} Opening)")
+
+                for f in f_inward:
+                    df_p = parse_inward(f, selected_month, selected_cl_month)
+                    new_io_frames.append(df_p)
+                    logs.append(f"✅ New Inward ({f.name}): {len(df_p):,} rows")
+
+                for f in f_purchase:
+                    df_p = parse_purchase(f, selected_month, selected_cl_month)
+                    new_io_frames.append(df_p)
+                    logs.append(f"✅ Purchase ({f.name}): {len(df_p):,} rows")
+
+                for f in f_sales:
+                    df_p = parse_sales(f, selected_month, selected_cl_month)
+                    new_io_frames.append(df_p)
+                    logs.append(f"✅ Sales Invoice ({f.name}): {len(df_p):,} rows")
+
+                for f in f_trn_plus:
+                    df_p = parse_transfer(f, "Transfer (+)", selected_month, selected_cl_month)
+                    new_io_frames.append(df_p)
+                    logs.append(f"✅ Transfer (+) ({f.name}): {len(df_p):,} rows")
+
+                for f in f_trn_minus:
+                    df_p = parse_transfer(f, "Transfer (-)", selected_month, selected_cl_month)
+                    new_io_frames.append(df_p)
+                    logs.append(f"✅ Transfer (-) ({f.name}): {len(df_p):,} rows")
+
+                if new_io_frames:
+                    merged_batch = pd.concat(new_io_frames, ignore_index=True)
+                    df_io_master = upsert_master(
+                        df_io_master, merged_batch, keys=["Month", "Status"], replace_matching=replace_mode
+                    )
+                    save_parquet(df_io_master, IO_FILE)
+
+                if f_reval:
+                    reval_frames = [parse_revaluation(f, selected_month) for f in f_reval]
+                    reval_batch = pd.concat(reval_frames, ignore_index=True)
+                    df_reval_master = upsert_master(
+                        df_reval_master, reval_batch, keys=["Month"], replace_matching=replace_mode
+                    )
+                    save_parquet(df_reval_master, REVAL_FILE)
+                    logs.append(f"✅ Revaluation: {len(reval_batch):,} rows merged")
+
+                if f_wl:
+                    wl_frames = [parse_weight_loss(f, selected_month, df_io_master) for f in f_wl]
+                    wl_batch = pd.concat(wl_frames, ignore_index=True)
+                    df_wl_master = upsert_master(
+                        df_wl_master, wl_batch, keys=["Month"], replace_matching=replace_mode
+                    )
+                    save_parquet(df_wl_master, WL_FILE)
+                    logs.append(f"✅ Weight Loss: {len(wl_batch):,} rows merged")
+
+                if logs:
+                    for line in logs:
+                        st.success(line)
+                    st.rerun()
+                else:
+                    st.warning("Please upload at least one file before clicking Process.")
+            except Exception as e:
+                st.error(f"Error while processing files: {e}")
+
+# ------------------------------------------------------------------------------
+# TAB 2: MANUAL EXPENSE & INTEREST ENTRY
+# ------------------------------------------------------------------------------
+with tab_manual:
+    st.subheader(f"Manual Expense & Interest Entry — {selected_month}")
+
+    known_handlers = set(DEFAULT_HANDLERS)
+    if not df_io_master.empty and "Handler" in df_io_master.columns:
+        known_handlers.update(h for h in df_io_master["Handler"].unique() if str(h).strip())
+    handlers_sorted = sorted(known_handlers)
+
+    if not df_manual_master.empty:
+        existing_m = df_manual_master[df_manual_master["Month"] == selected_month]
+    else:
+        existing_m = pd.DataFrame(columns=["Month", "Handler", "Expense ($)", "Interest ($)"])
+
+    edit_df = pd.DataFrame({"Handler": handlers_sorted})
+    edit_df = edit_df.merge(
+        existing_m[["Handler", "Expense ($)", "Interest ($)"]],
+        on="Handler",
+        how="left",
+    )
+    edit_df["Expense ($)"] = edit_df["Expense ($)"].fillna(0.0)
+    edit_df["Interest ($)"] = edit_df["Interest ($)"].fillna(0.0)
+
+    edited = st.data_editor(
+        edit_df,
+        use_container_width=True,
+        hide_index=True,
+        disabled=["Handler"],
+        column_config={
+            "Expense ($)": st.column_config.NumberColumn("Expense ($)", format="$%.2f", step=10.0),
+            "Interest ($)": st.column_config.NumberColumn("Interest ($)", format="$%.2f", step=10.0),
+        },
+    )
+
+    if st.button("💾 Save Expense & Interest", type="primary"):
+        edited["Month"] = selected_month
+        save_batch = edited[["Month", "Handler", "Expense ($)", "Interest ($)"]]
+        df_manual_master = upsert_master(
+            df_manual_master, save_batch, keys=["Month", "Handler"], replace_matching=True
+        )
+        save_parquet(df_manual_master, MANUAL_FILE)
+        st.success(f"Saved Expense & Interest for {selected_month}!")
+        st.rerun()
+
+# ------------------------------------------------------------------------------
+# TAB 3: MASTER DATA & VALIDATION AUDIT
+# ------------------------------------------------------------------------------
+with tab_audit:
+    st.subheader("Master Inward & Outward Data Explorer")
+    if df_io_master.empty:
+        st.info("No data uploaded yet. Go to the Upload tab to load your first month.")
+    else:
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Total Merged Rows", f"{len(df_io_master):,}")
+        m2.metric("Total Carats", f"{df_io_master['Weight'].sum():,.2f}")
+        m3.metric("Total Cost ($)", f"${df_io_master['Cost Amount $'].sum():,.2f}")
+        m4.metric("Total Sale/Sold ($)", f"${df_io_master['Sale/Sold Amount $'].sum():,.2f}")
+
+        missing_h = (df_io_master["Handler"].astype(str).str.strip() == "").sum()
+        zero_rap = (df_io_master["Rap $"] <= 0).sum()
+        dupes = df_io_master.duplicated(subset=["Month", "Status", "Stone ID"]).sum()
+
+        if missing_h > 0 or zero_rap > 0 or dupes > 0:
+            st.warning(
+                f"Data Audit Alerts — Missing Handler: {missing_h:,} | "
+                f"Zero/Blank Rap $: {zero_rap:,} | Duplicate Stone IDs (same Month & Status): {dupes:,}"
+            )
+        else:
+            st.success("All Data Quality Checks Passed (Zero duplicates, zero missing handlers).")
+
+        st.markdown("**Breakdown by Month & Status:**")
+        summary_tbl = (
+            df_io_master.groupby(["Month", "Status", "Status Type"], as_index=False)
+            .agg(
+                Pcs=("Pcs", "sum"),
+                Weight=("Weight", "sum"),
+                Cost_Amt=("Cost Amount $", "sum"),
+                Sold_Amt=("Sale/Sold Amount $", "sum"),
+            )
+        )
+        st.dataframe(summary_tbl, use_container_width=True, hide_index=True)
+
+        csv_bytes = df_io_master.to_csv(index=False).encode("utf-8")
+        st.download_button(
+            "⬇️ Download Merged Inward & Outward Master (CSV)",
+            data=csv_bytes,
+            file_name=f"Master_Inward_Outward_{selected_month}.csv",
+            mime="text/csv",
+        )
+
+# ------------------------------------------------------------------------------
+# TAB 4: DITTO EXCEL LEDGER VIEW & FORMULA EXPORT
+# ------------------------------------------------------------------------------
 with tab_ledger:
     if df_io_master.empty:
         st.info("Upload monthly files to generate the Ledger automatically.")
@@ -921,7 +1095,6 @@ with tab_ledger:
         if m_io.empty:
             st.warning(f"No Inward/Outward data found for {selected_month}.")
         else:
-            # Preserve exact Excel handler order + any new handlers
             present_h = [h for h in m_io["Handler"].unique() if str(h).strip()]
             ordered_h = [h for h in DEFAULT_HANDLERS if h in present_h] + [h for h in sorted(present_h) if h not in DEFAULT_HANDLERS]
 
@@ -932,3 +1105,12 @@ with tab_ledger:
             st.markdown(render_excel_ledger_html(df_led, selected_month), unsafe_allow_html=True)
 
             st.caption("Tip: Scroll horizontally to view Closing (Effective), Closing (Current), Actual P/L, and Sale %. Handler column stays fixed on the left.")
+
+            excel_bytes = generate_ledger_excel_bytes(df_led, selected_month)
+            st.download_button(
+                label=f"⬇️ Download {selected_month} Ledger (.xlsx with Live Formulas)",
+                data=excel_bytes,
+                file_name=f"Ledger_{selected_month.replace(chr(39), '')}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                type="primary",
+            )
