@@ -1300,37 +1300,36 @@ with tab_ledger:
             )
 
 # ------------------------------------------------------------------------------
-# TAB 5: FULL WORKBOOK EXPORT (OPTION 2 — TEMPLATE + 18 PIVOTS & 3 SLICERS)
+# TAB 5: FULL WORKBOOK EXPORT (AUTO-FETCHES MERGED DATA + GITHUB TEMPLATE)
 # ------------------------------------------------------------------------------
 with tab_export:
     st.subheader("📥 Full Master Excel Export (With All 18 Pivot Tables & 3 Slicers)")
-    st.info(
-        "Step 1: Upload your Master `.xlsx` file ONCE as the template.\n"
-        "Step 2: Click Generate — Python will inject all merged data directly into the Excel Tables "
-        "without touching your 18 Pivot Tables, 3 Slicers, or formulas.\n"
-        "Step 3: Open the downloaded `.xlsx` in Excel — all Pivots & Slicers will auto-refresh on open!"
+
+    # Auto-detect template from GitHub repo root OR uploaded data_store
+    ROOT_TEMPLATE = "master_template.xlsx"
+    active_template = (
+        ROOT_TEMPLATE if os.path.exists(ROOT_TEMPLATE)
+        else (TEMPLATE_FILE if os.path.exists(TEMPLATE_FILE) else None)
     )
 
-    tpl_upload = st.file_uploader("Upload Master Excel Template (.xlsx only)", type=["xlsx"], key="tpl_uploader")
-    if tpl_upload is not None:
-        with open(TEMPLATE_FILE, "wb") as fp:
-            fp.write(tpl_upload.getvalue())
-        st.success(f"✅ Master Template saved ({file_mb(TEMPLATE_FILE)})!")
+    if active_template:
+        st.success(
+            f"✅ Master Template Auto-Loaded (`{active_template}`, {file_mb(active_template)}) | "
+            f"Merged Data Ready: **{len(df_io_master):,}** Inward/Outward rows, "
+            f"**{len(df_reval_master):,}** Revaluation rows, **{len(df_wl_master):,}** Weight Loss rows."
+        )
 
-    if os.path.exists(TEMPLATE_FILE):
-        st.success(f"Active Master Template ready ({file_mb(TEMPLATE_FILE)})")
-
-        if st.button("⚡ Generate Full Excel Workbook (With Pivots & Slicers)", type="primary", use_container_width=True):
+        if st.button("⚡ Generate Full Excel Workbook (Auto-Fetch from App)", type="primary", use_container_width=True):
             if df_io_master.empty:
-                st.warning("Please upload and merge at least one month's data first.")
+                st.warning("Please upload and merge at least one month's data in Tab 1 first.")
             else:
-                with st.spinner("Injecting merged data into Master Template (preserving Pivots & Slicers)..."):
+                with st.spinner("Auto-fetching merged data & injecting into Master Template..."):
                     try:
                         full_xlsx = inject_into_master_template(
-                            TEMPLATE_FILE, df_io_master, df_reval_master, df_wl_master
+                            active_template, df_io_master, df_reval_master, df_wl_master
                         )
                         st.session_state["full_workbook_bytes"] = full_xlsx
-                        st.success("✅ Full Master Workbook generated successfully!")
+                        st.success("✅ Full Master Workbook generated! Open in Excel to see auto-refreshed Pivots & Slicers.")
                     except Exception as e:
                         st.error(f"Export error: {e}")
 
@@ -1344,5 +1343,11 @@ with tab_export:
                 use_container_width=True,
                 key="dl_full_workbook",
             )
-    else:
-        st.warning("No Master Template uploaded yet. Upload your `.xlsx` file above to enable Full Export.")
+
+    with st.expander("🔄 Upload / Replace Master Excel Template (.xlsx)", expanded=(active_template is None)):
+        tpl_upload = st.file_uploader("Upload Master Excel Template (.xlsx only)", type=["xlsx"], key="tpl_uploader")
+        if tpl_upload is not None:
+            with open(TEMPLATE_FILE, "wb") as fp:
+                fp.write(tpl_upload.getvalue())
+            st.success(f"✅ Master Template saved ({file_mb(TEMPLATE_FILE)})!")
+            st.rerun()
