@@ -4,6 +4,9 @@ import pandas as pd
 import numpy as np
 import streamlit as st
 import xlsxwriter
+import re
+import zipfile
+from xml.sax.saxutils import escape
 
 # ==============================================================================
 # PAGE CONFIG & STYLING
@@ -36,6 +39,7 @@ STOCK_FILE = os.path.join(DATA_DIR, "stock.parquet")
 REVAL_FILE = os.path.join(DATA_DIR, "revaluation.parquet")
 WL_FILE = os.path.join(DATA_DIR, "weight_loss.parquet")
 MANUAL_FILE = os.path.join(DATA_DIR, "manual_expense_interest.parquet")
+TEMPLATE_FILE = os.path.join(DATA_DIR, "master_template.xlsx")
 
 DEFAULT_HANDLERS = [
     "1.00UP-FANCY SHAPE",
@@ -647,6 +651,206 @@ def generate_ledger_excel_bytes(df_led: pd.DataFrame, month_label: str) -> bytes
     base_font = {"font_name": "Century Gothic", "font_size": 10}
     bdr = {"border": 1, "border_color": "#808080"}
 
+    # ==============================================================================
+# OPTION 2: MASTER EXCEL TEMPLATE INJECTOR (PRESERVES ALL 18 PIVOTS & 3 SLICERS)
+# ==============================================================================
+def _col_letter(n: int) -> str:
+    """1-based column index to Excel column letter (1 -> A, 27 -> AA)."""
+    res = ""
+    while n > 0:
+        n, rem = divmod(n - 1, 26)
+        res = chr(65 + rem) + res
+    return res
+
+
+def _to_excel_serial(val) -> float:
+    dt = pd.to_datetime(val, errors="coerce")
+    if pd.isna(dt):
+        return None
+    return (dt - pd.Timestamp("1899-12-30")).days
+
+
+def _build_sheet_xml_with_data(orig_sheet_xml: str, df: pd.DataFrame, date_cols: set) -> tuple[str, int]:
+    """
+    Keeps original Row 1 (headers & styles) intact and injects df rows from Row 2 onwards
+    using inline strings and original Row 2 cell styles. Returns (new_xml, last_row_num).
+    """
+    # Extract Row 1 XML intact
+    m_r1 = re.search(r'<row[^>]*r="1"[^>]*>.*?</row>', orig_sheet_xml, flags=re.DOTALL)
+    row1_xml = m_r1.group(0) if m_r1 else ""
+
+    # Extract style IDs from Row 2 to preserve exact number/date formatting
+    m_r2 = re.search(r'<row[^>]*r="2"[^>]*>.*?</row>', orig_sheet_xml, flags=re.DOTALL)
+    col_styles = {}
+    if m_r2:
+        for c_tag in re.finditer(r'<c\s+r="([A-Z]+)2"[^>]*?s="(\d+)"', m_r2.group(0)):
+            col_styles[c_tag.group(1)] = c_tag.group(2)
+
+    ncols = len(df.columns)
+    col_letters = [_col_letter(i + 1) for i in range(ncols)]
+    col_names = list(df.columns)
+    spans = f"1:{ncols}"
+
+    rows_xml = [row1_xml]
+    values_matrix = df.values.tolist()
+
+    for r_offset, row_vals in enumerate(values_matrix):
+        r_num = r_offset + 2
+        cells = []
+        for c_idx, val in enumerate(row_vals):
+            cl = col_letters[c_idx]
+            st_id = col_styles.get(cl, "")
+            s_attr = f' s="{st_id}"' if st_id else ""
+            cname = col_names[c_idx]
+
+            if val is None or (isinstance(val, float) and np.isnan(val)) or str(val) in ("", "NaT", "nan", "None"):
+                cells.append(f'<c r="{cl}{r_num}"{s_attr}/>')
+            elif cname in date_cols:
+                serial = _to_excel_serial(val)
+                if serial is not None:
+                    cells.append(f'<c r="{cl}{r_num}"{s_attr}><v>{serial}</v></c>')
+                else:
+                    cells.append(f'<c r="{cl}{r_num}"{s_attr} t="inlineStr"><is><t>{escape(str(val))}</t></is></c>')
+            elif isinstance(val, (int, float, np.integer, np.floating)):
+                cells.append(f'<c r="{cl}{r_num}"{s_attr}><v>{val}</v></c>')
+            else:
+                cells.append(f'<c r="{cl}{r_num}"{s_attr} t="inlineStr"><is><t>{escape(str(val))}</t></is></c>')
+
+        rows_xml.append(f'<row r="{r_num}" spans="{spans}">{"".join(cells)}</row>')
+
+    last_row = max(2, len(values_matrix) + 1)
+    new_sheet_data = f"<sheetData>{''.join(rows_xml)}</sheetData>"
+
+    # Replace <sheetData>...</sheetData> and update <dimension ref="..."/>
+    updated_xml = re.sub(r"<sheetData>.*?</sheetData>", lambda _: new_sheet_data, orig_sheet_xml, flags=re.DOTALL)
+    last_col_ltr = col_letters[-1]
+    updated_xml = re.sub(
+        r'<dimension\s+ref="[^"]*"\s*/>',
+        f'<dimension ref="A1:{last_col_ltr}{last_row}"/>',
+        updated_xml,
+    )
+    return updated_xml, last_row
+
+
+def _update_table_xml_ref(table_xml: str, last_col_ltr: str, last_row: int) -> str:
+    """Resize Excel Table & AutoFilter range to exact injected row count."""
+    new_ref = f"A1:{last_col_ltr}{last_row}"
+    xml = re.sub(r'\bref="A1:[A-Z]+\d+"', f'ref="{new_ref}"', table_xml)
+    # Remove totalsRowCount="1" so Excel doesn't expect a manual total row at the bottom
+    xml = re.sub(r'\s*totalsRowCount="1"', ' totalsRowShown="0"', xml)
+    return xml
+
+
+def _enable_pivot_refresh_on_load(pc_xml: str) -> str:
+    """Force Excel to auto-refresh all Pivot Tables & Slicers when workbook opens."""
+    if 'refreshOnLoad=' in pc_xml:
+        return re.sub(r'refreshOnLoad="[^"]*"', 'refreshOnLoad="1"', pc_xml)
+    return pc_xml.replace("<pivotCacheDefinition ", '<pivotCacheDefinition refreshOnLoad="1" ', 1)
+
+
+def inject_into_master_template(
+    template_path: str,
+    df_io: pd.DataFrame,
+    df_reval: pd.DataFrame,
+    df_wl: pd.DataFrame,
+) -> bytes:
+    """Injects updated Parquet tables into Master .xlsx preserving 18 Pivots & 3 Slicers."""
+    out_buf = io.BytesIO()
+
+    # Prepare aligned DataFrames matching exact Master Excel Table schemas
+    io_aligned = df_io[MASTER_IO_COLS].copy() if not df_io.empty else pd.DataFrame()
+
+    reval_cols_26 = [
+        "Month", "Revaluation Date", "Handler", "Stone ID", "Dia. Cts",
+        "Cost Rap$", "Cost Disc%", "Cost $/Cts", "Cost Amount$",
+        "New Cost Rap$", "New Cost Disc%", "New Cost $/Cts", "New Cost Amount$",
+        "PL Amount$", "PL Percentage", "Stone Age", "Interest Free Days",
+        "Colour", "Clarity", "Size Group", "Shape Group", "Shape", "Cut",
+        "Cut_G", "Fluo", "Size"
+    ]
+    reval_aligned = pd.DataFrame()
+    if not df_reval.empty:
+        reval_aligned = df_reval.copy()
+        if "Column1" in reval_aligned.columns and "Revaluation Date" not in reval_aligned.columns:
+            reval_aligned["Revaluation Date"] = reval_aligned["Column1"]
+        if "Cut_G" not in reval_aligned.columns:
+            reval_aligned["Cut_G"] = reval_aligned.get("Cut", "")
+        if "Fluo" not in reval_aligned.columns:
+            reval_aligned["Fluo"] = ""
+        for c in reval_cols_26:
+            if c not in reval_aligned.columns:
+                reval_aligned[c] = ""
+        reval_aligned = reval_aligned[reval_cols_26]
+
+    wl_cols_25 = [
+        "Loss Date", "Stone #", "Shape", "Color", "Clarity", "Cut", "Pol.",
+        "Sym.", "Flu.", "W Loss Type", "Old Rap $", "Old Cts.", "Old Dis%",
+        "Old $/Cts", "Old Amt $", "New Rap $", "New Cts.", "New Dis%",
+        "New $/Cts", "New Amt $", "Loss Cts.", "Diff Dis%", "Diff $/Cts",
+        "Handler", "Month"
+    ]
+    wl_aligned = pd.DataFrame()
+    if not df_wl.empty:
+        wl_aligned = df_wl.copy()
+        for c in wl_cols_25:
+            if c not in wl_aligned.columns:
+                wl_aligned[c] = ""
+        wl_aligned = wl_aligned[wl_cols_25]
+
+    table_updates = {}  # e.g. 'xl/tables/table4.xml': ('W', last_row)
+
+    with zipfile.ZipFile(template_path, "r") as zin, zipfile.ZipFile(out_buf, "w", zipfile.ZIP_DEFLATED) as zout:
+        # First pass: build updated worksheet XMLs so we know exact last_row for tables
+        sheet_replacements = {}
+
+        if not io_aligned.empty and "xl/worksheets/sheet5.xml" in zin.namelist():
+            xml_new, lr = _build_sheet_xml_with_data(
+                zin.read("xl/worksheets/sheet5.xml").decode("utf-8"),
+                io_aligned,
+                date_cols={"Date"},
+            )
+            sheet_replacements["xl/worksheets/sheet5.xml"] = xml_new.encode("utf-8")
+            table_updates["xl/tables/table4.xml"] = ("W", lr)
+
+        if not reval_aligned.empty and "xl/worksheets/sheet4.xml" in zin.namelist():
+            xml_new, lr = _build_sheet_xml_with_data(
+                zin.read("xl/worksheets/sheet4.xml").decode("utf-8"),
+                reval_aligned,
+                date_cols={"Revaluation Date"},
+            )
+            sheet_replacements["xl/worksheets/sheet4.xml"] = xml_new.encode("utf-8")
+            table_updates["xl/tables/table3.xml"] = ("Z", lr)
+
+        if not wl_aligned.empty and "xl/worksheets/sheet3.xml" in zin.namelist():
+            xml_new, lr = _build_sheet_xml_with_data(
+                zin.read("xl/worksheets/sheet3.xml").decode("utf-8"),
+                wl_aligned,
+                date_cols={"Loss Date"},
+            )
+            sheet_replacements["xl/worksheets/sheet3.xml"] = xml_new.encode("utf-8")
+            table_updates["xl/tables/table2.xml"] = ("Y", lr)
+
+        # Second pass: write all files into output zip
+        for item in zin.infolist():
+            fname = item.filename
+            # Drop calcChain so Excel cleanly recalculates all formulas on open
+            if fname == "xl/calcChain.xml":
+                continue
+
+            if fname in sheet_replacements:
+                zout.writestr(item, sheet_replacements[fname])
+            elif fname in table_updates:
+                col_ltr, lr = table_updates[fname]
+                t_xml = zin.read(fname).decode("utf-8")
+                zout.writestr(item, _update_table_xml_ref(t_xml, col_ltr, lr).encode("utf-8"))
+            elif fname.startswith("xl/pivotCache/pivotCacheDefinition") and fname.endswith(".xml"):
+                pc_xml = zin.read(fname).decode("utf-8")
+                zout.writestr(item, _enable_pivot_refresh_on_load(pc_xml).encode("utf-8"))
+            else:
+                zout.writestr(item, zin.read(fname))
+
+    return out_buf.getvalue()
+
     def mk_fmt(bg=None, fg="#000000", bold=False, align="right", num_fmt=None, top_b=1, bot_b=1):
         d = {**base_font, **bdr, "font_color": fg, "bold": bold, "align": align, "valign": "vcenter", "top": top_b, "bottom": bot_b}
         if bg:
@@ -881,11 +1085,12 @@ st.sidebar.write(f"**Expense/Interest:** {len(df_manual_master):,} rows")
 # ==============================================================================
 # MAIN TABS
 # ==============================================================================
-tab_upload, tab_manual, tab_audit, tab_ledger = st.tabs([
+tab_upload, tab_manual, tab_audit, tab_ledger, tab_export = st.tabs([
     "📤 Monthly Upload & Auto-Merge",
     "✍️ Expense & Interest (Manual)",
     "🔍 Master Data & Audit",
     "📊 Quick Ledger Preview",
+    "📥 Full Workbook Export (18 Pivots)",
 ])
 
 # ------------------------------------------------------------------------------
@@ -1114,3 +1319,49 @@ with tab_ledger:
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 type="primary",
             )
+# ------------------------------------------------------------------------------
+# TAB 5: FULL WORKBOOK EXPORT (OPTION 2 — TEMPLATE + 18 PIVOTS & 3 SLICERS)
+# ------------------------------------------------------------------------------
+with tab_export:
+    st.subheader("📥 Full Master Excel Export (With All 18 Pivot Tables & 3 Slicers)")
+    st.info(
+        "Step 1: Upload your Master `.xlsx` file ONCE as the template.\n"
+        "Step 2: Click Generate — Python will inject all merged data directly into the Excel Tables "
+        "without touching your 18 Pivot Tables, 3 Slicers, or formulas.\n"
+        "Step 3: Open the downloaded `.xlsx` in Excel — all Pivots & Slicers will auto-refresh on open!"
+    )
+
+    tpl_upload = st.file_uploader("Upload Master Excel Template (.xlsx only)", type=["xlsx"])
+    if tpl_upload is not None:
+        with open(TEMPLATE_FILE, "wb") as fp:
+            fp.write(tpl_upload.getvalue())
+        st.success(f"✅ Master Template saved ({file_mb(TEMPLATE_FILE)})!")
+
+    if os.path.exists(TEMPLATE_FILE):
+        st.success(f"Active Master Template ready ({file_mb(TEMPLATE_FILE)})")
+
+        if st.button("⚡ Generate Full Excel Workbook (With Pivots & Slicers)", type="primary", use_container_width=True):
+            if df_io_master.empty:
+                st.warning("Please upload and merge at least one month's data first.")
+            else:
+                with st.spinner("Injecting merged data into Master Template (preserving Pivots & Slicers)..."):
+                    try:
+                        full_xlsx = inject_into_master_template(
+                            TEMPLATE_FILE, df_io_master, df_reval_master, df_wl_master
+                        )
+                        st.session_state["full_workbook_bytes"] = full_xlsx
+                        st.success("✅ Full Master Workbook generated successfully!")
+                    except Exception as e:
+                        st.error(f"Export error: {e}")
+
+        if "full_workbook_bytes" in st.session_state:
+            st.download_button(
+                label=f"⬇️ Download Full Workbook — Surat Handlers ({selected_month}).xlsx",
+                data=st.session_state["full_workbook_bytes"],
+                file_name=f"Surat_Handlers_Analysis_{selected_month.replace(chr(39), '')}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                type="primary",
+                use_container_width=True,
+            )
+    else:
+        st.warning("No Master Template uploaded yet. Upload your `.xlsx` file above to enable Full Export.")            
