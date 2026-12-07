@@ -466,14 +466,14 @@ with tab_upload:
     st.subheader(f"Upload Monthly Raw Files — {selected_month}")
     st.info(
         "Upload whichever files are ready for this month. Multiple files can be uploaded in one go "
-        "(e.g., Inward.xls + Inward2.xls). All columns will be auto-mapped and merged into the fast Parquet master."
+        "(e.g., Inward.xls + Inward2.xls). Uploading Closing Stock will auto-fill 'Closing (Current)' & 'Actual P/L'."
     )
 
     c1, c2, c3 = st.columns(3)
     with c1:
-        f_opening = st.file_uploader("1. Opening / Closing Stock", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
-        f_inward = st.file_uploader("2. New Inward (Multiple allowed)", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
-        f_purchase = st.file_uploader("3. Purchase", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
+        f_opening = st.file_uploader("1. Opening Stock", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
+        f_closing = st.file_uploader("2. Closing Stock (Current)", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
+        f_inward = st.file_uploader("3. New Inward (Multiple allowed)", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
 
     with c2:
         f_sales = st.file_uploader("4. Sales Invoice", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
@@ -481,19 +481,29 @@ with tab_upload:
         f_trn_minus = st.file_uploader("6. Transfer (-) [Uses Handler From]", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
 
     with c3:
-        f_reval = st.file_uploader("7. Stock Revaluation (.csv / .xlsx)", type=["csv", "xlsx", "xls"], accept_multiple_files=True)
-        f_wl = st.file_uploader("8. Weight Loss (.xlsx / .xls)", type=["xlsx", "xls"], accept_multiple_files=True)
+        f_purchase = st.file_uploader("7. Purchase", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
+        f_reval = st.file_uploader("8. Stock Revaluation (.csv / .xlsx)", type=["csv", "xlsx", "xls"], accept_multiple_files=True)
+        f_wl = st.file_uploader("9. Weight Loss (.xlsx / .xls)", type=["xlsx", "xls"], accept_multiple_files=True)
 
     if st.button("🚀 Process & Merge Uploaded Files", type="primary", use_container_width=True):
         new_io_frames = []
         logs = []
+
+        # Auto-determine next month for Closing Stock -> Next Month Opening linkage
+        next_idx = months_list.index(selected_month) + 1
+        next_month = months_list[next_idx] if next_idx < len(months_list) else f"Next_{selected_month}"
 
         with st.spinner("Reading, mapping, and merging files..."):
             try:
                 for f in f_opening:
                     df_p = parse_opening_closing(f, selected_month, selected_cl_month)
                     new_io_frames.append(df_p)
-                    logs.append(f"✅ Opening ({f.name}): {len(df_p):,} rows")
+                    logs.append(f"✅ Opening Stock ({f.name}): {len(df_p):,} rows")
+
+                for f in f_closing:
+                    df_p = parse_opening_closing(f, next_month, selected_month)
+                    new_io_frames.append(df_p)
+                    logs.append(f"✅ Closing Stock ({f.name}): {len(df_p):,} rows (Linked as {selected_month} Closing & {next_month} Opening)")
 
                 for f in f_inward:
                     df_p = parse_inward(f, selected_month, selected_cl_month)
@@ -553,7 +563,6 @@ with tab_upload:
                     st.warning("Please upload at least one file before clicking Process.")
             except Exception as e:
                 st.error(f"Error while processing files: {e}")
-
 # ------------------------------------------------------------------------------
 # TAB 2: MANUAL EXPENSE & INTEREST ENTRY
 # ------------------------------------------------------------------------------
