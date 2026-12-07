@@ -1240,7 +1240,7 @@ with tab_export:
             f"`{len(df_reval_master):,}` Revaluation rows | `{len(df_wl_master):,}` Weight Loss rows"
         )
 
-        if st.button("⚡ Generate Full Pivot Workbook (.xlsx)", type="primary", use_container_width=True):
+        if st.button("⚡ Generate Full Pivot Workbook (.xlsx)", type="primary", use_container_width=True, key="btn_gen_pivot_wb"):
             if df_io_master.empty:
                 st.warning("Please upload and merge at least one month's data in Tab 1 first.")
             else:
@@ -1250,7 +1250,7 @@ with tab_export:
                             active_template, df_io_master, df_reval_master, df_wl_master
                         )
                         st.session_state["pivot_workbook_bytes"] = full_xlsx
-                        st.success("✅ Done! Open the downloaded `.xlsx` in Excel — all 18 Pivots & 3 Slicers will auto-refresh!")
+                        st.success("✅ Done! Click the download button below and open in Excel — all 18 Pivots & 3 Slicers will auto-refresh!")
                     except Exception as e:
                         st.error(f"Export error: {e}")
 
@@ -1276,4 +1276,3 @@ with tab_export:
             with open(TEMPLATE_FILE, "wb") as fp:
                 fp.write(tpl_upload.getvalue())
             st.success(f"✅ Master Template saved ({file_mb(TEMPLATE_FILE)})!")
-            st.rerun()
