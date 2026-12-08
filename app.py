@@ -24,8 +24,18 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-    .block-container { padding-top: 3.8rem; padding-bottom: 2rem; }
+    .block-container { padding-top: 3.6rem; padding-bottom: 2rem; }
     div[data-testid="stMetricValue"] { font-size: 1.4rem; }
+    .slicer-hdr {
+        background: #1f4e78;
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 13px;
+        padding: 5px 10px;
+        border-radius: 5px;
+        margin-bottom: 6px;
+        letter-spacing: 0.3px;
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -86,30 +96,113 @@ STATUS_ORDER = [
     "Closing",
 ]
 
+SHAPE_ORDER = [
+    "RBC", "Cushion", "Radiant", "Princess", "Oval", "Pear", "Heart",
+    "Emerald", "Marquise", "SqEmerald", "Kite", "Old Miner", "Triple", "Bullet", "FS",
+]
+SIZE_ORDER_GIO = [
+    "0.15 UP", "0.18 UP", "0.23 UP", "0.30 UP", "0.35 UP", "0.40 UP", "0.45 UP",
+    "0.50 UP", "0.60 UP", "0.70 UP", "0.80 UP", "0.90 UP", "1.00 UP", "1.50 UP",
+    "2.00 UP", "2.50 UP", "3.00 UP", "3.50 UP", "4.00 UP", "5.00 UP", "6.00 UP",
+    "7.00 UP", "8.00 UP", "9.00 UP", "10.00 UP",
+]
+COLOR_ORDER = ["D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "Y", "FANCY COLOR"]
+CLARITY_ORDER = ["FL", "IF", "VVS1", "VVS2", "VS1", "VS2", "SI1", "SI2", "I1", "I2", "I3"]
+CUT_GROUP_ORDER = ["3EX", "EX", "VG", "GD", "-"]
+FLUO_ORDER = ["NON", "FNT", "MED", "STG", "VST", "-"]
+
 MASTER_IO_COLS = [
     "Stone ID", "Shape", "Weight", "Color", "Clarity", "Cut", "Polish",
     "Symmetry", "Fluo", "Rap $", "Cost Amount $", "Sale/Sold Amount $",
     "Date", "Handler", "Pcs", "Status", "Status Type", "Month",
-    "Cl. Month", "Cut Group", "Size", "Out Month", "Rap Total"
+    "Cl. Month", "Cut Group", "Size", "Out Month", "Rap Total",
+]
+
+STOCK_MASTER_COLS = [
+    "Stone ID", "Age", "Lab", "Shape", "Weight", "Color", "Clarity",
+    "Cut", "Polish", "Symmetry", "Fluo", "Depth %", "Table %",
+    "Rap $", "Disc %", "Price $/Cts", "Amount $",
+    "Cost Rap $", "Cost Disc %", "Cost $/Cts", "Cost Amount $",
+    "Tinge", "Milky", "Certificate", "Stock Status",
+    "Table Inclusion", "Side Inclusion", "Upload Date", "Handler",
+    "Pcs", "Rap Total", "Cut Group", "Table Black", "Side Black",
+    "Tinge Status", "Size Group", "Age Group",
 ]
 
 SIZE_EDGES = [
     0.01, 0.04, 0.08, 0.15, 0.18, 0.23, 0.30, 0.35, 0.40, 0.45, 0.50, 0.60,
     0.70, 0.80, 0.90, 1.00, 1.50, 2.00, 2.50, 3.00, 3.50, 4.00, 5.00, 6.00,
-    7.00, 8.00, 9.00, 10.00, float("inf")
+    7.00, 8.00, 9.00, 10.00, float("inf"),
 ]
 SIZE_LABELS = [
     "0.01 UP", "0.04 UP", "0.08 UP", "0.15 UP", "0.18 UP", "0.23 UP", "0.30 UP",
     "0.35 UP", "0.40 UP", "0.45 UP", "0.50 UP", "0.60 UP", "0.70 UP", "0.80 UP",
     "0.90 UP", "1.00 UP", "1.50 UP", "2.00 UP", "2.50 UP", "3.00 UP", "3.50 UP",
-    "4.00 UP", "5.00 UP", "6.00 UP", "7.00 UP", "8.00 UP", "9.00 UP", "10.00 UP"
+    "4.00 UP", "5.00 UP", "6.00 UP", "7.00 UP", "8.00 UP", "9.00 UP", "10.00 UP",
 ]
 
 AGE_EDGES = [0, 15, 31, 61, 91, 181, 301, 601, 901, 1201, float("inf")]
 AGE_LABELS = [
     "< 15 Days", ">= 15 Days", ">=30 Days", ">=60 Days", ">=90 Days",
-    ">=180 Days", ">=300 Days", ">= 500 Days", ">=1000 Days", ">1200 Days"
+    ">=180 Days", ">=300 Days", ">= 500 Days", ">=1000 Days", ">1200 Days",
 ]
+
+
+# ==============================================================================
+# EXCEL-STYLE CLICKABLE SLICER COMPONENT (NO DROPDOWN FILTERS)
+# ==============================================================================
+def render_slicer(title: str, options: list, state_key: str, multi: bool = True, cols_per_row: int = 4, default_single=None):
+    """
+    Renders an Excel-style clickable Slicer box with toggle buttons.
+    - multi=True: returns list of selected items (empty list = All).
+    - multi=False: returns single selected item.
+    """
+    clean_opts = [str(o) for o in options if str(o).strip()]
+    if not clean_opts:
+        return [] if multi else ""
+
+    if state_key not in st.session_state:
+        if multi:
+            st.session_state[state_key] = []
+        else:
+            st.session_state[state_key] = default_single if (default_single in clean_opts) else clean_opts[0]
+    else:
+        if multi:
+            st.session_state[state_key] = [x for x in st.session_state[state_key] if x in clean_opts]
+        elif st.session_state[state_key] not in clean_opts:
+            st.session_state[state_key] = default_single if (default_single in clean_opts) else clean_opts[0]
+
+    selected = st.session_state[state_key]
+
+    with st.container(border=True):
+        h1, h2 = st.columns([5, 1])
+        with h1:
+            badge = f" ({len(selected)} selected)" if (multi and selected) else (" (All)" if multi else f": {selected}")
+            st.markdown(f'<div class="slicer-hdr">🎛️ {title}{badge}</div>', unsafe_allow_html=True)
+        with h2:
+            if multi and st.button("✖ Clear", key=f"{state_key}__clr", use_container_width=True):
+                st.session_state[state_key] = []
+                st.rerun()
+
+        for row_start in range(0, len(clean_opts), cols_per_row):
+            chunk = clean_opts[row_start : row_start + cols_per_row]
+            cols = st.columns(cols_per_row)
+            for idx, opt in enumerate(chunk):
+                is_active = (opt in selected) if multi else (opt == selected)
+                btn_type = "primary" if is_active else "secondary"
+                if cols[idx].button(opt, key=f"{state_key}__opt_{row_start + idx}", type=btn_type, use_container_width=True):
+                    if multi:
+                        cur = list(st.session_state[state_key])
+                        if opt in cur:
+                            cur.remove(opt)
+                        else:
+                            cur.append(opt)
+                        st.session_state[state_key] = cur
+                    else:
+                        st.session_state[state_key] = opt
+                    st.rerun()
+
+    return st.session_state[state_key]
 
 
 # ==============================================================================
@@ -139,6 +232,40 @@ def assign_cut_group(df: pd.DataFrame) -> pd.Series:
     return pd.Series(
         np.where((cut == "EX") & (pol == "EX") & (sym == "EX"), "3EX", np.where(cut == "", "-", cut)),
         index=df.index,
+    )
+
+
+def assign_table_black(series: pd.Series) -> pd.Series:
+    s = series.fillna("").astype(str).str.strip().str.upper()
+    return pd.Series(
+        np.where(
+            s == "", "",
+            np.where(s.str.contains("TB1", regex=False), "TB1",
+            np.where(s.str.contains("TB2", regex=False), "TB2",
+            np.where(s.str.contains("TB3", regex=False), "TB3", "No")))
+        ),
+        index=series.index,
+    )
+
+
+def assign_side_black(series: pd.Series) -> pd.Series:
+    s = series.fillna("").astype(str).str.strip().str.upper()
+    return pd.Series(
+        np.where(
+            s == "", "",
+            np.where(s.str.contains("SB1", regex=False), "SB1",
+            np.where(s.str.contains("SB2", regex=False), "SB2",
+            np.where(s.str.contains("SB3", regex=False), "SB3", "No")))
+        ),
+        index=series.index,
+    )
+
+
+def assign_tinge_status(series: pd.Series) -> pd.Series:
+    s = series.fillna("").astype(str).str.strip().str.upper()
+    return pd.Series(
+        np.where(s == "", "", np.where(s == "NO", "No Tinge", "Tinge")),
+        index=series.index,
     )
 
 
@@ -485,32 +612,72 @@ def parse_weight_loss(file, month_label: str, existing_io: pd.DataFrame) -> pd.D
 
 
 def parse_current_stock(file, month_label: str) -> pd.DataFrame:
+    """Aligns Current Stock to the exact 37 columns (A:AK) of the Excel 'Stock' sheet."""
     df = read_excel_smart(file)
     df.columns = [str(c).strip() for c in df.columns]
 
-    id_col = next((c for c in ["Stone ID", "Stone #", "Stone No"] if c in df.columns), None)
-    if id_col:
-        s = df[id_col].astype(str).str.strip().str.upper()
-        mask = ~s.isin(["", "NAN", "NONE", "TOTAL", "GRAND TOTAL"])
-        df = df[mask].copy()
-        df[id_col] = s[mask]
+    col_aliases = {
+        "Stone ID": ["Stone ID", "Stone #", "Stone No"],
+        "Age": ["Age", "Stone Age", "Days"],
+        "Lab": ["Lab"],
+        "Shape": ["Shape"],
+        "Weight": ["Weight", "Cts", "WT", "Carat"],
+        "Color": ["Color", "Colour"],
+        "Clarity": ["Clarity"],
+        "Cut": ["Cut"],
+        "Polish": ["Polish", "Pol."],
+        "Symmetry": ["Symmetry", "Sym", "Symm"],
+        "Fluo": ["Fluo", "FLR Int", "Flu", "FLR"],
+        "Depth %": ["Depth %", "Depth%"],
+        "Table %": ["Table %", "Table%"],
+        "Rap $": ["Rap $", "Live Rap", "Rap"],
+        "Disc %": ["Disc %", "Disc%", "Dis%"],
+        "Price $/Cts": ["Price $/Cts", "$/Cts", "Web $/Cts"],
+        "Amount $": ["Amount $", "Web Amt$", "Sale/Sold Amount $", "Amount$"],
+        "Cost Rap $": ["Cost Rap $", "Cost Rap"],
+        "Cost Disc %": ["Cost Disc %", "Cost Disc%"],
+        "Cost $/Cts": ["Cost $/Cts"],
+        "Cost Amount $": ["Cost Amount $", "Cost Amount$", "Cost Amt$"],
+        "Tinge": ["Tinge"],
+        "Milky": ["Milky"],
+        "Certificate": ["Certificate", "Cert No", "Report No"],
+        "Stock Status": ["Stock Status", "Status"],
+        "Table Inclusion": ["Table Inclusion", "Tab. Inc.", "Table Black Inclusion"],
+        "Side Inclusion": ["Side Inclusion", "Side Inc.", "Side Black Inclusion"],
+        "Upload Date": ["Upload Date", "Date"],
+        "Handler": ["Handler"],
+    }
 
-    wt_col = next((c for c in ["Weight", "Cts", "WT", "Carat"] if c in df.columns), None)
-    if wt_col:
-        df[wt_col] = clean_numeric(df[wt_col])
-        if "Size" not in df.columns:
-            df["Size"] = assign_size_group(df[wt_col])
+    num_targets = {
+        "Age", "Weight", "Depth %", "Table %", "Rap $", "Disc %", "Price $/Cts",
+        "Amount $", "Cost Rap $", "Cost Disc %", "Cost $/Cts", "Cost Amount $",
+    }
 
-    if "Cut" in df.columns and "Polish" in df.columns and "Symmetry" in df.columns and "Cut Group" not in df.columns:
-        df["Cut Group"] = assign_cut_group(df)
+    out = pd.DataFrame(index=df.index)
+    for target, cands in col_aliases.items():
+        found = next((c for c in cands if c in df.columns), None)
+        if found is not None:
+            out[target] = clean_numeric(df[found]) if target in num_targets else df[found].fillna("").astype(str).str.strip()
+        else:
+            out[target] = 0.0 if target in num_targets else ""
 
-    age_col = next((c for c in ["Age", "Stone Age", "Days"] if c in df.columns), None)
-    if age_col and "Age Group" not in df.columns:
-        df["Age Group"] = assign_age_group(df[age_col])
+    stone_s = out["Stone ID"].astype(str).str.strip().str.upper()
+    valid_mask = ~stone_s.isin(["", "NAN", "NONE", "TOTAL", "GRAND TOTAL"])
+    out = out[valid_mask].copy()
+    out["Stone ID"] = stone_s[valid_mask]
 
-    df["Stones"] = 1
-    df["Month"] = month_label
-    return df
+    out["Upload Date"] = pd.to_datetime(out["Upload Date"], errors="coerce")
+    out["Pcs"] = 1
+    out["Rap Total"] = np.round(out["Weight"] * out["Rap $"], 2)
+    out["Cut Group"] = assign_cut_group(out)
+    out["Table Black"] = assign_table_black(out["Table Inclusion"])
+    out["Side Black"] = assign_side_black(out["Side Inclusion"])
+    out["Tinge Status"] = assign_tinge_status(out["Tinge"])
+    out["Size Group"] = assign_size_group(out["Weight"])
+    out["Age Group"] = assign_age_group(out["Age"])
+    out["Month"] = month_label
+
+    return out[STOCK_MASTER_COLS + ["Month"]]
 
 
 def upsert_master(existing_df: pd.DataFrame, new_df: pd.DataFrame, keys: list, replace_matching: bool) -> pd.DataFrame:
@@ -528,7 +695,7 @@ def upsert_master(existing_df: pd.DataFrame, new_df: pd.DataFrame, keys: list, r
 
 
 # ==============================================================================
-# MULTI-MONTH LEDGER & GOODS IN-OUT SUMMARY ENGINE (WITH FULL LIVE FORMULAS)
+# MULTI-MONTH LEDGER CALCULATION & LIVE FORMULA EXPORTER
 # ==============================================================================
 def build_ledger_table(df_io, df_reval, df_wl, df_manual, month_label, handlers_order, df_stock=None):
     m_io = df_io[df_io["Month"] == month_label]
@@ -544,26 +711,23 @@ def build_ledger_table(df_io, df_reval, df_wl, df_manual, month_label, handlers_
     )
 
     cl_cost_map = cl_io.groupby("Handler")["Cost Amount $"].sum().to_dict() if not cl_io.empty else {}
-    cl_wt_map = {}
+    cl_wt_map = cl_io.groupby("Handler")["Weight"].sum().to_dict() if not cl_io.empty else {}
 
     if not cl_explicit.empty and "Handler" in cl_explicit.columns:
-        exp_amt_map = cl_explicit.groupby("Handler")["Cost Amount $"].sum().to_dict()
-        exp_wt_map = cl_explicit.groupby("Handler")["Weight"].sum().to_dict()
-        for h, v in exp_amt_map.items():
+        for h, v in cl_explicit.groupby("Handler")["Cost Amount $"].sum().items():
             if float(v) != 0.0:
                 cl_cost_map[h] = float(v)
-        for h, v in exp_wt_map.items():
+        for h, v in cl_explicit.groupby("Handler")["Weight"].sum().items():
             if float(v) != 0.0:
                 cl_wt_map[h] = float(v)
 
-    if df_stock is not None and not df_stock.empty and "Handler" in df_stock.columns:
+    if not cl_cost_map and df_stock is not None and not df_stock.empty and "Handler" in df_stock.columns:
         stk_m = df_stock[df_stock["Month"] == month_label] if "Month" in df_stock.columns else df_stock
         if not stk_m.empty:
             amt_c = next((c for c in ["Cost Amount $", "Cost Amount$", "Cost Amt$", "Amount $"] if c in stk_m.columns), None)
             wt_c = next((c for c in ["Weight", "Cts", "WT", "Carat"] if c in stk_m.columns), None)
             if amt_c:
-                stk_amt_map = stk_m.groupby("Handler")[amt_c].apply(lambda s: clean_numeric(s).sum()).to_dict()
-                for h, v in stk_amt_map.items():
+                for h, v in stk_m.groupby("Handler")[amt_c].apply(lambda s: clean_numeric(s).sum()).items():
                     if float(v) != 0.0:
                         cl_cost_map[h] = float(v)
             if wt_c:
@@ -707,50 +871,26 @@ def render_excel_ledger_html(df_led: pd.DataFrame, block_title: str, banner_text
     css = """
     <style>
     .ledger-outer {
-        width: 100%;
-        border: 1px solid #333;
-        border-radius: 6px;
-        overflow: hidden;
-        background: #ffffff;
-        margin-bottom: 18px;
+        width: 100%; border: 1px solid #333; border-radius: 6px;
+        overflow: hidden; background: #ffffff; margin-bottom: 18px;
     }
-    .ledger-wrap {
-        width: 100%;
-        overflow-x: auto;
-        background: #ffffff;
-    }
+    .ledger-wrap { width: 100%; overflow-x: auto; background: #ffffff; }
     table.xl-ledger {
-        border-collapse: collapse;
-        font-family: 'Century Gothic', Arial, sans-serif;
-        font-size: 12px;
-        width: max-content;
-        color: #111;
+        border-collapse: collapse; font-family: 'Century Gothic', Arial, sans-serif;
+        font-size: 12px; width: max-content; color: #111;
     }
     table.xl-ledger th, table.xl-ledger td {
-        border: 1px solid #999;
-        padding: 4px 8px;
-        text-align: right;
-        white-space: nowrap;
+        border: 1px solid #999; padding: 4px 8px; text-align: right; white-space: nowrap;
     }
     table.xl-ledger th { text-align: center; font-weight: 700; }
     table.xl-ledger td.col-h, table.xl-ledger th.col-h {
-        position: sticky;
-        left: 0;
-        z-index: 3;
-        text-align: left;
-        font-weight: 700;
-        background: #ffffff;
-        color: #1f4e78;
-        border-right: 2px solid #444;
+        position: sticky; left: 0; z-index: 3; text-align: left; font-weight: 700;
+        background: #ffffff; color: #1f4e78; border-right: 2px solid #444;
     }
     table.xl-ledger th.col-h { background: #d9e1f2; color: #000; z-index: 4; }
     .banner-row {
-        background: linear-gradient(90deg, #4472c4, #5b9bd5);
-        color: #fff;
-        font-size: 16px;
-        font-weight: 700;
-        text-align: center;
-        padding: 6px;
+        background: linear-gradient(90deg, #4472c4, #5b9bd5); color: #fff;
+        font-size: 15px; font-weight: 700; text-align: center; padding: 6px;
     }
     .g-blue   { background: #ddebf7; color: #1f4e78; }
     .g-blue2  { background: #5b9bd5; color: #000; }
@@ -781,7 +921,7 @@ def render_excel_ledger_html(df_led: pd.DataFrame, block_title: str, banner_text
     html.append('<div class="ledger-wrap"><table class="xl-ledger"><thead>')
     html.append(
         '<tr>'
-        '<th class="col-h" rowspan="1"></th>'
+        '<th class="col-h"></th>'
         '<th class="g-blue" colspan="4">Opening</th>'
         '<th class="g-blue" colspan="4">Purchase</th>'
         '<th class="g-blue" colspan="4">New Inward</th>'
@@ -818,7 +958,6 @@ def render_excel_ledger_html(df_led: pd.DataFrame, block_title: str, banner_text
         is_tot = r["Handler"] == "Total"
         tr_cls = ' class="tot-row"' if is_tot else ""
         pl_cls = "pl-pos" if r["pl_pct"] > 0 else ("pl-neg" if r["pl_pct"] < 0 else "c-green")
-
         html.append(
             f"<tr{tr_cls}>"
             f'<td class="col-h">{r["Handler"]}</td>'
@@ -843,17 +982,11 @@ def render_excel_ledger_html(df_led: pd.DataFrame, block_title: str, banner_text
     return "".join(html)
 
 
-def _write_ledger_sheet_with_formulas(
-    wb,
-    sheet_name: str,
-    banner_title: str,
-    ordered_months: list,
-    per_month_dfs: dict,
-    handlers_order: list,
-    summary_only: bool = False,
-):
-    """Writes a full 38-column Ledger-style worksheet with 100% live Excel formulas."""
-    ws = wb.add_worksheet(sheet_name)
+def generate_multi_month_ledger_excel(ordered_months: list, per_month_dfs: dict, handlers_order: list) -> bytes:
+    """Exports full Multi-Month Ledger (Month blocks + All Handlers + All Months) with 100% live Excel formulas."""
+    output = io.BytesIO()
+    wb = xlsxwriter.Workbook(output, {"in_memory": True, "nan_inf_to_errors": True})
+    ws = wb.add_worksheet("Ledger")
     ws.hide_gridlines(2)
 
     base_font = {"font_name": "Century Gothic", "font_size": 10}
@@ -966,12 +1099,11 @@ def _write_ledger_sheet_with_formulas(
         ws.conditional_format(first_er - 1, 36, tot_i, 36, {"type": "cell", "criteria": "<", "value": 0, "format": f_neg})
 
     ws.set_row(1, 26)
-    ws.merge_range(1, 0, 1, 37, banner_title, f_banner)
+    ws.merge_range(1, 0, 1, 37, f"Ledger Updated till {ordered_months[-1]}", f_banner)
 
     cur_row = 2
     handler_row_map = {h: [] for h in handlers_order}
     month_total_er = {}
-
     input_cols = [
         (1, "B", f_b_int), (2, "C", f_b_wt), (4, "E", f_b_cur),
         (5, "F", f_b_int), (6, "G", f_b_wt), (8, "I", f_b_cur),
@@ -996,7 +1128,6 @@ def _write_ledger_sheet_with_formulas(
             ws.set_row(ri, 19)
             ws.write(ri, 0, h, f_handler)
             r = data_m.loc[h] if h in data_m.index else pd.Series(0.0, index=df_m.columns)
-
             ws.write_number(ri, 1, r["op_p"], f_b_int); ws.write_number(ri, 2, r["op_w"], f_b_wt); ws.write_number(ri, 4, r["op_a"], f_b_cur)
             ws.write_number(ri, 5, r["pu_p"], f_b_int); ws.write_number(ri, 6, r["pu_w"], f_b_wt); ws.write_number(ri, 8, r["pu_a"], f_b_cur)
             ws.write_number(ri, 9, r["in_p"], f_b_int); ws.write_number(ri, 10, r["in_w"], f_b_wt); ws.write_number(ri, 12, r["in_a"], f_b_cur)
@@ -1012,22 +1143,20 @@ def _write_ledger_sheet_with_formulas(
         month_total_er[m] = tot_i + 1
         cur_row = tot_i + 2
 
-    if not summary_only:
-        write_block_headers(cur_row, "All Handlers")
-        ah_first_er = cur_row + 3
-        for idx, h in enumerate(handlers_order):
-            ri = cur_row + 2 + idx
-            ws.set_row(ri, 19)
-            ws.write(ri, 0, h, f_handler)
-            h_rows = handler_row_map[h]
-            for ci, cl, fmt in input_cols:
-                expr = "+".join([f"{cl}{r_num}" for r_num in h_rows])
-                ws.write_formula(ri, ci, f"={expr}", fmt)
-            write_derived_formulas(ri)
-
-        ah_tot_i = cur_row + 2 + len(handlers_order)
-        write_total_row(ah_tot_i, ah_first_er, ah_tot_i)
-        cur_row = ah_tot_i + 2
+    write_block_headers(cur_row, "All Handlers")
+    ah_first_er = cur_row + 3
+    for idx, h in enumerate(handlers_order):
+        ri = cur_row + 2 + idx
+        ws.set_row(ri, 19)
+        ws.write(ri, 0, h, f_handler)
+        h_rows = handler_row_map[h]
+        for ci, cl, fmt in input_cols:
+            expr = "+".join([f"{cl}{r_num}" for r_num in h_rows])
+            ws.write_formula(ri, ci, f"={expr}", fmt)
+        write_derived_formulas(ri)
+    ah_tot_i = cur_row + 2 + len(handlers_order)
+    write_total_row(ah_tot_i, ah_first_er, ah_tot_i)
+    cur_row = ah_tot_i + 2
 
     write_block_headers(cur_row, "All Months")
     am_first_er = cur_row + 3
@@ -1039,7 +1168,6 @@ def _write_ledger_sheet_with_formulas(
         for ci, cl, fmt in input_cols:
             ws.write_formula(ri, ci, f"={cl}{m_tr}", fmt)
         write_derived_formulas(ri)
-
     am_tot_i = cur_row + 2 + len(ordered_months)
     write_total_row(am_tot_i, am_first_er, am_tot_i)
 
@@ -1047,50 +1175,612 @@ def _write_ledger_sheet_with_formulas(
     for c in range(1, 38):
         ws.set_column(c, c, 9 if c in [1, 5, 9, 13, 17, 21, 29] else (11 if c in [2, 6, 10, 14, 18, 22, 25, 30, 36, 37] else (13 if c in [3, 7, 11, 15, 19, 23, 31, 33] else 16)))
     ws.freeze_panes(4, 1)
-
-
-def generate_multi_month_ledger_excel(
-    ordered_months: list,
-    per_month_dfs: dict,
-    handlers_order: list,
-) -> bytes:
-    output = io.BytesIO()
-    wb = xlsxwriter.Workbook(output, {"in_memory": True, "nan_inf_to_errors": True})
-    _write_ledger_sheet_with_formulas(
-        wb,
-        sheet_name="Ledger",
-        banner_title=f"Ledger Updated till {ordered_months[-1]}",
-        ordered_months=ordered_months,
-        per_month_dfs=per_month_dfs,
-        handlers_order=handlers_order,
-        summary_only=False,
-    )
-    wb.close()
-    return output.getvalue()
-
-
-def generate_goods_inout_summary_excel(
-    ordered_months: list,
-    per_month_dfs: dict,
-    handlers_order: list,
-) -> bytes:
-    output = io.BytesIO()
-    wb = xlsxwriter.Workbook(output, {"in_memory": True, "nan_inf_to_errors": True})
-    _write_ledger_sheet_with_formulas(
-        wb,
-        sheet_name="Goods In-Out Summary",
-        banner_title=f"Goods In-Out Summary — {ordered_months[-1]}",
-        ordered_months=ordered_months,
-        per_month_dfs=per_month_dfs,
-        handlers_order=handlers_order,
-        summary_only=True,
-    )
     wb.close()
     return output.getvalue()
 
 
 # ==============================================================================
-# MASTER EXCEL TEMPLATE INJECTOR (PRESERVES ALL 18 PIVOTS & 3 SLICERS)
+# GOODS IN-OUT SUMMARY ENGINE (EXACT 25-COL FORMAT: NO $/CTS, INWARD/OUTWARD COMBINED)
+# ==============================================================================
+def _calc_sales_days(df_io: pd.DataFrame) -> int:
+    if df_io.empty or "Date" not in df_io.columns:
+        return 15
+    dts = pd.to_datetime(df_io["Date"], errors="coerce").dropna()
+    if dts.empty:
+        return 15
+    max_dt = dts.max()
+    start_dt = pd.Timestamp("2026-11-15")
+    days = int(np.ceil((max_dt - start_dt).total_seconds() / 86400.0))
+    return max(1, days)
+
+
+def build_gio_section(
+    df_io: pd.DataFrame,
+    df_stock: pd.DataFrame,
+    df_reval: pd.DataFrame,
+    df_manual: pd.DataFrame,
+    dim_type: str,
+    keys_order: list,
+    first_month: str,
+    days_elapsed: int,
+    include_expense: bool = False,
+    filter_handler: str = None,
+    filter_month: str = None,
+) -> pd.DataFrame:
+    """
+    Exact Goods In-Out Summary table (Columns B:Z, NO $/Cts):
+    - Opening: Pcs, Weight, Cost Amount
+    - Inward (= Purchase + New Inward + Transfer +): Pcs, Weight, Cost Amount
+    - Outward (= Sales Invoice + Transfer -): Pcs, Weight, Cost Amount, Sold Amount, P/L $
+    - BALANCE: Pcs, Weight, Cost Amount $
+    - CURRENT STOCK: Cost Amount, Sale Amount, P/L Amount
+    - Per Day Sold $, Inv Days, Inv Month, Stock Revaluation, P/L Comp With S.Rev, Expense (+), Profit/Loss Amount
+    """
+    io_sub = df_io.copy()
+    stk_sub = df_stock.copy() if df_stock is not None else pd.DataFrame()
+    rev_sub = df_reval.copy() if df_reval is not None else pd.DataFrame()
+
+    if filter_handler and filter_handler != "ALL":
+        io_sub = io_sub[io_sub["Handler"] == filter_handler]
+        if not stk_sub.empty and "Handler" in stk_sub.columns:
+            stk_sub = stk_sub[stk_sub["Handler"] == filter_handler]
+        if not rev_sub.empty and "Handler" in rev_sub.columns:
+            rev_sub = rev_sub[rev_sub["Handler"] == filter_handler]
+
+    if filter_month and filter_month != "ALL":
+        io_op = io_sub[(io_sub["Status Type"] == "Opening") & (io_sub["Month"] == filter_month)]
+        io_in = io_sub[(io_sub["Status Type"] == "Inward") & (io_sub["Month"] == filter_month)]
+        io_out = io_sub[(io_sub["Status Type"] == "Outward") & (io_sub["Month"] == filter_month)]
+        if not rev_sub.empty and "Month" in rev_sub.columns:
+            rev_sub = rev_sub[rev_sub["Month"] == filter_month]
+    else:
+        io_op = io_sub[(io_sub["Status Type"] == "Opening") & (io_sub["Month"] == first_month)] if dim_type != "Month" else io_sub[io_sub["Status Type"] == "Opening"]
+        io_in = io_sub[io_sub["Status Type"] == "Inward"]
+        io_out = io_sub[io_sub["Status Type"] == "Outward"]
+
+    stk_col_map = {
+        "Handler": "Handler", "Shape": "Shape", "Size": "Size Group",
+        "Color": "Color", "Clarity": "Clarity", "Cut Group": "Cut Group", "Fluo": "Fluo",
+    }
+    rev_col_map = {
+        "Month": "Month", "Handler": "Handler", "Shape": "Shape", "Size": "Size",
+        "Color": "Colour", "Clarity": "Clarity", "Cut Group": "Cut_G", "Fluo": "Fluo",
+    }
+
+    def _agg_map(frame, col, val_col):
+        if frame.empty or col not in frame.columns or val_col not in frame.columns:
+            return {}
+        return frame.groupby(col)[val_col].apply(lambda s: clean_numeric(s).sum()).to_dict()
+
+    dim_col = dim_type
+    op_p_m = _agg_map(io_op, dim_col, "Pcs")
+    op_w_m = _agg_map(io_op, dim_col, "Weight")
+    op_a_m = _agg_map(io_op, dim_col, "Cost Amount $")
+
+    in_p_m = _agg_map(io_in, dim_col, "Pcs")
+    in_w_m = _agg_map(io_in, dim_col, "Weight")
+    in_a_m = _agg_map(io_in, dim_col, "Cost Amount $")
+
+    out_p_m = _agg_map(io_out, dim_col, "Pcs")
+    out_w_m = _agg_map(io_out, dim_col, "Weight")
+    out_c_m = _agg_map(io_out, dim_col, "Cost Amount $")
+    out_s_m = _agg_map(io_out, dim_col, "Sale/Sold Amount $")
+
+    if dim_type == "Month":
+        cl_op = df_io[df_io["Status Type"] == "Opening"]
+        cs_c_m = _agg_map(cl_op, "Cl. Month", "Cost Amount $")
+        cs_s_m = _agg_map(cl_op, "Cl. Month", "Sale/Sold Amount $")
+        if not cs_c_m and not stk_sub.empty and "Month" in stk_sub.columns:
+            cs_c_m = _agg_map(stk_sub, "Month", "Cost Amount $")
+            cs_s_m = _agg_map(stk_sub, "Month", "Amount $")
+    else:
+        sc = stk_col_map.get(dim_type, dim_type)
+        if not stk_sub.empty and sc in stk_sub.columns:
+            cs_c_m = _agg_map(stk_sub, sc, "Cost Amount $")
+            cs_s_m = _agg_map(stk_sub, sc, "Amount $")
+        else:
+            cl_op = io_sub[(io_sub["Status Type"] == "Opening") & (io_sub["Cl. Month"] == (filter_month or first_month))]
+            cs_c_m = _agg_map(cl_op, dim_col, "Cost Amount $")
+            cs_s_m = _agg_map(cl_op, dim_col, "Sale/Sold Amount $")
+
+    rc = rev_col_map.get(dim_type, dim_type)
+    if rc == "Colour" and "Colour" not in rev_sub.columns and "Color" in rev_sub.columns:
+        rc = "Color"
+    if rc == "Cut_G" and "Cut_G" not in rev_sub.columns and "Cut" in rev_sub.columns:
+        rc = "Cut"
+    rev_m = _agg_map(rev_sub, rc, "PL Amount$")
+
+    exp_m = {}
+    if include_expense and df_manual is not None and not df_manual.empty:
+        exp_m = _agg_map(df_manual, dim_col, "Expense ($)")
+
+    rows = []
+    for k in keys_order:
+        op_p, op_w, op_a = float(op_p_m.get(k, 0)), float(op_w_m.get(k, 0)), float(op_a_m.get(k, 0))
+        in_p, in_w, in_a = float(in_p_m.get(k, 0)), float(in_w_m.get(k, 0)), float(in_a_m.get(k, 0))
+        out_p, out_w = float(out_p_m.get(k, 0)), float(out_w_m.get(k, 0))
+        out_c, out_s = float(out_c_m.get(k, 0)), float(out_s_m.get(k, 0))
+        out_pl = out_s - out_c
+
+        bal_p = op_p + in_p - out_p
+        bal_w = op_w + in_w - out_w
+        bal_c = op_a + in_a - out_c
+
+        cs_c = float(cs_c_m.get(k, 0))
+        cs_s = float(cs_s_m.get(k, 0))
+        cs_pl = cs_s - cs_c
+
+        per_day = round(out_s / days_elapsed, 2) if days_elapsed > 0 else 0.0
+        inv_days = round(cs_c / per_day, 2) if per_day > 0 else 0.0
+        inv_mon = inv_days / 30.42 if inv_days > 0 else 0.0
+
+        s_rev = float(rev_m.get(k, 0))
+        pl_comp = (cs_c - ((op_a + in_a) - out_s)) if cs_c > 0 else 0.0
+        exp_a = float(exp_m.get(k, 0)) if include_expense else 0.0
+        net_pl = pl_comp - exp_a
+
+        rows.append({
+            "Label": k,
+            "op_p": op_p, "op_w": op_w, "op_a": op_a,
+            "in_p": in_p, "in_w": in_w, "in_a": in_a,
+            "out_p": out_p, "out_w": out_w, "out_c": out_c, "out_s": out_s, "out_pl": out_pl,
+            "bal_p": bal_p, "bal_w": bal_w, "bal_c": bal_c,
+            "cs_c": cs_c, "cs_s": cs_s, "cs_pl": cs_pl,
+            "per_day": per_day, "inv_days": inv_days, "inv_mon": inv_mon,
+            "s_rev": s_rev, "pl_comp": pl_comp, "exp_a": exp_a, "net_pl": net_pl,
+        })
+
+    df_sec = pd.DataFrame(rows)
+    if df_sec.empty:
+        return df_sec
+
+    tot = {"Label": "Grand Total"}
+    if dim_type == "Month":
+        tot["op_p"] = df_sec.iloc[0]["op_p"]
+        tot["op_w"] = df_sec.iloc[0]["op_w"]
+        tot["op_a"] = df_sec.iloc[0]["op_a"]
+        non_zero_cs = df_sec[df_sec["cs_c"] > 0]
+        tot["cs_c"] = non_zero_cs.iloc[-1]["cs_c"] if not non_zero_cs.empty else 0.0
+        tot["cs_s"] = non_zero_cs.iloc[-1]["cs_s"] if not non_zero_cs.empty else 0.0
+    else:
+        tot["op_p"] = df_sec["op_p"].sum()
+        tot["op_w"] = df_sec["op_w"].sum()
+        tot["op_a"] = df_sec["op_a"].sum()
+        tot["cs_c"] = df_sec["cs_c"].sum()
+        tot["cs_s"] = df_sec["cs_s"].sum()
+
+    for c in ["in_p", "in_w", "in_a", "out_p", "out_w", "out_c", "out_s", "s_rev", "exp_a"]:
+        tot[c] = df_sec[c].sum()
+
+    tot["out_pl"] = tot["out_s"] - tot["out_c"]
+    tot["bal_p"] = tot["op_p"] + tot["in_p"] - tot["out_p"]
+    tot["bal_w"] = tot["op_w"] + tot["in_w"] - tot["out_w"]
+    tot["bal_c"] = tot["op_a"] + tot["in_a"] - tot["out_c"]
+    tot["cs_pl"] = tot["cs_s"] - tot["cs_c"]
+    tot["per_day"] = round(tot["out_s"] / days_elapsed, 2) if days_elapsed > 0 else 0.0
+    tot["inv_days"] = round(tot["cs_c"] / tot["per_day"], 2) if tot["per_day"] > 0 else 0.0
+    tot["inv_mon"] = tot["inv_days"] / 30.42 if tot["inv_days"] > 0 else 0.0
+    tot["pl_comp"] = (tot["cs_c"] - ((tot["op_a"] + tot["in_a"]) - tot["out_s"])) if tot["cs_c"] > 0 else 0.0
+    tot["net_pl"] = tot["pl_comp"] - tot["exp_a"]
+
+    return pd.concat([df_sec, pd.DataFrame([tot])], ignore_index=True)
+
+
+def render_gio_html(df_gio: pd.DataFrame, dim_title: str, include_expense: bool = False, banner_text: str = None) -> str:
+    """Renders Goods In-Out Summary in exact Excel 25-column style (NO $/Cts)."""
+    def f_int(v): return f"{v:,.0f}"
+    def f_wt(v): return f"{v:,.2f}"
+    def f_cur(v): return f"$ {v:,.2f}" if abs(v) > 0.004 else "$ -"
+    def f_num(v): return f"{v:,.2f}" if abs(v) > 0.004 else ""
+
+    css = """
+    <style>
+    .gio-outer { width: 100%; border: 1px solid #333; border-radius: 6px; overflow: hidden; background: #fff; margin-bottom: 16px; }
+    .gio-wrap { width: 100%; overflow-x: auto; background: #fff; }
+    table.xl-gio { border-collapse: collapse; font-family: 'Century Gothic', Arial, sans-serif; font-size: 12px; width: max-content; color: #111; }
+    table.xl-gio th, table.xl-gio td { border: 1px solid #999; padding: 4px 8px; text-align: right; white-space: nowrap; }
+    table.xl-gio th { text-align: center; font-weight: 700; }
+    table.xl-gio td.col-l, table.xl-gio th.col-l { position: sticky; left: 0; z-index: 3; text-align: left; font-weight: 700; background: #fff; color: #1f4e78; border-right: 2px solid #444; }
+    table.xl-gio th.col-l { background: #1f4e78; color: #fff; z-index: 4; }
+    .gio-banner { background: linear-gradient(90deg, #1f4e78, #4472c4); color: #fff; font-size: 15px; font-weight: 700; text-align: center; padding: 6px; }
+    .gb1 { background: #ddebf7; color: #1f4e78; } .gb2 { background: #5b9bd5; color: #000; }
+    .gp1 { background: #f8cbad; color: #9c0006; } .gp2 { background: #f4b084; color: #000; }
+    .gg1 { background: #a9d08e; color: #000; }   .gg2 { background: #c6e0b4; color: #000; }
+    .gy1 { background: #ffe699; color: #000; }
+    .cb { background: #eff5fb; color: #1f4e78; } .cp { background: #fdf2eb; color: #9c0006; }
+    .cg { background: #edf6e8; color: #000; }    .cy { background: #fff9e6; color: #000; }
+    tr.gtot td { font-weight: 700; border-top: 2px solid #000; border-bottom: 2px solid #000; background: #d9e1f2 !important; color: #000 !important; }
+    .pos-txt { color: #006100; font-weight: 700; }
+    .neg-txt { color: #9c0006; font-weight: 700; }
+    </style>
+    """
+    exp_hdr = '<th class="gb1" rowspan="2">Expense (+)</th><th class="gg1" rowspan="2">Profit/Loss Amount</th>' if include_expense else ''
+
+    html = [css, '<div class="gio-outer">']
+    if banner_text:
+        html.append(f'<div class="gio-banner">{banner_text}</div>')
+    html.append('<div class="gio-wrap"><table class="xl-gio"><thead>')
+    html.append(
+        '<tr>'
+        f'<th class="col-l" rowspan="2">{dim_title}</th>'
+        '<th class="gb1" colspan="3">Opening</th>'
+        '<th class="gb1" colspan="3">Inward (Purch + New Inw + Trn+)</th>'
+        '<th class="gp1" colspan="5">Outward (Sales + Trn-)</th>'
+        '<th class="gb1" colspan="3">BALANCE</th>'
+        '<th class="gg1" colspan="3">CURRENT STOCK</th>'
+        '<th class="gy1" rowspan="2">Per Day Sold $</th>'
+        '<th class="gy1" rowspan="2">Inv Days</th>'
+        '<th class="gy1" rowspan="2">Inv Month</th>'
+        '<th class="gp1" rowspan="2">Stock Revaluation</th>'
+        '<th class="gg1" rowspan="2">P/L Comp With S.Rev</th>'
+        f'{exp_hdr}'
+        '</tr>'
+    )
+    html.append(
+        '<tr>'
+        '<th class="gb2">Pcs</th><th class="gb2">Weight</th><th class="gb2">Cost Amount</th>'
+        '<th class="gb2">Pcs</th><th class="gb2">Weight</th><th class="gb2">Cost Amount</th>'
+        '<th class="gp2">Pcs</th><th class="gp2">Weight</th><th class="gp2">Cost Amount</th><th class="gp2">Sold Amount</th><th class="gp2">P/L $</th>'
+        '<th class="gb2">Pcs</th><th class="gb2">Weight</th><th class="gb2">Cost Amount $</th>'
+        '<th class="gg2">Cost Amount</th><th class="gg2">Sale Amount</th><th class="gg2">P/L Amount</th>'
+        '</tr></thead><tbody>'
+    )
+
+    for _, r in df_gio.iterrows():
+        tr_cls = ' class="gtot"' if r["Label"] == "Grand Total" else ""
+        pl_cls = "pos-txt" if r["pl_comp"] > 0 else ("neg-txt" if r["pl_comp"] < 0 else "")
+        exp_cells = f'<td class="cb">{f_cur(r["exp_a"])}</td><td class="cg {pl_cls}">{f_cur(r["net_pl"])}</td>' if include_expense else ''
+        html.append(
+            f"<tr{tr_cls}>"
+            f'<td class="col-l">{r["Label"]}</td>'
+            f'<td class="cb">{f_int(r["op_p"])}</td><td class="cb">{f_wt(r["op_w"])}</td><td class="cb">{f_cur(r["op_a"])}</td>'
+            f'<td class="cb">{f_int(r["in_p"])}</td><td class="cb">{f_wt(r["in_w"])}</td><td class="cb">{f_cur(r["in_a"])}</td>'
+            f'<td class="cp">{f_int(r["out_p"])}</td><td class="cp">{f_wt(r["out_w"])}</td><td class="cp">{f_cur(r["out_c"])}</td><td class="cp">{f_cur(r["out_s"])}</td><td class="cp">{f_cur(r["out_pl"])}</td>'
+            f'<td class="cb">{f_int(r["bal_p"])}</td><td class="cb">{f_wt(r["bal_w"])}</td><td class="cb">{f_cur(r["bal_c"])}</td>'
+            f'<td class="cg">{f_cur(r["cs_c"])}</td><td class="cg">{f_cur(r["cs_s"])}</td><td class="cg">{f_cur(r["cs_pl"])}</td>'
+            f'<td class="cy">{f_cur(r["per_day"])}</td><td class="cy">{f_num(r["inv_days"])}</td><td class="cy">{f_num(r["inv_mon"])}</td>'
+            f'<td class="cp">{f_cur(r["s_rev"])}</td><td class="cg {pl_cls}">{f_cur(r["pl_comp"])}</td>'
+            f'{exp_cells}'
+            "</tr>"
+        )
+    html.append("</tbody></table></div></div>")
+    return "".join(html)
+
+
+def generate_gio_excel_bytes(sections_list: list, days_elapsed: int, latest_month: str) -> bytes:
+    """Exports all Goods In-Out Summary sections (25 cols B:Z, NO $/Cts) with 100% live Excel formulas."""
+    output = io.BytesIO()
+    wb = xlsxwriter.Workbook(output, {"in_memory": True, "nan_inf_to_errors": True})
+    ws = wb.add_worksheet("Goods In-Out Summary")
+    ws.hide_gridlines(2)
+
+    bf = {"font_name": "Century Gothic", "font_size": 10}
+    bdr = {"border": 1, "border_color": "#808080"}
+    def mk(bg=None, fg="#000000", bold=False, align="right", nf=None, tb=1, bb=1):
+        d = {**bf, **bdr, "font_color": fg, "bold": bold, "align": align, "valign": "vcenter", "top": tb, "bottom": bb}
+        if bg: d["bg_color"] = bg
+        if nf: d["num_format"] = nf
+        return wb.add_format(d)
+
+    NI, NW, NN = "#,##0", "#,##0.00", "#,##0.00"
+    NC = '_($* #,##0.00_);_($* (#,##0.00);_($* "-"??_);_(@_)'
+
+    f_ban = wb.add_format({**bf, "font_size": 14, "bold": True, "font_color": "#FFFFFF", "bg_color": "#1F4E78", "align": "center", "valign": "vcenter"})
+    f_lh  = mk("#1F4E78", "#FFFFFF", True, "center")
+    f_b1, f_b2 = mk("#DDEBF7", "#1F4E78", True, "center"), mk("#5B9BD5", "#000000", True, "center")
+    f_p1, f_p2 = mk("#F8CBAD", "#9C0006", True, "center"), mk("#F4B084", "#000000", True, "center")
+    f_g1, f_g2 = mk("#A9D08E", "#000000", True, "center"), mk("#C6E0B4", "#000000", True, "center")
+    f_y1 = mk("#FFE699", "#000000", True, "center")
+
+    f_lbl = mk("#FFFFFF", "#1F4E78", True, "left")
+    f_bi, f_bw, f_bc = mk("#EFF5FB", "#1F4E78", False, "right", NI), mk("#EFF5FB", "#1F4E78", False, "right", NW), mk("#EFF5FB", "#1F4E78", False, "right", NC)
+    f_pi, f_pw, f_pc = mk("#FDF2EB", "#9C0006", False, "right", NI), mk("#FDF2EB", "#9C0006", False, "right", NW), mk("#FDF2EB", "#9C0006", False, "right", NC)
+    f_gc, f_yc, f_yn = mk("#EDF6E8", "#000000", False, "right", NC), mk("#FFF9E6", "#000000", False, "right", NC), mk("#FFF9E6", "#000000", False, "right", NN)
+
+    f_tl = mk("#D9E1F2", "#000000", True, "left", None, 2, 2)
+    f_ti, f_tw, f_tc, f_tn = mk("#D9E1F2", "#000000", True, "right", NI, 2, 2), mk("#D9E1F2", "#000000", True, "right", NW, 2, 2), mk("#D9E1F2", "#000000", True, "right", NC, 2, 2), mk("#D9E1F2", "#000000", True, "right", NN, 2, 2)
+
+    ws.set_row(0, 26)
+    ws.merge_range(0, 1, 0, 25, f"Goods In-Out Summary Updated till {latest_month} (Days: {days_elapsed})", f_ban)
+
+    cur_r = 2
+    for dim_title, df_sec, inc_exp, is_month in sections_list:
+        if df_sec.empty:
+            continue
+        ws.set_row(cur_r, 22); ws.set_row(cur_r + 1, 20)
+        ws.merge_range(cur_r, 1, cur_r + 1, 1, dim_title, f_lh)
+        ws.merge_range(cur_r, 2, cur_r, 4, "Opening", f_b1)
+        ws.merge_range(cur_r, 5, cur_r, 7, "Inward", f_b1)
+        ws.merge_range(cur_r, 8, cur_r, 12, "Outward", f_p1)
+        ws.merge_range(cur_r, 13, cur_r, 15, "BALANCE", f_b1)
+        ws.merge_range(cur_r, 16, cur_r, 18, "CURRENT STOCK", f_g1)
+        ws.merge_range(cur_r, 19, cur_r + 1, 19, "Per Day Sold $", f_y1)
+        ws.merge_range(cur_r, 20, cur_r + 1, 20, "Inv Days", f_y1)
+        ws.merge_range(cur_r, 21, cur_r + 1, 21, "Inv Month", f_y1)
+        ws.merge_range(cur_r, 22, cur_r + 1, 22, "Stock Revaluation", f_p1)
+        ws.merge_range(cur_r, 23, cur_r + 1, 23, "P/L Comp With S.Rev", f_g1)
+        if inc_exp:
+            ws.merge_range(cur_r, 24, cur_r + 1, 24, "Expense (+)", f_b1)
+            ws.merge_range(cur_r, 25, cur_r + 1, 25, "Profit/Loss Amount", f_g1)
+
+        sr = cur_r + 1
+        for ci, lbl, fm in [
+            (2, "Pcs", f_b2), (3, "Weight", f_b2), (4, "Cost Amount", f_b2),
+            (5, "Pcs", f_b2), (6, "Weight", f_b2), (7, "Cost Amount", f_b2),
+            (8, "Pcs", f_p2), (9, "Weight", f_p2), (10, "Cost Amount", f_p2), (11, "Sold Amount", f_p2), (12, "P/L $", f_p2),
+            (13, "Pcs", f_b2), (14, "Weight", f_b2), (15, "Cost Amount $", f_b2),
+            (16, "Cost Amount", f_g2), (17, "Sale Amount", f_g2), (18, "P/L Amount", f_g2),
+        ]:
+            ws.write(sr, ci, lbl, fm)
+
+        data_rows = df_sec[df_sec["Label"] != "Grand Total"].reset_index(drop=True)
+        first_er = cur_r + 3
+        for idx, r in data_rows.iterrows():
+            ri = cur_r + 2 + idx
+            er = ri + 1
+            ws.set_row(ri, 19)
+            ws.write(ri, 1, r["Label"], f_lbl)
+            ws.write_number(ri, 2, r["op_p"], f_bi); ws.write_number(ri, 3, r["op_w"], f_bw); ws.write_number(ri, 4, r["op_a"], f_bc)
+            ws.write_number(ri, 5, r["in_p"], f_bi); ws.write_number(ri, 6, r["in_w"], f_bw); ws.write_number(ri, 7, r["in_a"], f_bc)
+            ws.write_number(ri, 8, r["out_p"], f_pi); ws.write_number(ri, 9, r["out_w"], f_pw); ws.write_number(ri, 10, r["out_c"], f_pc); ws.write_number(ri, 11, r["out_s"], f_pc)
+            ws.write_formula(ri, 12, f'=IFERROR(L{er}-K{er},"")', f_pc)
+            ws.write_formula(ri, 13, f'=IFERROR(C{er}+F{er}-I{er},"")', f_bi)
+            ws.write_formula(ri, 14, f'=IFERROR(D{er}+G{er}-J{er},"")', f_bw)
+            ws.write_formula(ri, 15, f'=IFERROR(E{er}+H{er}-K{er},"")', f_bc)
+            ws.write_number(ri, 16, r["cs_c"], f_gc); ws.write_number(ri, 17, r["cs_s"], f_gc)
+            ws.write_formula(ri, 18, f'=IFERROR(R{er}-Q{er},"")', f_gc)
+            ws.write_formula(ri, 19, f'=IFERROR(ROUND(L{er}/{days_elapsed},2),"")', f_yc)
+            ws.write_formula(ri, 20, f'=IFERROR(IF(ROUND(Q{er}/T{er},2)=0,"",ROUND(Q{er}/T{er},2)),"")', f_yn)
+            ws.write_formula(ri, 21, f'=IFERROR(U{er}/30.42,"")', f_yn)
+            ws.write_number(ri, 22, r["s_rev"], f_pc)
+            ws.write_formula(ri, 23, f'=IF(Q{er}>0,Q{er}-((E{er}+H{er})-L{er}),0)', f_gc)
+            if inc_exp:
+                ws.write_number(ri, 24, r["exp_a"], f_bc)
+                ws.write_formula(ri, 25, f"=X{er}-Y{er}", f_gc)
+
+        tot_i = cur_r + 2 + len(data_rows)
+        tr = tot_i + 1
+        last_er = tot_i
+        ws.set_row(tot_i, 21)
+        ws.write(tot_i, 1, "Grand Total", f_tl)
+        if is_month:
+            ws.write_formula(tot_i, 2, f"=C{first_er}", f_ti)
+            ws.write_formula(tot_i, 3, f"=D{first_er}", f_tw)
+            ws.write_formula(tot_i, 4, f"=E{first_er}", f_tc)
+        else:
+            ws.write_formula(tot_i, 2, f"=SUM(C{first_er}:C{last_er})", f_ti)
+            ws.write_formula(tot_i, 3, f"=SUM(D{first_er}:D{last_er})", f_tw)
+            ws.write_formula(tot_i, 4, f"=SUM(E{first_er}:E{last_er})", f_tc)
+
+        for ci, cl, fm in [
+            (5, "F", f_ti), (6, "G", f_tw), (7, "H", f_tc),
+            (8, "I", f_ti), (9, "J", f_tw), (10, "K", f_tc), (11, "L", f_tc),
+            (16, "Q", f_tc), (17, "R", f_tc), (22, "W", f_tc),
+        ]:
+            ws.write_formula(tot_i, ci, f"=SUM({cl}{first_er}:{cl}{last_er})", fm)
+
+        ws.write_formula(tot_i, 12, f'=IFERROR(L{tr}-K{tr},"")', f_tc)
+        ws.write_formula(tot_i, 13, f'=IFERROR(C{tr}+F{tr}-I{tr},"")', f_ti)
+        ws.write_formula(tot_i, 14, f'=IFERROR(D{tr}+G{tr}-J{tr},"")', f_tw)
+        ws.write_formula(tot_i, 15, f'=IFERROR(E{tr}+H{tr}-K{tr},"")', f_tc)
+        ws.write_formula(tot_i, 18, f'=IFERROR(R{tr}-Q{tr},"")', f_tc)
+        ws.write_formula(tot_i, 19, f'=IFERROR(ROUND(L{tr}/{days_elapsed},2),"")', f_tc)
+        ws.write_formula(tot_i, 20, f'=IFERROR(IF(ROUND(Q{tr}/T{tr},2)=0,"",ROUND(Q{tr}/T{tr},2)),"")', f_tn)
+        ws.write_formula(tot_i, 21, f'=IFERROR(U{tr}/30.42,"")', f_tn)
+        ws.write_formula(tot_i, 23, f'=IF(Q{tr}>0,Q{tr}-((E{tr}+H{tr})-L{tr}),0)', f_tc)
+        if inc_exp:
+            ws.write_formula(tot_i, 24, f"=SUM(Y{first_er}:Y{last_er})", f_tc)
+            ws.write_formula(tot_i, 25, f"=X{tr}-Y{tr}", f_tc)
+
+        cur_r = tot_i + 2
+
+    ws.set_column(0, 0, 3)
+    ws.set_column(1, 1, 22)
+    for c in range(2, 26):
+        ws.set_column(c, c, 10 if c in [2, 5, 8, 13, 20, 21] else (12 if c in [3, 6, 9, 14] else 16))
+    ws.freeze_panes(4, 2)
+    wb.close()
+    return output.getvalue()
+
+
+# ==============================================================================
+# STOCK SUMMARY (11 TABLES), REVALUATION BREAKUP, SOLD & TOTAL P/L EXPORTERS
+# ==============================================================================
+def build_stock_pivot_df(df_stk: pd.DataFrame, group_col: str, custom_order=None) -> pd.DataFrame:
+    if df_stk.empty or group_col not in df_stk.columns:
+        return pd.DataFrame()
+    tmp = df_stk.copy()
+    tmp[group_col] = tmp[group_col].fillna("").astype(str).str.strip().replace("", "(blank)")
+    g = tmp.groupby(group_col, as_index=False).agg(
+        Stones=("Pcs", "sum") if "Pcs" in tmp.columns else ("Stone ID", "count"),
+        Weight=("Weight", "sum"),
+        Amount=("Cost Amount $", "sum"),
+    )
+    g["$/Cts"] = np.where(g["Weight"] > 0, g["Amount"] / g["Weight"], 0.0)
+    if custom_order:
+        g["__o"] = g[group_col].apply(lambda x: custom_order.index(x) if x in custom_order else 999)
+        g = g.sort_values(["__o", "Amount"], ascending=[True, False]).drop(columns="__o")
+    else:
+        g = g.sort_values("Amount", ascending=False)
+    g = g[[group_col, "Stones", "Weight", "$/Cts", "Amount"]].rename(columns={"Amount": "Amount $"}).reset_index(drop=True)
+    tot = pd.DataFrame([{
+        group_col: "Grand Total",
+        "Stones": g["Stones"].sum(),
+        "Weight": g["Weight"].sum(),
+        "$/Cts": g["Amount $"].sum() / g["Weight"].sum() if g["Weight"].sum() > 0 else 0.0,
+        "Amount $": g["Amount $"].sum(),
+    }])
+    return pd.concat([g, tot], ignore_index=True)
+
+
+def generate_stock_summary_excel(tables_dict: dict, title_str: str) -> bytes:
+    """Exports all 11 Stock Summary tables with live Excel formulas ($/Cts & Grand Total SUM)."""
+    output = io.BytesIO()
+    wb = xlsxwriter.Workbook(output, {"in_memory": True, "nan_inf_to_errors": True})
+    ws = wb.add_worksheet("Stock Summary")
+    ws.hide_gridlines(2)
+    bf = {"font_name": "Century Gothic", "font_size": 10}
+    bdr = {"border": 1, "border_color": "#808080"}
+    f_hdr = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#1F4E78", "font_color": "#FFFFFF", "align": "center"})
+    f_lbl = wb.add_format({**bf, **bdr, "bold": True, "align": "left"})
+    f_i = wb.add_format({**bf, **bdr, "num_format": "#,##0", "align": "right"})
+    f_w = wb.add_format({**bf, **bdr, "num_format": "#,##0.00", "align": "right"})
+    f_c = wb.add_format({**bf, **bdr, "num_format": "$ #,##0.00", "align": "right"})
+    f_tl = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#D9E1F2", "align": "left", "top": 2, "bottom": 2})
+    f_ti = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#D9E1F2", "num_format": "#,##0", "align": "right", "top": 2, "bottom": 2})
+    f_tw = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#D9E1F2", "num_format": "#,##0.00", "align": "right", "top": 2, "bottom": 2})
+    f_tc = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#D9E1F2", "num_format": "$ #,##0.00", "align": "right", "top": 2, "bottom": 2})
+
+    ws.write(0, 0, title_str, wb.add_format({**bf, "font_size": 13, "bold": True, "font_color": "#1F4E78"}))
+    row_cursor = 2
+    for tname, df_t in tables_dict.items():
+        if df_t.empty:
+            continue
+        for ci, col in enumerate(df_t.columns):
+            ws.write(row_cursor, ci, col, f_hdr)
+        data_t = df_t[df_t.iloc[:, 0] != "Grand Total"].reset_index(drop=True)
+        f_er = row_cursor + 2
+        for idx, r in data_t.iterrows():
+            ri = row_cursor + 1 + idx
+            er = ri + 1
+            ws.write(ri, 0, r.iloc[0], f_lbl)
+            ws.write_number(ri, 1, r["Stones"], f_i)
+            ws.write_number(ri, 2, r["Weight"], f_w)
+            ws.write_formula(ri, 3, f'=IFERROR(E{er}/C{er},0)', f_c)
+            ws.write_number(ri, 4, r["Amount $"], f_c)
+        ti = row_cursor + 1 + len(data_t)
+        tr = ti + 1
+        ws.write(ti, 0, "Grand Total", f_tl)
+        ws.write_formula(ti, 1, f"=SUM(B{f_er}:B{ti})", f_ti)
+        ws.write_formula(ti, 2, f"=SUM(C{f_er}:C{ti})", f_tw)
+        ws.write_formula(ti, 3, f"=IFERROR(E{tr}/C{tr},0)", f_tc)
+        ws.write_formula(ti, 4, f"=SUM(E{f_er}:E{ti})", f_tc)
+        row_cursor = ti + 3
+
+    ws.set_column(0, 0, 20); ws.set_column(1, 2, 13); ws.set_column(3, 4, 16)
+    wb.close()
+    return output.getvalue()
+
+
+def generate_matrix_excel(df_mat: pd.DataFrame, sheet_name: str, title_str: str) -> bytes:
+    """Exports Revaluation Colour x Clarity matrix with live row/column SUM formulas."""
+    output = io.BytesIO()
+    wb = xlsxwriter.Workbook(output, {"in_memory": True, "nan_inf_to_errors": True})
+    ws = wb.add_worksheet(sheet_name)
+    ws.hide_gridlines(2)
+    bf = {"font_name": "Century Gothic", "font_size": 10}
+    bdr = {"border": 1, "border_color": "#808080"}
+    f_hdr = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#1F4E78", "font_color": "#FFFFFF", "align": "center"})
+    f_lbl = wb.add_format({**bf, **bdr, "bold": True, "align": "left"})
+    f_cur = wb.add_format({**bf, **bdr, "num_format": "$ #,##0.00", "align": "right"})
+    f_tot = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#D9E1F2", "num_format": "$ #,##0.00", "align": "right", "top": 2, "bottom": 2})
+
+    ws.write(0, 0, title_str, wb.add_format({**bf, "font_size": 13, "bold": True, "font_color": "#1F4E78"}))
+    cols = [c for c in df_mat.columns if c != "Grand Total"]
+    data_rows = df_mat[df_mat.iloc[:, 0] != "Grand Total"].reset_index(drop=True)
+
+    for ci, col in enumerate(cols + ["Grand Total"]):
+        ws.write(2, ci, col, f_hdr)
+
+    first_er = 4
+    last_col_ltr = _col_letter(len(cols))
+    for idx, r in data_rows.iterrows():
+        ri = 3 + idx
+        er = ri + 1
+        ws.write(ri, 0, r.iloc[0], f_lbl)
+        for ci in range(1, len(cols)):
+            ws.write_number(ri, ci, float(r.iloc[ci]), f_cur)
+        ws.write_formula(ri, len(cols), f"=SUM(B{er}:{last_col_ltr}{er})", f_tot)
+
+    ti = 3 + len(data_rows)
+    ws.write(ti, 0, "Grand Total", f_tot)
+    for ci in range(1, len(cols) + 1):
+        cl = _col_letter(ci + 1)
+        ws.write_formula(ti, ci, f"=SUM({cl}{first_er}:{cl}{ti})", f_tot)
+
+    ws.set_column(0, 0, 18)
+    ws.set_column(1, len(cols), 14)
+    wb.close()
+    return output.getvalue()
+
+
+def generate_total_rev_pl_excel(df_pl: pd.DataFrame, total_exp: float, period_label: str) -> bytes:
+    """Exports ditto TOTAL STOCK.REVALUATION sheet with live Excel formulas."""
+    output = io.BytesIO()
+    wb = xlsxwriter.Workbook(output, {"in_memory": True, "nan_inf_to_errors": True})
+    ws = wb.add_worksheet("TOTAL STOCK.REVALUATION")
+    ws.hide_gridlines(2)
+    bf = {"font_name": "Century Gothic", "font_size": 10}
+    bdr = {"border": 1, "border_color": "#808080"}
+    f_ban = wb.add_format({**bf, "font_size": 13, "bold": True, "font_color": "#FFFFFF", "bg_color": "#1F4E78", "align": "center"})
+    f_hdr = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#5B9BD5", "font_color": "#000000", "align": "center", "text_wrap": True})
+    f_lbl = wb.add_format({**bf, **bdr, "bold": True, "align": "left"})
+    f_i = wb.add_format({**bf, **bdr, "num_format": "#,##0", "align": "right"})
+    f_w = wb.add_format({**bf, **bdr, "num_format": "#,##0.00", "align": "right"})
+    f_c = wb.add_format({**bf, **bdr, "num_format": "$ #,##0.00", "align": "right"})
+    f_p = wb.add_format({**bf, **bdr, "num_format": "0.00%", "align": "right"})
+    f_tl = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#D9E1F2", "align": "left", "top": 2, "bottom": 2})
+    f_ti = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#D9E1F2", "num_format": "#,##0", "align": "right", "top": 2, "bottom": 2})
+    f_tw = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#D9E1F2", "num_format": "#,##0.00", "align": "right", "top": 2, "bottom": 2})
+    f_tc = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#D9E1F2", "num_format": "$ #,##0.00", "align": "right", "top": 2, "bottom": 2})
+    f_tp = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#D9E1F2", "num_format": "0.00%", "align": "right", "top": 2, "bottom": 2})
+
+    ws.merge_range(1, 1, 1, 11, f"LAXMI DIAMOND PVT. LTD. — {period_label}", f_ban)
+    headers = [
+        "Handler", "Pcs", "Weight", "Cost Amount $", "Sold Amount $", "P/L Amount",
+        "P/L %", "Stock Revaluation $(+/-)", "Profit Margin Impact %", "P/L Comp With S.REV $", "Per(%)"
+    ]
+    ws.set_row(3, 28)
+    for ci, h in enumerate(headers):
+        ws.write(3, 1 + ci, h, f_hdr)
+
+    data_rows = df_pl[df_pl["Handler"] != "Grand Total"].reset_index(drop=True)
+    first_er = 5
+    for idx, r in data_rows.iterrows():
+        ri = 4 + idx
+        er = ri + 1
+        ws.write(ri, 1, r["Handler"], f_lbl)
+        ws.write_number(ri, 2, r["Pcs"], f_i)
+        ws.write_number(ri, 3, r["Weight"], f_w)
+        ws.write_number(ri, 4, r["Cost Amount $"], f_c)
+        ws.write_number(ri, 5, r["Sold Amount $"], f_c)
+        ws.write_formula(ri, 6, f"=F{er}-E{er}", f_c)
+        ws.write_formula(ri, 7, f"=IFERROR(G{er}/E{er},0)", f_p)
+        ws.write_number(ri, 8, r["Stock Revaluation $(+/-)"], f_c)
+        ws.write_formula(ri, 9, f"=IFERROR(I{er}/F{er},0)", f_p)
+        ws.write_formula(ri, 10, f"=G{er}+I{er}", f_c)
+        ws.write_formula(ri, 11, f"=IFERROR(K{er}/F{er},0)", f_p)
+
+    ti = 4 + len(data_rows)
+    tr = ti + 1
+    ws.write(ti, 1, "Grand Total", f_tl)
+    ws.write_formula(ti, 2, f"=SUM(C{first_er}:C{ti})", f_ti)
+    ws.write_formula(ti, 3, f"=SUM(D{first_er}:D{ti})", f_tw)
+    ws.write_formula(ti, 4, f"=SUM(E{first_er}:E{ti})", f_tc)
+    ws.write_formula(ti, 5, f"=SUM(F{first_er}:F{ti})", f_tc)
+    ws.write_formula(ti, 6, f"=F{tr}-E{tr}", f_tc)
+    ws.write_formula(ti, 7, f"=IFERROR(G{tr}/E{tr},0)", f_tp)
+    ws.write_formula(ti, 8, f"=SUM(I{first_er}:I{ti})", f_tc)
+    ws.write_formula(ti, 9, f"=IFERROR(I{tr}/F{tr},0)", f_tp)
+    ws.write_formula(ti, 10, f"=G{tr}+I{tr}", f_tc)
+    ws.write_formula(ti, 11, f"=IFERROR(K{tr}/F{tr},0)", f_tp)
+
+    exp_r = ti + 2
+    prof_r = ti + 3
+    ws.merge_range(exp_r, 8, exp_r, 9, "Total Expenses", f_tl)
+    ws.write_number(exp_r, 10, total_exp, f_tc)
+    ws.merge_range(prof_r, 8, prof_r, 9, f'=IF(K{prof_r+1}>=0,"Profit Amount","Loss Amount")', f_tl)
+    ws.write_formula(prof_r, 10, f"=K{tr}-K{exp_r+1}", f_tc)
+
+    ws.set_column(1, 1, 24)
+    for c in range(2, 12):
+        ws.set_column(c, c, 15)
+    wb.close()
+    return output.getvalue()
+
+
+# ==============================================================================
+# MASTER EXCEL TEMPLATE INJECTOR (EXACT 37-COL STOCK + SOLD FANCY FORMULA FIX)
 # ==============================================================================
 def _col_letter(n: int) -> str:
     res = ""
@@ -1175,6 +1865,29 @@ def _enable_pivot_refresh_on_load(pc_xml: str) -> str:
     return pc_xml.replace("<pivotCacheDefinition ", '<pivotCacheDefinition refreshOnLoad="1" ', 1)
 
 
+def _fix_sold_sheet_fancy_formulas(sheet10_xml: str) -> str:
+    """Fixes original Excel typo on 'Sold' sheet Row 10 (CTS) & Row 13 (Disc %) for Fancy shapes."""
+    fixed = sheet10_xml.replace(
+        'Movement[Weight],Movement[Shape],$F$5,Movement[Size],$H$5,Movement[Color],$I$5,Movement[Clarity],$J$5,Movement[Cut Group],$K$5,Movement[Fluo],$L$5,Movement[Status],"Sales Invoice",Movement[Month],',
+        '__W_BRANCH__',
+    )
+    fixed = re.sub(
+        r'(__W_BRANCH__[A-Z]+\$8\),)SUMIFS\(Movement\[Pcs\]',
+        r'\1SUMIFS(Movement[Weight]',
+        fixed,
+    )
+    fixed = fixed.replace(
+        '__W_BRANCH__',
+        'Movement[Weight],Movement[Shape],$F$5,Movement[Size],$H$5,Movement[Color],$I$5,Movement[Clarity],$J$5,Movement[Cut Group],$K$5,Movement[Fluo],$L$5,Movement[Status],"Sales Invoice",Movement[Month],',
+    )
+    fixed = re.sub(
+        r'(SUMIFS\(Movement\[Rap Total\],Movement\[Shape\],\$F\$5,Movement\[Size\],\$H\$5,Movement\[Color\],\$I\$5,Movement\[Clarity\],\$J\$5,Movement\[Fluo\],\$L\$5,Movement\[Status\],"Sales Invoice",Movement\[Month\],[A-Z]+\$8\))(\),"")',
+        r'\1%-100\2',
+        fixed,
+    )
+    return fixed
+
+
 def inject_into_master_template(
     template_path: str,
     df_io: pd.DataFrame,
@@ -1185,19 +1898,27 @@ def inject_into_master_template(
     out_buf = io.BytesIO()
     io_aligned = df_io[MASTER_IO_COLS].copy() if not df_io.empty else pd.DataFrame()
 
+    stk_aligned = pd.DataFrame()
+    if not df_stock.empty:
+        stk_aligned = df_stock.copy()
+        for c in STOCK_MASTER_COLS:
+            if c not in stk_aligned.columns:
+                stk_aligned[c] = ""
+        stk_aligned = stk_aligned[STOCK_MASTER_COLS]
+
     reval_cols_26 = [
-        "Month", "Revaluation Date", "Handler", "Stone ID", "Dia. Cts",
+        "Month", "Column1", "Handler", "Stone ID", "Dia. Cts",
         "Cost Rap$", "Cost Disc%", "Cost $/Cts", "Cost Amount$",
         "New Cost Rap$", "New Cost Disc%", "New Cost $/Cts", "New Cost Amount$",
         "PL Amount$", "PL Percentage", "Stone Age", "Interest Free Days",
         "Colour", "Clarity", "Size Group", "Shape Group", "Shape", "Cut",
-        "Cut_G", "Fluo", "Size"
+        "Cut_G", "Fluo", "Size",
     ]
     reval_aligned = pd.DataFrame()
     if not df_reval.empty:
         reval_aligned = df_reval.copy()
-        if "Column1" in reval_aligned.columns and "Revaluation Date" not in reval_aligned.columns:
-            reval_aligned["Revaluation Date"] = reval_aligned["Column1"]
+        if "Revaluation Date" in reval_aligned.columns and "Column1" not in reval_aligned.columns:
+            reval_aligned["Column1"] = reval_aligned["Revaluation Date"]
         if "Cut_G" not in reval_aligned.columns:
             reval_aligned["Cut_G"] = reval_aligned.get("Cut", "")
         if "Fluo" not in reval_aligned.columns:
@@ -1212,7 +1933,7 @@ def inject_into_master_template(
         "Sym.", "Flu.", "W Loss Type", "Old Rap $", "Old Cts.", "Old Dis%",
         "Old $/Cts", "Old Amt $", "New Rap $", "New Cts.", "New Dis%",
         "New $/Cts", "New Amt $", "Loss Cts.", "Diff Dis%", "Diff $/Cts",
-        "Handler", "Month"
+        "Handler", "Month",
     ]
     wl_aligned = pd.DataFrame()
     if not df_wl.empty:
@@ -1227,15 +1948,14 @@ def inject_into_master_template(
     with zipfile.ZipFile(template_path, "r") as zin, zipfile.ZipFile(out_buf, "w", zipfile.ZIP_DEFLATED) as zout:
         sheet_replacements = {}
 
-        if not df_stock.empty and "xl/worksheets/sheet2.xml" in zin.namelist():
-            stk_date_cols = {c for c in df_stock.columns if "date" in c.lower()}
+        if not stk_aligned.empty and "xl/worksheets/sheet2.xml" in zin.namelist():
             xml_new, lr = _build_sheet_xml_with_data(
                 zin.read("xl/worksheets/sheet2.xml").decode("utf-8"),
-                df_stock,
-                date_cols=stk_date_cols,
+                stk_aligned,
+                date_cols={"Upload Date"},
             )
             sheet_replacements["xl/worksheets/sheet2.xml"] = xml_new.encode("utf-8")
-            table_updates["xl/tables/table1.xml"] = (_col_letter(len(df_stock.columns)), lr)
+            table_updates["xl/tables/table1.xml"] = ("AK", lr)
 
         if not io_aligned.empty and "xl/worksheets/sheet5.xml" in zin.namelist():
             xml_new, lr = _build_sheet_xml_with_data(
@@ -1250,7 +1970,7 @@ def inject_into_master_template(
             xml_new, lr = _build_sheet_xml_with_data(
                 zin.read("xl/worksheets/sheet4.xml").decode("utf-8"),
                 reval_aligned,
-                date_cols={"Revaluation Date"},
+                date_cols={"Column1"},
             )
             sheet_replacements["xl/worksheets/sheet4.xml"] = xml_new.encode("utf-8")
             table_updates["xl/tables/table3.xml"] = ("Z", lr)
@@ -1271,6 +1991,9 @@ def inject_into_master_template(
 
             if fname in sheet_replacements:
                 zout.writestr(item, sheet_replacements[fname])
+            elif fname == "xl/worksheets/sheet10.xml":
+                s10 = zin.read(fname).decode("utf-8")
+                zout.writestr(item, _fix_sold_sheet_fancy_formulas(s10).encode("utf-8"))
             elif fname in table_updates:
                 col_ltr, lr = table_updates[fname]
                 t_xml = zin.read(fname).decode("utf-8")
@@ -1288,7 +2011,7 @@ def inject_into_master_template(
 # SIDEBAR — GLOBAL MONTH & STORAGE STATUS
 # ==============================================================================
 st.sidebar.title("💎 Surat Handlers Platform")
-st.sidebar.caption("Fast Auto-Merge & Pivot Export Engine")
+st.sidebar.caption("Fast Auto-Merge, Slicers & Formula Export")
 
 selected_month = st.sidebar.selectbox("Select Active Month", MONTHS_LIST, index=0)
 cl_month_default = "Nov'2025-26" if selected_month == "Nov'2026-27" else MONTHS_LIST[max(0, MONTHS_LIST.index(selected_month) - 1)]
@@ -1340,7 +2063,8 @@ with tab_upload:
     st.subheader(f"Upload Monthly Raw Files — {selected_month}")
     st.info(
         "Attached files stay remembered even if you refresh the page. "
-        "Closing Stock auto-fills 'Closing (Current)' & 'Actual P/L', and Current Stock updates the Stock Summary Pivots."
+        "Uploading Closing Stock links as current month Closing & next month Opening (exact Excel SUMIFS logic), "
+        "and Current Stock updates all 11 Stock Summary Pivots."
     )
 
     c1, c2, c3 = st.columns(3)
@@ -1361,7 +2085,7 @@ with tab_upload:
 
     st.divider()
     w_curr_stock = st.file_uploader(
-        "10. Current Stock (For Stock Summary Pivots & Slicers)",
+        "10. Current Stock (For Stock Summary 11 Pivots & Slicer)",
         type=["xlsx", "xls", "csv"],
         accept_multiple_files=True,
         key="up_10_curr_stock",
@@ -1380,16 +2104,9 @@ with tab_upload:
 
     attached_summary = []
     for lbl, flist in [
-        ("Opening Stock", f_opening),
-        ("Closing Stock", f_closing),
-        ("New Inward", f_inward),
-        ("Sales Invoice", f_sales),
-        ("Transfer (+)", f_trn_plus),
-        ("Transfer (-)", f_trn_minus),
-        ("Purchase", f_purchase),
-        ("Revaluation", f_reval),
-        ("Weight Loss", f_wl),
-        ("Current Stock", f_curr_stock),
+        ("Opening Stock", f_opening), ("Closing Stock", f_closing), ("New Inward", f_inward),
+        ("Sales Invoice", f_sales), ("Transfer (+)", f_trn_plus), ("Transfer (-)", f_trn_minus),
+        ("Purchase", f_purchase), ("Revaluation", f_reval), ("Weight Loss", f_wl), ("Current Stock", f_curr_stock),
     ]:
         if flist:
             attached_summary.append(f"**{lbl}:** {', '.join(x['name'] for x in flist)}")
@@ -1408,6 +2125,8 @@ with tab_upload:
     if process_clicked:
         new_io_frames = []
         logs = []
+        next_idx = MONTHS_LIST.index(selected_month) + 1
+        next_month = MONTHS_LIST[next_idx] if next_idx < len(MONTHS_LIST) else f"Next_{selected_month}"
 
         with st.spinner("Fast parsing and merging files..."):
             try:
@@ -1417,9 +2136,9 @@ with tab_upload:
                     logs.append(f"✅ Opening Stock ({f['name']}): {len(df_p):,} rows")
 
                 for f in f_closing:
-                    df_p = parse_opening_closing(f, selected_month, selected_month, status="Closing")
+                    df_p = parse_opening_closing(f, next_month, selected_month, status="Opening")
                     new_io_frames.append(df_p)
-                    logs.append(f"✅ Closing Stock ({f['name']}): {len(df_p):,} rows")
+                    logs.append(f"✅ Closing Stock ({f['name']}): {len(df_p):,} rows (Linked as {selected_month} Closing & {next_month} Opening)")
 
                 for f in f_inward:
                     df_p = parse_inward(f, selected_month, selected_cl_month)
@@ -1457,7 +2176,7 @@ with tab_upload:
                     stk_frames = [parse_current_stock(f, selected_month) for f in f_curr_stock]
                     df_stock_master = pd.concat(stk_frames, ignore_index=True)
                     save_parquet(df_stock_master, STOCK_FILE)
-                    logs.append(f"✅ Current Stock (Stock Summary): {len(df_stock_master):,} rows updated")
+                    logs.append(f"✅ Current Stock (37-Col Stock Sheet): {len(df_stock_master):,} rows updated")
 
                 if f_reval:
                     reval_frames = [parse_revaluation(f, selected_month) for f in f_reval]
@@ -1502,11 +2221,7 @@ with tab_manual:
         existing_m = pd.DataFrame(columns=["Month", "Handler", "Expense ($)", "Interest ($)"])
 
     edit_df = pd.DataFrame({"Handler": handlers_sorted})
-    edit_df = edit_df.merge(
-        existing_m[["Handler", "Expense ($)", "Interest ($)"]],
-        on="Handler",
-        how="left",
-    )
+    edit_df = edit_df.merge(existing_m[["Handler", "Expense ($)", "Interest ($)"]], on="Handler", how="left")
     edit_df["Expense ($)"] = edit_df["Expense ($)"].fillna(0.0)
     edit_df["Interest ($)"] = edit_df["Interest ($)"].fillna(0.0)
 
@@ -1566,12 +2281,8 @@ with tab_audit:
                 Sold_Amt=("Sale/Sold Amount $", "sum"),
             )
         )
-        summary_tbl["__m_ord"] = summary_tbl["Month"].apply(
-            lambda m: MONTHS_LIST.index(m) if m in MONTHS_LIST else 999
-        )
-        summary_tbl["__s_ord"] = summary_tbl["Status"].apply(
-            lambda s: STATUS_ORDER.index(s) if s in STATUS_ORDER else 999
-        )
+        summary_tbl["__m_ord"] = summary_tbl["Month"].apply(lambda m: MONTHS_LIST.index(m) if m in MONTHS_LIST else 999)
+        summary_tbl["__s_ord"] = summary_tbl["Status"].apply(lambda s: STATUS_ORDER.index(s) if s in STATUS_ORDER else 999)
         summary_tbl = (
             summary_tbl.sort_values(["__m_ord", "__s_ord", "Status"])
             .drop(columns=["__m_ord", "__s_ord"])
@@ -1609,11 +2320,7 @@ with tab_audit:
         )
 
     with snap_col2:
-        snap_up = st.file_uploader(
-            "♻️ Restore Merged Data Snapshot (.zip)",
-            type=["zip"],
-            key="up_parquet_snapshot_zip",
-        )
+        snap_up = st.file_uploader("♻️ Restore Merged Data Snapshot (.zip)", type=["zip"], key="up_parquet_snapshot_zip")
         if snap_up is not None:
             snap_sig = f"{snap_up.name}:{snap_up.size}"
             if st.session_state.get("last_restored_snap") != snap_sig:
@@ -1626,7 +2333,7 @@ with tab_audit:
                     st.warning("No .parquet files found inside the uploaded .zip.")
 
 # ------------------------------------------------------------------------------
-# TAB 4: DITTO MULTI-MONTH EXCEL LEDGER VIEW & FORMULA EXPORT
+# TAB 4: DITTO MULTI-MONTH EXCEL LEDGER VIEW & LIVE FORMULA EXPORT
 # ------------------------------------------------------------------------------
 with tab_ledger:
     if df_io_master.empty:
@@ -1648,8 +2355,6 @@ with tab_ledger:
             st.markdown(render_excel_ledger_html(df_all_handlers, "All Handlers"), unsafe_allow_html=True)
             st.markdown(render_excel_ledger_html(df_all_months, "All Months"), unsafe_allow_html=True)
 
-        st.caption("Tip: Scroll horizontally on any table to view Closing (Effective), Closing (Current), Actual P/L, and Sale %.")
-
         excel_bytes = generate_multi_month_ledger_excel(ordered_months, per_month_dfs, ordered_h)
         st.download_button(
             label=f"⬇️ Download Complete Multi-Month Ledger ({', '.join(ordered_months)}).xlsx (Live Formulas)",
@@ -1661,207 +2366,27 @@ with tab_ledger:
         )
 
 # ------------------------------------------------------------------------------
-# TAB 5: REPORTS & PIVOT EXPORT (DITTO LEDGER-STYLE GOODS IN-OUT + FORMULAS)
+# TAB 5: REPORTS & PIVOT EXPORT (ALL DITTO REPORTS + CLICKABLE SLICERS + FORMULAS)
 # ------------------------------------------------------------------------------
 with tab_reports:
-    st.subheader("📊 Reports & Pivot Workbook Export")
+    st.subheader("📊 Reports & Pivot Export")
 
-    sub_io, sub_stk, sub_rev, sub_sold, sub_wb = st.tabs([
+    sub_gio, sub_stk, sub_rev, sub_sold, sub_tot, sub_wb = st.tabs([
         "🔄 Goods In-Out Summary",
         "💎 Stock Summary",
-        "📉 Revaluation & WL",
-        "💵 Sold / Outward",
-        "📥 Full Pivot Workbook & Formula Export",
+        "📉 Revaluation Breakup",
+        "💵 Sold",
+        "💰 Total Stock & Revaluation",
+        "📥 Full Pivot Workbook (.xlsx)",
     ])
 
     present_h = [h for h in df_io_master["Handler"].unique() if str(h).strip()] if (not df_io_master.empty and "Handler" in df_io_master.columns) else []
     ordered_h = [h for h in DEFAULT_HANDLERS if h in present_h] + [h for h in sorted(present_h) if h not in DEFAULT_HANDLERS]
+    has_io = not df_io_master.empty
 
-    has_ledger_data = not df_io_master.empty
-    if has_ledger_data:
+    if has_io:
         ordered_months, per_month_dfs, df_all_handlers, df_all_months = build_all_months_ledgers(
             df_io_master, df_reval_master, df_wl_master, df_manual_master,
             ordered_h, df_stock=df_stock_master
         )
-
-    # --- SUB-TAB 1: GOODS IN-OUT SUMMARY (DITTO LEDGER FORMAT + LIVE FORMULA XLSX) ---
-    with sub_io:
-        if not has_ledger_data:
-            st.info("No Inward/Outward data available yet.")
-        else:
-            st.markdown(
-                render_excel_ledger_html(
-                    df_all_months,
-                    block_title="All Months",
-                    banner_text=f"Goods In-Out Summary — {ordered_months[-1]}",
-                ),
-                unsafe_allow_html=True,
-            )
-            gio_xlsx = generate_goods_inout_summary_excel(ordered_months, per_month_dfs, ordered_h)
-            st.download_button(
-                label="⬇️ Download Goods In-Out Summary (.xlsx with Live Formulas)",
-                data=gio_xlsx,
-                file_name=f"Goods_In_Out_Summary_{ordered_months[-1].replace(chr(39), '')}.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                type="primary",
-                key="dl_gio_xlsx_formulas",
-            )
-
-    # --- SUB-TAB 2: STOCK SUMMARY ---
-    with sub_stk:
-        if df_stock_master.empty:
-            st.info("Upload Current Stock in Tab 1 (Box #10) to view Stock Summary.")
-        else:
-            stk_view = df_stock_master.copy()
-            if "Month" in stk_view.columns:
-                m_opts = ["All Months"] + sorted(stk_view["Month"].dropna().astype(str).unique().tolist())
-                m_pick = st.selectbox("Filter Stock by Month", m_opts, key="stk_sum_month")
-                if m_pick != "All Months":
-                    stk_view = stk_view[stk_view["Month"].astype(str) == m_pick]
-
-            wt_c = next((c for c in ["Weight", "Cts", "WT", "Carat"] if c in stk_view.columns), None)
-            amt_c = next((c for c in ["Cost Amount $", "Cost Amount$", "Cost Amt$", "Amount $"] if c in stk_view.columns), None)
-
-            if "Handler" in stk_view.columns and wt_c and amt_c:
-                stk_view[wt_c] = clean_numeric(stk_view[wt_c])
-                stk_view[amt_c] = clean_numeric(stk_view[amt_c])
-                grp_stk = (
-                    stk_view.groupby("Handler", as_index=False)
-                    .agg(Pcs=("Stones", "sum"), Weight=(wt_c, "sum"), Cost_Amt=(amt_c, "sum"))
-                )
-                grp_stk["Avg_$/Cts"] = np.where(grp_stk["Weight"] > 0, grp_stk["Cost_Amt"] / grp_stk["Weight"], 0.0)
-                st.dataframe(grp_stk, use_container_width=True, hide_index=True)
-                st.download_button(
-                    "⬇️ Download Stock Summary (CSV)",
-                    data=grp_stk.to_csv(index=False).encode("utf-8"),
-                    file_name="Stock_Summary_By_Handler.csv",
-                    mime="text/csv",
-                    key="dl_stk_sum_csv",
-                )
-            else:
-                st.dataframe(stk_view.head(200), use_container_width=True, hide_index=True)
-
-    # --- SUB-TAB 3: REVALUATION & WEIGHT LOSS ---
-    with sub_rev:
-        r_col1, r_col2 = st.columns(2)
-        with r_col1:
-            st.markdown("**Revaluation Summary (By Month & Handler)**")
-            if df_reval_master.empty:
-                st.info("No Revaluation data merged yet.")
-            else:
-                rev_v = df_reval_master.copy()
-                pl_col = "PL Amount$" if "PL Amount$" in rev_v.columns else None
-                if pl_col and "Handler" in rev_v.columns:
-                    rev_v[pl_col] = clean_numeric(rev_v[pl_col])
-                    grp_cols = ["Month", "Handler"] if "Month" in rev_v.columns else ["Handler"]
-                    r_tbl = rev_v.groupby(grp_cols, as_index=False).agg(Rows=(pl_col, "count"), PL_Amount=(pl_col, "sum"))
-                    st.dataframe(r_tbl, use_container_width=True, hide_index=True)
-                else:
-                    st.dataframe(rev_v.head(100), use_container_width=True, hide_index=True)
-
-        with r_col2:
-            st.markdown("**Weight Loss Summary (By Month & Handler)**")
-            if df_wl_master.empty:
-                st.info("No Weight Loss data merged yet.")
-            else:
-                wl_v = df_wl_master.copy()
-                loss_col = "Loss Cts." if "Loss Cts." in wl_v.columns else None
-                if loss_col and "Handler" in wl_v.columns:
-                    wl_v[loss_col] = clean_numeric(wl_v[loss_col])
-                    grp_cols = ["Month", "Handler"] if "Month" in wl_v.columns else ["Handler"]
-                    w_tbl = wl_v.groupby(grp_cols, as_index=False).agg(Stones=(loss_col, "count"), Loss_Cts=(loss_col, "sum"))
-                    st.dataframe(w_tbl, use_container_width=True, hide_index=True)
-                else:
-                    st.dataframe(wl_v.head(100), use_container_width=True, hide_index=True)
-
-    # --- SUB-TAB 4: SOLD / OUTWARD ---
-    with sub_sold:
-        if df_io_master.empty:
-            st.info("No Outward data available yet.")
-        else:
-            out_df = df_io_master[df_io_master["Status Type"] == "Outward"].copy()
-            if out_df.empty:
-                st.info("No Sales Invoice or Transfer (-) rows found yet.")
-            else:
-                sold_grp = (
-                    out_df.groupby(["Month", "Status", "Handler"], as_index=False)
-                    .agg(
-                        Pcs=("Pcs", "sum"),
-                        Weight=("Weight", "sum"),
-                        Cost_Amt=("Cost Amount $", "sum"),
-                        Sold_Amt=("Sale/Sold Amount $", "sum"),
-                    )
-                )
-                sold_grp["Sold_$/Cts"] = np.where(sold_grp["Weight"] > 0, sold_grp["Sold_Amt"] / sold_grp["Weight"], 0.0)
-                st.dataframe(sold_grp, use_container_width=True, hide_index=True)
-                st.download_button(
-                    "⬇️ Download Sold / Outward Report (CSV)",
-                    data=sold_grp.to_csv(index=False).encode("utf-8"),
-                    file_name="Sold_Outward_Report.csv",
-                    mime="text/csv",
-                    key="dl_sold_csv",
-                )
-
-    # --- SUB-TAB 5: FULL PIVOT WORKBOOK (.XLSX) + FORMULA LEDGER EXPORT ---
-    with sub_wb:
-        st.caption("In Excel, press Data → Refresh All (or Ctrl+Alt+F5) after opening so all Pivot Tables & Slicers recalculate from the updated sheets.")
-
-        if has_ledger_data:
-            formula_xlsx = generate_multi_month_ledger_excel(ordered_months, per_month_dfs, ordered_h)
-            st.download_button(
-                label=f"📐 Download Formula Ledger Excel ({', '.join(ordered_months)}).xlsx",
-                data=formula_xlsx,
-                file_name=f"Ledger_Formulas_Updated_till_{ordered_months[-1].replace(chr(39), '')}.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                use_container_width=True,
-                key="dl_formula_ledger_reports_tab",
-            )
-
-        st.divider()
-        active_template = find_master_template()
-
-        if active_template:
-            st.success(
-                f"✅ **Template Auto-Fetched:** `{active_template}` ({file_mb(active_template)})\n\n"
-                f"✅ **App Merged Data Auto-Fetched:** `{len(df_io_master):,}` Inward/Outward rows | "
-                f"`{len(df_stock_master):,}` Current Stock rows | "
-                f"`{len(df_reval_master):,}` Revaluation rows | `{len(df_wl_master):,}` Weight Loss rows"
-            )
-
-            if st.button("⚡ Generate Full Pivot Workbook (.xlsx)", type="primary", use_container_width=True, key="btn_gen_pivot_wb"):
-                if df_io_master.empty and df_stock_master.empty:
-                    st.warning("Please upload and merge data in Tab 1 first.")
-                else:
-                    with st.spinner("Auto-fetching merged sheets & injecting into Master Pivot Template..."):
-                        try:
-                            full_xlsx = inject_into_master_template(
-                                active_template, df_io_master, df_stock_master, df_reval_master, df_wl_master
-                            )
-                            st.session_state["pivot_workbook_bytes"] = full_xlsx
-                            st.success("✅ Done! Click the download button below and press Ctrl+Alt+F5 in Excel to refresh Pivots & Slicers.")
-                        except Exception as e:
-                            st.error(f"Export error: {e}")
-
-            if "pivot_workbook_bytes" in st.session_state:
-                st.download_button(
-                    label=f"⬇️ Download Full Pivot Workbook — Surat Handlers ({selected_month}).xlsx",
-                    data=st.session_state["pivot_workbook_bytes"],
-                    file_name=f"Surat_Handlers_Pivot_Analysis_{selected_month.replace(chr(39), '')}.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    type="primary",
-                    use_container_width=True,
-                    key="dl_pivot_workbook",
-                )
-        else:
-            st.warning(
-                "Master Template not found yet. Upload your `.xlsx` file ONCE below (or push it as `master_template.xlsx` to GitHub) "
-                "to enable 1-click Auto-Fetch Pivot Export."
-            )
-
-        with st.expander("🔄 Upload / Replace Master Pivot Template (.xlsx)", expanded=(active_template is None)):
-            tpl_upload = st.file_uploader("Upload Master Excel Template (.xlsx only)", type=["xlsx"], key="tpl_uploader")
-            if tpl_upload is not None:
-                with open(TEMPLATE_FILE, "wb") as fp:
-                    fp.write(tpl_upload.getvalue())
-                st.success(f"✅ Master Template saved ({file_mb(TEMPLATE_FILE)})!")
-                st.rerun()
+        first_m = ordered_months
