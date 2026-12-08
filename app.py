@@ -237,7 +237,7 @@ def finalize_io_dataframe(
     return out[MASTER_IO_COLS]
 
 
-def parse_opening_closing(file, month_label, cl_month_label) -> pd.DataFrame:
+def parse_opening_closing(file, month_label, cl_month_label, status="Opening") -> pd.DataFrame:
     df = read_excel_smart(file)
     col_map = {
         "Stone ID": ["Stone ID", "Stone #", "Stone No"],
@@ -259,7 +259,7 @@ def parse_opening_closing(file, month_label, cl_month_label) -> pd.DataFrame:
     for target, candidates in col_map.items():
         found = next((c for c in candidates if c in df.columns), None)
         std[target] = df[found] if found else (0 if "$" in target or target == "Weight" else "")
-    return finalize_io_dataframe(std, "Opening", "Opening", month_label, cl_month_label)
+    return finalize_io_dataframe(std, status, status, month_label, cl_month_label)
 
 
 def parse_inward(file, month_label, cl_month_label) -> pd.DataFrame:
@@ -466,6 +466,7 @@ def upsert_master(existing_df: pd.DataFrame, new_df: pd.DataFrame, keys: list, r
 def build_ledger_table(df_io, df_reval, df_wl, df_manual, month_label, handlers_order, df_stock=None):
     m_io = df_io[df_io["Month"] == month_label]
     cl_io = df_io[(df_io["Cl. Month"] == month_label) & (df_io["Status"] == "Opening")]
+    cl_explicit = df_io[(df_io["Month"] == month_label) & (df_io["Status"] == "Closing")]
 
     piv = m_io.pivot_table(
         index="Handler",
@@ -477,6 +478,16 @@ def build_ledger_table(df_io, df_reval, df_wl, df_manual, month_label, handlers_
 
     cl_cost_map = cl_io.groupby("Handler")["Cost Amount $"].sum().to_dict() if not cl_io.empty else {}
     cl_wt_map = {}
+
+    if not cl_explicit.empty and "Handler" in cl_explicit.columns:
+        exp_amt_map = cl_explicit.groupby("Handler")["Cost Amount $"].sum().to_dict()
+        exp_wt_map = cl_explicit.groupby("Handler")["Weight"].sum().to_dict()
+        for h, v in exp_amt_map.items():
+            if float(v) != 0.0:
+                cl_cost_map[h] = float(v)
+        for h, v in exp_wt_map.items():
+            if float(v) != 0.0:
+                cl_wt_map[h] = float(v)
 
     if df_stock is not None and not df_stock.empty and "Handler" in df_stock.columns:
         stk_m = df_stock[df_stock["Month"] == month_label] if "Month" in df_stock.columns else df_stock
@@ -1219,14 +1230,14 @@ with tab_upload:
     st.subheader(f"Upload Monthly Raw Files — {selected_month}")
     st.info(
         "Attached files stay remembered even if you refresh the page. "
-        "Multiple files can be attached per slot, and Current Stock updates the Stock Summary Pivots."
+        "Closing Stock auto-fills 'Closing (Current)' & 'Actual P/L', and Current Stock updates the Stock Summary Pivots."
     )
 
     c1, c2, c3 = st.columns(3)
     with c1:
         w_opening = st.file_uploader("1. Opening Stock", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_1")
-        w_inward = st.file_uploader("2. New Inward (Multiple allowed)", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_3")
-        w_purchase = st.file_uploader("3. Purchase", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_7")
+        w_closing = st.file_uploader("2. Closing Stock", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_2")
+        w_inward = st.file_uploader("3. New Inward (Multiple allowed)", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_3")
 
     with c2:
         w_sales = st.file_uploader("4. Sales Invoice", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_4")
@@ -1234,23 +1245,25 @@ with tab_upload:
         w_trn_minus = st.file_uploader("6. Transfer (-) [Uses Handler From]", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_6")
 
     with c3:
-        w_reval = st.file_uploader("7. Stock Revaluation (.csv / .xlsx)", type=["csv", "xlsx", "xls"], accept_multiple_files=True, key="up_8")
-        w_wl = st.file_uploader("8. Weight Loss (.xlsx / .xls)", type=["xlsx", "xls"], accept_multiple_files=True, key="up_9")
+        w_purchase = st.file_uploader("7. Purchase", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_7")
+        w_reval = st.file_uploader("8. Stock Revaluation (.csv / .xlsx)", type=["csv", "xlsx", "xls"], accept_multiple_files=True, key="up_8")
+        w_wl = st.file_uploader("9. Weight Loss (.xlsx / .xls)", type=["xlsx", "xls"], accept_multiple_files=True, key="up_9")
 
     st.divider()
     w_curr_stock = st.file_uploader(
-        "9. Current Stock (For Stock Summary Pivots & Slicers)",
+        "10. Current Stock (For Stock Summary Pivots & Slicers)",
         type=["xlsx", "xls", "csv"],
         accept_multiple_files=True,
         key="up_10_curr_stock",
     )
 
     f_opening = sync_persistent_uploads("opening", w_opening)
+    f_closing = sync_persistent_uploads("closing", w_closing)
     f_inward = sync_persistent_uploads("inward", w_inward)
-    f_purchase = sync_persistent_uploads("purchase", w_purchase)
     f_sales = sync_persistent_uploads("sales", w_sales)
     f_trn_plus = sync_persistent_uploads("trn_plus", w_trn_plus)
     f_trn_minus = sync_persistent_uploads("trn_minus", w_trn_minus)
+    f_purchase = sync_persistent_uploads("purchase", w_purchase)
     f_reval = sync_persistent_uploads("reval", w_reval)
     f_wl = sync_persistent_uploads("wl", w_wl)
     f_curr_stock = sync_persistent_uploads("curr_stock", w_curr_stock)
@@ -1258,11 +1271,12 @@ with tab_upload:
     attached_summary = []
     for lbl, flist in [
         ("Opening Stock", f_opening),
+        ("Closing Stock", f_closing),
         ("New Inward", f_inward),
-        ("Purchase", f_purchase),
         ("Sales Invoice", f_sales),
         ("Transfer (+)", f_trn_plus),
         ("Transfer (-)", f_trn_minus),
+        ("Purchase", f_purchase),
         ("Revaluation", f_reval),
         ("Weight Loss", f_wl),
         ("Current Stock", f_curr_stock),
@@ -1288,19 +1302,19 @@ with tab_upload:
         with st.spinner("Fast parsing and merging files..."):
             try:
                 for f in f_opening:
-                    df_p = parse_opening_closing(f, selected_month, selected_cl_month)
+                    df_p = parse_opening_closing(f, selected_month, selected_cl_month, status="Opening")
                     new_io_frames.append(df_p)
                     logs.append(f"✅ Opening Stock ({f['name']}): {len(df_p):,} rows")
+
+                for f in f_closing:
+                    df_p = parse_opening_closing(f, selected_month, selected_month, status="Closing")
+                    new_io_frames.append(df_p)
+                    logs.append(f"✅ Closing Stock ({f['name']}): {len(df_p):,} rows")
 
                 for f in f_inward:
                     df_p = parse_inward(f, selected_month, selected_cl_month)
                     new_io_frames.append(df_p)
                     logs.append(f"✅ New Inward ({f['name']}): {len(df_p):,} rows")
-
-                for f in f_purchase:
-                    df_p = parse_purchase(f, selected_month, selected_cl_month)
-                    new_io_frames.append(df_p)
-                    logs.append(f"✅ Purchase ({f['name']}): {len(df_p):,} rows")
 
                 for f in f_sales:
                     df_p = parse_sales(f, selected_month, selected_cl_month)
@@ -1316,6 +1330,11 @@ with tab_upload:
                     df_p = parse_transfer(f, "Transfer (-)", selected_month, selected_cl_month)
                     new_io_frames.append(df_p)
                     logs.append(f"✅ Transfer (-) ({f['name']}): {len(df_p):,} rows")
+
+                for f in f_purchase:
+                    df_p = parse_purchase(f, selected_month, selected_cl_month)
+                    new_io_frames.append(df_p)
+                    logs.append(f"✅ Purchase ({f['name']}): {len(df_p):,} rows")
 
                 if new_io_frames:
                     merged_batch = pd.concat(new_io_frames, ignore_index=True)
