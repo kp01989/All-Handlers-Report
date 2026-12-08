@@ -1270,9 +1270,21 @@ def build_gio_section(
         cl_op = df_io[df_io["Status Type"] == "Opening"]
         cs_c_m = _agg_map(cl_op, "Cl. Month", "Cost Amount $")
         cs_s_m = _agg_map(cl_op, "Cl. Month", "Sale/Sold Amount $")
-        if not cs_c_m and not stk_sub.empty and "Month" in stk_sub.columns:
-            cs_c_m = _agg_map(stk_sub, "Month", "Cost Amount $")
-            cs_s_m = _agg_map(stk_sub, "Month", "Amount $")
+        cl_exp = df_io[df_io["Status"] == "Closing"]
+        if not cl_exp.empty:
+            for k_m, v_c in _agg_map(cl_exp, "Month", "Cost Amount $").items():
+                if not cs_c_m.get(k_m):
+                    cs_c_m[k_m] = v_c
+            for k_m, v_s in _agg_map(cl_exp, "Month", "Sale/Sold Amount $").items():
+                if not cs_s_m.get(k_m):
+                    cs_s_m[k_m] = v_s
+        if not stk_sub.empty and "Month" in stk_sub.columns:
+            for k_m, v_c in _agg_map(stk_sub, "Month", "Cost Amount $").items():
+                if not cs_c_m.get(k_m):
+                    cs_c_m[k_m] = v_c
+            for k_m, v_s in _agg_map(stk_sub, "Month", "Amount $").items():
+                if not cs_s_m.get(k_m):
+                    cs_s_m[k_m] = v_s
     else:
         sc = stk_col_map.get(dim_type, dim_type)
         if not stk_sub.empty and sc in stk_sub.columns:
@@ -2400,6 +2412,8 @@ with tab_reports:
         if not has_io:
             st.info("Upload monthly data in Tab 1 to view Goods In-Out Summary.")
         else:
+            dl_placeholder = st.empty()
+
             gio_month = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Month", ordered_months, first_m, days_elapsed, include_expense=True)
             gio_handler = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Handler", ordered_h, first_m, days_elapsed, include_expense=True)
 
@@ -2421,7 +2435,18 @@ with tab_reports:
             fluos_present = [f for f in FLUO_ORDER if f in df_io_master["Fluo"].unique()]
             gio_fluo = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Fluo", fluos_present, first_m, days_elapsed)
 
-            st.markdown("#### 🎛️ Section 9 Interactive Slicers (Handler × Month → Size Breakdown)")
+            # Tables 1 to 8
+            st.markdown(render_gio_html(gio_month, "Month", include_expense=True, banner_text=f"Goods In-Out Summary — Updated till {latest_m} (Days: {days_elapsed})"), unsafe_allow_html=True)
+            st.markdown(render_gio_html(gio_handler, "Handler", include_expense=True), unsafe_allow_html=True)
+            st.markdown(render_gio_html(gio_shape, "Shape"), unsafe_allow_html=True)
+            st.markdown(render_gio_html(gio_size, "Size"), unsafe_allow_html=True)
+            st.markdown(render_gio_html(gio_color, "Color"), unsafe_allow_html=True)
+            st.markdown(render_gio_html(gio_clarity, "Clarity"), unsafe_allow_html=True)
+            st.markdown(render_gio_html(gio_cut, "Cut Group"), unsafe_allow_html=True)
+            st.markdown(render_gio_html(gio_fluo, "Fluorescence"), unsafe_allow_html=True)
+
+            # Banne Slicers Seedha Last (9th) Table Ni Upar
+            st.markdown("#### 🎛️ Handler × Month Slicers (Controls Size Breakdown Below)")
             sc1, sc2 = st.columns([3, 2])
             with sc1:
                 sel_gio_h = render_slicer("Handler", ordered_h, "slicer_gio_handler", multi=False, cols_per_row=4, default_single="MINI-DOSSIER")
@@ -2433,7 +2458,9 @@ with tab_reports:
                 "Size", sizes_present, first_m, days_elapsed,
                 filter_handler=sel_gio_h, filter_month=sel_gio_m,
             )
+            st.markdown(render_gio_html(gio_h_size, f"Size — {sel_gio_h} ({sel_gio_m})"), unsafe_allow_html=True)
 
+            # Top Download Button (Includes All 9 Tables)
             gio_sections_export = [
                 ("Month", gio_month, True, True),
                 ("Handler", gio_handler, True, False),
@@ -2446,7 +2473,7 @@ with tab_reports:
                 (f"Size ({sel_gio_h} | {sel_gio_m})", gio_h_size, False, False),
             ]
             gio_xlsx_bytes = generate_gio_excel_bytes(gio_sections_export, days_elapsed, latest_m)
-            st.download_button(
+            dl_placeholder.download_button(
                 label="⬇️ Download Full Goods In-Out Summary (All 9 Tables — Live Formulas).xlsx",
                 data=gio_xlsx_bytes,
                 file_name=f"Goods_In_Out_Summary_{latest_m.replace(chr(39), '')}.xlsx",
@@ -2454,16 +2481,6 @@ with tab_reports:
                 type="primary",
                 key="dl_gio_all_9_xlsx",
             )
-
-            st.markdown(render_gio_html(gio_month, "Month", include_expense=True, banner_text=f"Goods In-Out Summary — Updated till {latest_m} (Days: {days_elapsed})"), unsafe_allow_html=True)
-            st.markdown(render_gio_html(gio_handler, "Handler", include_expense=True), unsafe_allow_html=True)
-            st.markdown(render_gio_html(gio_shape, "Shape"), unsafe_allow_html=True)
-            st.markdown(render_gio_html(gio_size, "Size"), unsafe_allow_html=True)
-            st.markdown(render_gio_html(gio_color, "Color"), unsafe_allow_html=True)
-            st.markdown(render_gio_html(gio_clarity, "Clarity"), unsafe_allow_html=True)
-            st.markdown(render_gio_html(gio_cut, "Cut Group"), unsafe_allow_html=True)
-            st.markdown(render_gio_html(gio_fluo, "Fluorescence"), unsafe_allow_html=True)
-            st.markdown(render_gio_html(gio_h_size, f"Size — {sel_gio_h} ({sel_gio_m})"), unsafe_allow_html=True)
 
     # ==========================================================================
     # SUB-TAB 2: STOCK SUMMARY (HANDLER SLICER + ALL 11 PIVOT TABLES)
