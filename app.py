@@ -115,10 +115,8 @@ def assign_cut_group(df: pd.DataFrame) -> pd.Series:
     )
 
 
-def read_excel_smart(uploaded_file, preferred_sheet=None, header=0) -> pd.DataFrame:
-    name = uploaded_file.name.lower()
-    raw_bytes = uploaded_file.getvalue()
-
+def _read_bytes_smart(filename: str, raw_bytes: bytes, preferred_sheet=None, header=0) -> pd.DataFrame:
+    name = filename.lower()
     if name.endswith(".csv"):
         try:
             return pd.read_csv(io.BytesIO(raw_bytes), header=header)
@@ -134,6 +132,12 @@ def read_excel_smart(uploaded_file, preferred_sheet=None, header=0) -> pd.DataFr
     )
     bio.seek(0)
     return pd.read_excel(bio, sheet_name=sheet_to_use, header=header, engine=engine)
+
+
+def read_excel_smart(uploaded_file, preferred_sheet=None, header=0) -> pd.DataFrame:
+    if isinstance(uploaded_file, dict):
+        return _read_bytes_smart(uploaded_file["name"], uploaded_file["bytes"], preferred_sheet=preferred_sheet, header=header)
+    return _read_bytes_smart(uploaded_file.name, uploaded_file.getvalue(), preferred_sheet=preferred_sheet, header=header)
 
 
 @st.cache_data(show_spinner=False)
@@ -168,6 +172,24 @@ def find_master_template():
     if os.path.exists(TEMPLATE_FILE):
         return TEMPLATE_FILE
     return None
+
+
+def sync_persistent_uploads(slot_key: str, widget_files):
+    """Stores uploaded files in session_state so they stay attached across refreshes."""
+    st.session_state.setdefault("persisted_uploads", {})
+    store = st.session_state["persisted_uploads"]
+    if widget_files:
+        store[slot_key] = [{"name": f.name, "bytes": f.getvalue()} for f in widget_files]
+    return store.get(slot_key, [])
+
+
+def clear_persistent_uploads():
+    st.session_state["persisted_uploads"] = {}
+    for k in [
+        "up_1", "up_2", "up_3", "up_4", "up_5",
+        "up_6", "up_7", "up_8", "up_9", "up_10_curr_stock",
+    ]:
+        st.session_state.pop(k, None)
 
 
 # ==============================================================================
@@ -439,9 +461,9 @@ def upsert_master(existing_df: pd.DataFrame, new_df: pd.DataFrame, keys: list, r
 
 
 # ==============================================================================
-# LEDGER CALCULATION, HTML RENDERER & SINGLE LEDGER FORMULA EXPORTER
+# MULTI-MONTH LEDGER CALCULATION, HTML RENDERER & EXCEL FORMULA EXPORTER
 # ==============================================================================
-def build_ledger_table(df_io, df_reval, df_wl, df_manual, month_label, handlers_order):
+def build_ledger_table(df_io, df_reval, df_wl, df_manual, month_label, handlers_order, df_stock=None):
     m_io = df_io[df_io["Month"] == month_label]
     cl_io = df_io[(df_io["Cl. Month"] == month_label) & (df_io["Status"] == "Opening")]
 
@@ -454,6 +476,21 @@ def build_ledger_table(df_io, df_reval, df_wl, df_manual, month_label, handlers_
     )
 
     cl_cost_map = cl_io.groupby("Handler")["Cost Amount $"].sum().to_dict() if not cl_io.empty else {}
+    cl_wt_map = {}
+
+    if df_stock is not None and not df_stock.empty and "Handler" in df_stock.columns:
+        stk_m = df_stock[df_stock["Month"] == month_label] if "Month" in df_stock.columns else df_stock
+        if not stk_m.empty:
+            amt_c = next((c for c in ["Cost Amount $", "Cost Amount$", "Cost Amt$", "Amount $"] if c in stk_m.columns), None)
+            wt_c = next((c for c in ["Weight", "Cts", "WT", "Carat"] if c in stk_m.columns), None)
+            if amt_c:
+                stk_amt_map = stk_m.groupby("Handler")[amt_c].apply(lambda s: clean_numeric(s).sum()).to_dict()
+                for h, v in stk_amt_map.items():
+                    if float(v) != 0.0:
+                        cl_cost_map[h] = float(v)
+            if wt_c:
+                cl_wt_map = stk_m.groupby("Handler")[wt_c].apply(lambda s: clean_numeric(s).sum()).to_dict()
+
     rev_map = (
         df_reval[df_reval["Month"] == month_label].groupby("Handler")["PL Amount$"].sum().to_dict()
         if (not df_reval.empty and "PL Amount$" in df_reval.columns) else {}
@@ -492,6 +529,8 @@ def build_ledger_table(df_io, df_reval, df_wl, df_manual, month_label, handlers_
         ce_a = op_a + pu_a + in_a + tp_a - sa_a - tm_a - exp_a + int_a
 
         cc_a = float(cl_cost_map.get(h, 0.0))
+        cc_w = float(cl_wt_map.get(h, ce_w))
+        cc_r = (cc_a / cc_w) if cc_w else 0.0
 
         pl_a = (cc_a - ce_a) if cc_a > 0 else 0.0
         pl_pct = (pl_a / cc_a * 100.0) if cc_a > 0 else 0.0
@@ -508,13 +547,15 @@ def build_ledger_table(df_io, df_reval, df_wl, df_manual, month_label, handlers_
             "tm_p": tm_p, "tm_w": tm_w, "tm_r": tm_a / tm_w if tm_w else 0.0, "tm_a": tm_a,
             "wl_w": wl_w, "exp_a": exp_a, "int_a": int_a, "rev_a": rev_a,
             "ce_p": ce_p, "ce_w": ce_w, "ce_r": ce_a / ce_w if ce_w else 0.0, "ce_a": ce_a,
-            "cc_r": cc_a / ce_w if ce_w else 0.0, "cc_a": cc_a,
+            "cc_r": cc_r, "cc_a": cc_a,
             "pl_a": pl_a, "pl_pct": pl_pct, "sale_pct": sale_pct,
         })
 
-    df_res = pd.DataFrame(rows)
+    return _append_total_row(pd.DataFrame(rows))
 
-    tot = {"Handler": "Total"}
+
+def _append_total_row(df_res: pd.DataFrame, total_label: str = "Total") -> pd.DataFrame:
+    tot = {"Handler": total_label}
     sum_cols = [
         "op_p", "op_w", "op_a", "pu_p", "pu_w", "pu_a",
         "in_p", "in_w", "in_a", "tp_p", "tp_w", "tp_a",
@@ -534,11 +575,51 @@ def build_ledger_table(df_io, df_reval, df_wl, df_manual, month_label, handlers_
     tot["pl_pct"] = (tot["pl_a"] / tot["cc_a"] * 100.0) if tot["cc_a"] else 0.0
     tot_inflow = tot["op_a"] + tot["pu_a"] + tot["in_a"] + tot["tp_a"]
     tot["sale_pct"] = ((tot["sa_a"] + tot["tm_a"]) / tot_inflow * 100.0) if tot_inflow else 0.0
-
     return pd.concat([df_res, pd.DataFrame([tot])], ignore_index=True)
 
 
-def render_excel_ledger_html(df_led: pd.DataFrame, month_label: str) -> str:
+def build_all_months_ledgers(df_io, df_reval, df_wl, df_manual, handlers_order, df_stock=None):
+    present_months = df_io["Month"].dropna().astype(str).unique().tolist()
+    ordered_months = [m for m in MONTHS_LIST if m in present_months] + [m for m in present_months if m not in MONTHS_LIST]
+
+    per_month_dfs = {}
+    for m in ordered_months:
+        per_month_dfs[m] = build_ledger_table(df_io, df_reval, df_wl, df_manual, m, handlers_order, df_stock=df_stock)
+
+    sum_cols = [
+        "op_p", "op_w", "op_a", "pu_p", "pu_w", "pu_a",
+        "in_p", "in_w", "in_a", "tp_p", "tp_w", "tp_a",
+        "sa_p", "sa_w", "sa_a", "tm_p", "tm_w", "tm_a",
+        "wl_w", "exp_a", "int_a", "rev_a", "ce_p", "ce_w", "ce_a", "cc_a", "pl_a",
+    ]
+    all_data_rows = pd.concat([df[df["Handler"] != "Total"] for df in per_month_dfs.values()], ignore_index=True)
+    grp_h = all_data_rows.groupby("Handler", as_index=False)[sum_cols].sum()
+    grp_h["__ord"] = grp_h["Handler"].apply(lambda x: handlers_order.index(x) if x in handlers_order else 999)
+    grp_h = grp_h.sort_values("__ord").drop(columns="__ord").reset_index(drop=True)
+    grp_h["op_r"] = np.where(grp_h["op_w"] > 0, grp_h["op_a"] / grp_h["op_w"], 0.0)
+    grp_h["pu_r"] = np.where(grp_h["pu_w"] > 0, grp_h["pu_a"] / grp_h["pu_w"], 0.0)
+    grp_h["in_r"] = np.where(grp_h["in_w"] > 0, grp_h["in_a"] / grp_h["in_w"], 0.0)
+    grp_h["tp_r"] = np.where(grp_h["tp_w"] > 0, grp_h["tp_a"] / grp_h["tp_w"], 0.0)
+    grp_h["sa_r"] = np.where(grp_h["sa_w"] > 0, grp_h["sa_a"] / grp_h["sa_w"], 0.0)
+    grp_h["tm_r"] = np.where(grp_h["tm_w"] > 0, grp_h["tm_a"] / grp_h["tm_w"], 0.0)
+    grp_h["ce_r"] = np.where(grp_h["ce_w"] > 0, grp_h["ce_a"] / grp_h["ce_w"], 0.0)
+    grp_h["cc_r"] = np.where(grp_h["ce_w"] > 0, grp_h["cc_a"] / grp_h["ce_w"], 0.0)
+    grp_h["pl_pct"] = np.where(grp_h["cc_a"] > 0, grp_h["pl_a"] / grp_h["cc_a"] * 100.0, 0.0)
+    inflow_h = grp_h["op_a"] + grp_h["pu_a"] + grp_h["in_a"] + grp_h["tp_a"]
+    grp_h["sale_pct"] = np.where(inflow_h > 0, (grp_h["sa_a"] + grp_h["tm_a"]) / inflow_h * 100.0, 0.0)
+    df_all_handlers = _append_total_row(grp_h)
+
+    m_rows = []
+    for m in ordered_months:
+        tot_r = per_month_dfs[m][per_month_dfs[m]["Handler"] == "Total"].iloc[0].to_dict()
+        tot_r["Handler"] = m
+        m_rows.append(tot_r)
+    df_all_months = _append_total_row(pd.DataFrame(m_rows))
+
+    return ordered_months, per_month_dfs, df_all_handlers, df_all_months
+
+
+def render_excel_ledger_html(df_led: pd.DataFrame, block_title: str, banner_text: str = None) -> str:
     def f_int(v): return f"{v:,.0f}" if v != 0 else "0"
     def f_wt(v): return f"{v:,.2f}"
     def f_cur(v): return f"$ {v:,.2f}" if abs(v) > 0.004 else "$ -"
@@ -553,6 +634,7 @@ def render_excel_ledger_html(df_led: pd.DataFrame, month_label: str) -> str:
         border-radius: 6px;
         overflow: hidden;
         background: #ffffff;
+        margin-bottom: 18px;
     }
     .ledger-wrap {
         width: 100%;
@@ -616,7 +698,8 @@ def render_excel_ledger_html(df_led: pd.DataFrame, month_label: str) -> str:
     """
 
     html = [css, '<div class="ledger-outer">']
-    html.append(f'<div class="banner-row">Ledger — {month_label}</div>')
+    if banner_text:
+        html.append(f'<div class="banner-row">{banner_text}</div>')
     html.append('<div class="ledger-wrap"><table class="xl-ledger"><thead>')
     html.append(
         '<tr>'
@@ -639,7 +722,7 @@ def render_excel_ledger_html(df_led: pd.DataFrame, month_label: str) -> str:
     )
     html.append(
         '<tr>'
-        f'<th class="col-h">{month_label}</th>'
+        f'<th class="col-h">{block_title}</th>'
         + ('<th class="g-blue2">Pcs</th><th class="g-blue2">Weight</th><th class="g-blue2">$/Cts</th><th class="g-blue2">Amount $</th>' * 4)
         + ('<th class="g-peach2">Pcs</th><th class="g-peach2">Weight</th><th class="g-peach2">$/Cts</th><th class="g-peach2">Amount $</th>' * 2)
         + '<th class="g-peach2">Cts</th>'
@@ -682,7 +765,11 @@ def render_excel_ledger_html(df_led: pd.DataFrame, month_label: str) -> str:
     return "".join(html)
 
 
-def generate_ledger_excel_bytes(df_led: pd.DataFrame, month_label: str) -> bytes:
+def generate_multi_month_ledger_excel(
+    ordered_months: list,
+    per_month_dfs: dict,
+    handlers_order: list,
+) -> bytes:
     output = io.BytesIO()
     wb = xlsxwriter.Workbook(output, {"in_memory": True, "nan_inf_to_errors": True})
     ws = wb.add_worksheet("Ledger")
@@ -719,85 +806,159 @@ def generate_ledger_excel_bytes(df_led: pd.DataFrame, month_label: str) -> bytes
     f_ts_i, f_ts_w, f_ts_c = mk_fmt("#8EA9DB", "#000000", True, "right", NF_INT, 2, 2), mk_fmt("#8EA9DB", "#000000", True, "right", NF_WT, 2, 2), mk_fmt("#8EA9DB", "#000000", True, "right", NF_CUR, 2, 2)
     f_tg_c, f_tg_p = mk_fmt("#A9D08E", "#000000", True, "right", NF_CUR, 2, 2), mk_fmt("#A9D08E", "#000000", True, "right", NF_PCT, 2, 2)
 
-    ws.set_row(1, 26)
-    ws.merge_range(1, 0, 1, 37, f"Ledger — {month_label}", f_banner)
-    ws.set_row(2, 22)
-    ws.write(2, 0, "", f_h_col)
-    for sc, ec, title, fm in [
-        (1, 4, "Opening", f_gb1), (5, 8, "Purchase", f_gb1),
-        (9, 12, "New Inward", f_gb1), (13, 16, "Transfer (+)", f_gb1),
-        (17, 20, "Sales Invoice", f_gp1), (21, 24, "Transfer (-)", f_gp1),
-        (29, 32, "Closing (Effective)", f_gst), (33, 34, "Closing (Current)", f_ggr),
-        (35, 36, "Actual P/L", f_ggr),
-    ]:
-        ws.merge_range(2, sc, 2, ec, title, fm)
-    ws.write(2, 25, "Weight Loss (-)", f_gp1); ws.write(2, 26, "Expense (+)", f_glb)
-    ws.write(2, 27, "Interest (+)", f_glb); ws.write(2, 28, "Stock Revaluation (+/-)", f_gp1)
-    ws.write(2, 37, "Sale %", f_glg)
+    f_pos = wb.add_format({"bg_color": "#00B050", "font_color": "#FFFFFF", "bold": True})
+    f_neg = wb.add_format({"bg_color": "#FF0000", "font_color": "#FFFFFF", "bold": True})
 
-    ws.set_row(3, 20)
-    ws.write(3, 0, month_label, f_h_col)
-    sub4 = ["Pcs", "Weight", "$/Cts", "Amount $"]
-    for bs in [1, 5, 9, 13]:
-        for i, lbl in enumerate(sub4): ws.write(3, bs + i, lbl, f_gb2)
-    for bs in [17, 21]:
-        for i, lbl in enumerate(sub4): ws.write(3, bs + i, lbl, f_gp2)
-    ws.write(3, 25, "Cts", f_gp2); ws.write(3, 26, "Amount $", f_gb2); ws.write(3, 27, "Amount $", f_gb2); ws.write(3, 28, "Amount $", f_gp2)
-    for i, lbl in enumerate(sub4): ws.write(3, 29 + i, lbl, f_gst)
-    ws.write(3, 33, "$/Cts", f_ggr); ws.write(3, 34, "Amount $", f_ggr)
-    ws.write(3, 35, "P/L Amount $", f_ggr); ws.write(3, 36, "P/L %", f_ggr)
-    ws.write(3, 37, "Sale %", f_glg)
+    def write_block_headers(top_row_idx: int, label_text: str):
+        ws.set_row(top_row_idx, 22)
+        ws.write(top_row_idx, 0, "", f_h_col)
+        for sc, ec, title, fm in [
+            (1, 4, "Opening", f_gb1), (5, 8, "Purchase", f_gb1),
+            (9, 12, "New Inward", f_gb1), (13, 16, "Transfer (+)", f_gb1),
+            (17, 20, "Sales Invoice", f_gp1), (21, 24, "Transfer (-)", f_gp1),
+            (29, 32, "Closing (Effective)", f_gst), (33, 34, "Closing (Current)", f_ggr),
+            (35, 36, "Actual P/L", f_ggr),
+        ]:
+            ws.merge_range(top_row_idx, sc, top_row_idx, ec, title, fm)
+        ws.write(top_row_idx, 25, "Weight Loss (-)", f_gp1)
+        ws.write(top_row_idx, 26, "Expense (+)", f_glb)
+        ws.write(top_row_idx, 27, "Interest (+)", f_glb)
+        ws.write(top_row_idx, 28, "Stock Revaluation (+/-)", f_gp1)
+        ws.write(top_row_idx, 37, "Sale %", f_glg)
 
-    data_only = df_led[df_led["Handler"] != "Total"].reset_index(drop=True)
-    for idx, r in data_only.iterrows():
-        row_i = 4 + idx
+        sub_r = top_row_idx + 1
+        ws.set_row(sub_r, 20)
+        ws.write(sub_r, 0, label_text, f_h_col)
+        sub4 = ["Pcs", "Weight", "$/Cts", "Amount $"]
+        for bs in [1, 5, 9, 13]:
+            for i, lbl in enumerate(sub4): ws.write(sub_r, bs + i, lbl, f_gb2)
+        for bs in [17, 21]:
+            for i, lbl in enumerate(sub4): ws.write(sub_r, bs + i, lbl, f_gp2)
+        ws.write(sub_r, 25, "Cts", f_gp2)
+        ws.write(sub_r, 26, "Amount $", f_gb2)
+        ws.write(sub_r, 27, "Amount $", f_gb2)
+        ws.write(sub_r, 28, "Amount $", f_gp2)
+        for i, lbl in enumerate(sub4): ws.write(sub_r, 29 + i, lbl, f_gst)
+        ws.write(sub_r, 33, "$/Cts", f_ggr); ws.write(sub_r, 34, "Amount $", f_ggr)
+        ws.write(sub_r, 35, "P/L Amount $", f_ggr); ws.write(sub_r, 36, "P/L %", f_ggr)
+        ws.write(sub_r, 37, "Sale %", f_glg)
+
+    def write_derived_formulas(row_i: int):
         er = row_i + 1
-        ws.set_row(row_i, 19)
-        ws.write(row_i, 0, r["Handler"], f_handler)
-        ws.write_number(row_i, 1, r["op_p"], f_b_int); ws.write_number(row_i, 2, r["op_w"], f_b_wt); ws.write_formula(row_i, 3, f'=IFERROR(E{er}/C{er},"")', f_b_cur); ws.write_number(row_i, 4, r["op_a"], f_b_cur)
-        ws.write_number(row_i, 5, r["pu_p"], f_b_int); ws.write_number(row_i, 6, r["pu_w"], f_b_wt); ws.write_formula(row_i, 7, f'=IFERROR(I{er}/G{er},"")', f_b_cur); ws.write_number(row_i, 8, r["pu_a"], f_b_cur)
-        ws.write_number(row_i, 9, r["in_p"], f_b_int); ws.write_number(row_i, 10, r["in_w"], f_b_wt); ws.write_formula(row_i, 11, f'=IFERROR(M{er}/K{er},"")', f_b_cur); ws.write_number(row_i, 12, r["in_a"], f_b_cur)
-        ws.write_number(row_i, 13, r["tp_p"], f_b_int); ws.write_number(row_i, 14, r["tp_w"], f_b_wt); ws.write_formula(row_i, 15, f'=IFERROR(Q{er}/O{er},"")', f_b_cur); ws.write_number(row_i, 16, r["tp_a"], f_b_cur)
-        ws.write_number(row_i, 17, r["sa_p"], f_p_int); ws.write_number(row_i, 18, r["sa_w"], f_p_wt); ws.write_formula(row_i, 19, f'=IFERROR(U{er}/S{er},"")', f_p_cur); ws.write_number(row_i, 20, r["sa_a"], f_p_cur)
-        ws.write_number(row_i, 21, r["tm_p"], f_p_int); ws.write_number(row_i, 22, r["tm_w"], f_p_wt); ws.write_formula(row_i, 23, f'=IFERROR(Y{er}/W{er},"")', f_p_cur); ws.write_number(row_i, 24, r["tm_a"], f_p_cur)
-        ws.write_number(row_i, 25, r["wl_w"], f_p_wt); ws.write_number(row_i, 26, r["exp_a"], f_b_cur); ws.write_number(row_i, 27, r["int_a"], f_b_cur); ws.write_number(row_i, 28, r["rev_a"], f_p_cur)
+        ws.write_formula(row_i, 3,  f'=IFERROR(E{er}/C{er},"")', f_b_cur)
+        ws.write_formula(row_i, 7,  f'=IFERROR(I{er}/G{er},"")', f_b_cur)
+        ws.write_formula(row_i, 11, f'=IFERROR(M{er}/K{er},"")', f_b_cur)
+        ws.write_formula(row_i, 15, f'=IFERROR(Q{er}/O{er},"")', f_b_cur)
+        ws.write_formula(row_i, 19, f'=IFERROR(U{er}/S{er},"")', f_p_cur)
+        ws.write_formula(row_i, 23, f'=IFERROR(Y{er}/W{er},"")', f_p_cur)
         ws.write_formula(row_i, 29, f"=IFERROR(B{er}+F{er}+J{er}+N{er}-R{er}-V{er},0)", f_s_int)
         ws.write_formula(row_i, 30, f"=IFERROR(C{er}+G{er}+K{er}+O{er}-S{er}-W{er}-Z{er},0)", f_s_wt)
         ws.write_formula(row_i, 31, f'=IFERROR(AG{er}/AE{er},"")', f_s_cur)
         ws.write_formula(row_i, 32, f"=IFERROR(E{er}+I{er}+M{er}+Q{er}-U{er}-Y{er}-AA{er}+AB{er},0)", f_s_cur)
         ws.write_formula(row_i, 33, f'=IFERROR(AI{er}/AE{er},"")', f_g_cur)
-        ws.write_number(row_i, 34, r["cc_a"], f_g_cur)
         ws.write_formula(row_i, 35, f"=IF(AI{er}>0,IFERROR(AI{er}-AG{er},0),0)", f_g_cur)
         ws.write_formula(row_i, 36, f"=IFERROR(ROUND(AJ{er}/AI{er},4),0)", f_g_pct)
         ws.write_formula(row_i, 37, f"=IFERROR((U{er}+Y{er})/(E{er}+I{er}+M{er}+Q{er}),0)", f_g_pct)
 
-    last_excel_r = 4 + len(data_only)
-    tot_i = 4 + len(data_only)
-    tr = tot_i + 1
-    ws.set_row(tot_i, 21)
-    ws.write(tot_i, 0, "Total", f_th)
-    for ci, col_ltr, fmt in [
-        (1, "B", f_tb_i), (2, "C", f_tb_w), (4, "E", f_tb_c), (5, "F", f_tb_i), (6, "G", f_tb_w), (8, "I", f_tb_c),
-        (9, "J", f_tb_i), (10, "K", f_tb_w), (12, "M", f_tb_c), (13, "N", f_tb_i), (14, "O", f_tb_w), (16, "Q", f_tb_c),
-        (17, "R", f_tp_i), (18, "S", f_tp_w), (20, "U", f_tp_c), (21, "V", f_tp_i), (22, "W", f_tp_w), (24, "Y", f_tp_c),
-        (25, "Z", f_tp_w), (26, "AA", f_tb_c), (27, "AB", f_tb_c), (28, "AC", f_tp_c),
-        (29, "AD", f_ts_i), (30, "AE", f_ts_w), (32, "AG", f_ts_c), (34, "AI", f_tg_c), (35, "AJ", f_tg_c),
-    ]:
-        ws.write_formula(tot_i, ci, f"=SUM({col_ltr}5:{col_ltr}{last_excel_r})", fmt)
+    def write_total_row(tot_i: int, first_er: int, last_er: int):
+        tr = tot_i + 1
+        ws.set_row(tot_i, 21)
+        ws.write(tot_i, 0, "Total", f_th)
+        for ci, col_ltr, fmt in [
+            (1, "B", f_tb_i), (2, "C", f_tb_w), (4, "E", f_tb_c), (5, "F", f_tb_i), (6, "G", f_tb_w), (8, "I", f_tb_c),
+            (9, "J", f_tb_i), (10, "K", f_tb_w), (12, "M", f_tb_c), (13, "N", f_tb_i), (14, "O", f_tb_w), (16, "Q", f_tb_c),
+            (17, "R", f_tp_i), (18, "S", f_tp_w), (20, "U", f_tp_c), (21, "V", f_tp_i), (22, "W", f_tp_w), (24, "Y", f_tp_c),
+            (25, "Z", f_tp_w), (26, "AA", f_tb_c), (27, "AB", f_tb_c), (28, "AC", f_tp_c),
+            (29, "AD", f_ts_i), (30, "AE", f_ts_w), (32, "AG", f_ts_c), (34, "AI", f_tg_c), (35, "AJ", f_tg_c),
+        ]:
+            ws.write_formula(tot_i, ci, f"=SUM({col_ltr}{first_er}:{col_ltr}{last_er})", fmt)
 
-    for ci, num_c, den_c, fmt in [
-        (3, "E", "C", f_tb_c), (7, "I", "G", f_tb_c), (11, "M", "K", f_tb_c), (15, "Q", "O", f_tb_c),
-        (19, "U", "S", f_tp_c), (23, "Y", "W", f_tp_c), (31, "AG", "AE", f_ts_c), (33, "AI", "AE", f_tg_c),
-    ]:
-        ws.write_formula(tot_i, ci, f'=IFERROR({num_c}{tr}/{den_c}{tr},"")', fmt)
+        for ci, num_c, den_c, fmt in [
+            (3, "E", "C", f_tb_c), (7, "I", "G", f_tb_c), (11, "M", "K", f_tb_c), (15, "Q", "O", f_tb_c),
+            (19, "U", "S", f_tp_c), (23, "Y", "W", f_tp_c), (31, "AG", "AE", f_ts_c), (33, "AI", "AE", f_tg_c),
+        ]:
+            ws.write_formula(tot_i, ci, f'=IFERROR({num_c}{tr}/{den_c}{tr},"")', fmt)
 
-    ws.write_formula(tot_i, 36, f"=IFERROR(ROUND(AJ{tr}/AI{tr},4),0)", f_tg_p)
-    ws.write_formula(tot_i, 37, f"=IFERROR((U{tr}+Y{tr})/(E{tr}+I{tr}+M{tr}+Q{tr}),0)", f_tg_p)
+        ws.write_formula(tot_i, 36, f"=IFERROR(ROUND(AJ{tr}/AI{tr},4),0)", f_tg_p)
+        ws.write_formula(tot_i, 37, f"=IFERROR((U{tr}+Y{tr})/(E{tr}+I{tr}+M{tr}+Q{tr}),0)", f_tg_p)
+        ws.conditional_format(first_er - 1, 36, tot_i, 36, {"type": "cell", "criteria": ">", "value": 0, "format": f_pos})
+        ws.conditional_format(first_er - 1, 36, tot_i, 36, {"type": "cell", "criteria": "<", "value": 0, "format": f_neg})
 
-    f_pos = wb.add_format({"bg_color": "#00B050", "font_color": "#FFFFFF", "bold": True})
-    f_neg = wb.add_format({"bg_color": "#FF0000", "font_color": "#FFFFFF", "bold": True})
-    ws.conditional_format(4, 36, tot_i, 36, {"type": "cell", "criteria": ">", "value": 0, "format": f_pos})
-    ws.conditional_format(4, 36, tot_i, 36, {"type": "cell", "criteria": "<", "value": 0, "format": f_neg})
+    ws.set_row(1, 26)
+    ws.merge_range(1, 0, 1, 37, f"Ledger Updated till {ordered_months[-1]}", f_banner)
+
+    cur_row = 2
+    handler_row_map = {h: [] for h in handlers_order}
+    month_total_er = {}
+
+    for m in ordered_months:
+        write_block_headers(cur_row, m)
+        first_er = cur_row + 3
+        df_m = per_month_dfs[m]
+        data_m = df_m[df_m["Handler"] != "Total"].set_index("Handler")
+
+        for idx, h in enumerate(handlers_order):
+            ri = cur_row + 2 + idx
+            er = ri + 1
+            handler_row_map[h].append(er)
+            ws.set_row(ri, 19)
+            ws.write(ri, 0, h, f_handler)
+            r = data_m.loc[h] if h in data_m.index else pd.Series(0.0, index=df_m.columns)
+
+            ws.write_number(ri, 1, r["op_p"], f_b_int); ws.write_number(ri, 2, r["op_w"], f_b_wt); ws.write_number(ri, 4, r["op_a"], f_b_cur)
+            ws.write_number(ri, 5, r["pu_p"], f_b_int); ws.write_number(ri, 6, r["pu_w"], f_b_wt); ws.write_number(ri, 8, r["pu_a"], f_b_cur)
+            ws.write_number(ri, 9, r["in_p"], f_b_int); ws.write_number(ri, 10, r["in_w"], f_b_wt); ws.write_number(ri, 12, r["in_a"], f_b_cur)
+            ws.write_number(ri, 13, r["tp_p"], f_b_int); ws.write_number(ri, 14, r["tp_w"], f_b_wt); ws.write_number(ri, 16, r["tp_a"], f_b_cur)
+            ws.write_number(ri, 17, r["sa_p"], f_p_int); ws.write_number(ri, 18, r["sa_w"], f_p_wt); ws.write_number(ri, 20, r["sa_a"], f_p_cur)
+            ws.write_number(ri, 21, r["tm_p"], f_p_int); ws.write_number(ri, 22, r["tm_w"], f_p_wt); ws.write_number(ri, 24, r["tm_a"], f_p_cur)
+            ws.write_number(ri, 25, r["wl_w"], f_p_wt); ws.write_number(ri, 26, r["exp_a"], f_b_cur); ws.write_number(ri, 27, r["int_a"], f_b_cur); ws.write_number(ri, 28, r["rev_a"], f_p_cur)
+            ws.write_number(ri, 34, r["cc_a"], f_g_cur)
+            write_derived_formulas(ri)
+
+        tot_i = cur_row + 2 + len(handlers_order)
+        write_total_row(tot_i, first_er, tot_i)
+        month_total_er[m] = tot_i + 1
+        cur_row = tot_i + 2
+
+    write_block_headers(cur_row, "All Handlers")
+    ah_first_er = cur_row + 3
+    input_cols = [
+        (1, "B", f_b_int), (2, "C", f_b_wt), (4, "E", f_b_cur),
+        (5, "F", f_b_int), (6, "G", f_b_wt), (8, "I", f_b_cur),
+        (9, "J", f_b_int), (10, "K", f_b_wt), (12, "M", f_b_cur),
+        (13, "N", f_b_int), (14, "O", f_b_wt), (16, "Q", f_b_cur),
+        (17, "R", f_p_int), (18, "S", f_p_wt), (20, "U", f_p_cur),
+        (21, "V", f_p_int), (22, "W", f_p_wt), (24, "Y", f_p_cur),
+        (25, "Z", f_p_wt), (26, "AA", f_b_cur), (27, "AB", f_b_cur), (28, "AC", f_p_cur),
+        (34, "AI", f_g_cur),
+    ]
+    for idx, h in enumerate(handlers_order):
+        ri = cur_row + 2 + idx
+        ws.set_row(ri, 19)
+        ws.write(ri, 0, h, f_handler)
+        h_rows = handler_row_map[h]
+        for ci, cl, fmt in input_cols:
+            expr = "+".join([f"{cl}{r_num}" for r_num in h_rows])
+            ws.write_formula(ri, ci, f"={expr}", fmt)
+        write_derived_formulas(ri)
+
+    ah_tot_i = cur_row + 2 + len(handlers_order)
+    write_total_row(ah_tot_i, ah_first_er, ah_tot_i)
+    cur_row = ah_tot_i + 2
+
+    write_block_headers(cur_row, "All Months")
+    am_first_er = cur_row + 3
+    for idx, m in enumerate(ordered_months):
+        ri = cur_row + 2 + idx
+        m_tr = month_total_er[m]
+        ws.set_row(ri, 19)
+        ws.write(ri, 0, m, f_handler)
+        for ci, cl, fmt in input_cols:
+            ws.write_formula(ri, ci, f"={cl}{m_tr}", fmt)
+        write_derived_formulas(ri)
+
+    am_tot_i = cur_row + 2 + len(ordered_months)
+    write_total_row(am_tot_i, am_first_er, am_tot_i)
 
     ws.set_column(0, 0, 24)
     for c in range(1, 38):
@@ -1052,82 +1213,109 @@ tab_upload, tab_manual, tab_audit, tab_ledger, tab_export = st.tabs([
 ])
 
 # ------------------------------------------------------------------------------
-# TAB 1: MONTHLY UPLOAD & AUTO-MERGE
+# TAB 1: MONTHLY UPLOAD & AUTO-MERGE (PERSISTENT ATTACHMENTS ON REFRESH)
 # ------------------------------------------------------------------------------
 with tab_upload:
     st.subheader(f"Upload Monthly Raw Files — {selected_month}")
     st.info(
-        "Upload whichever files are ready for this month. Multiple files can be uploaded in one go "
-        "(e.g., Inward.xls + Inward2.xls). Closing Stock auto-fills 'Closing (Current)' & 'Actual P/L', "
-        "and Current Stock updates the Stock Summary Pivots."
+        "Attached files stay remembered even if you refresh the page. "
+        "Multiple files can be attached per slot, and Current Stock updates the Stock Summary Pivots."
     )
 
     c1, c2, c3 = st.columns(3)
     with c1:
-        f_opening = st.file_uploader("1. Opening Stock", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_1")
-        f_closing = st.file_uploader("2. Closing Stock (Current)", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_2")
-        f_inward = st.file_uploader("3. New Inward (Multiple allowed)", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_3")
+        w_opening = st.file_uploader("1. Opening Stock", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_1")
+        w_inward = st.file_uploader("2. New Inward (Multiple allowed)", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_3")
+        w_purchase = st.file_uploader("3. Purchase", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_7")
 
     with c2:
-        f_sales = st.file_uploader("4. Sales Invoice", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_4")
-        f_trn_plus = st.file_uploader("5. Transfer (+) [Uses Handler To]", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_5")
-        f_trn_minus = st.file_uploader("6. Transfer (-) [Uses Handler From]", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_6")
+        w_sales = st.file_uploader("4. Sales Invoice", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_4")
+        w_trn_plus = st.file_uploader("5. Transfer (+) [Uses Handler To]", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_5")
+        w_trn_minus = st.file_uploader("6. Transfer (-) [Uses Handler From]", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_6")
 
     with c3:
-        f_purchase = st.file_uploader("7. Purchase", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_7")
-        f_reval = st.file_uploader("8. Stock Revaluation (.csv / .xlsx)", type=["csv", "xlsx", "xls"], accept_multiple_files=True, key="up_8")
-        f_wl = st.file_uploader("9. Weight Loss (.xlsx / .xls)", type=["xlsx", "xls"], accept_multiple_files=True, key="up_9")
+        w_reval = st.file_uploader("7. Stock Revaluation (.csv / .xlsx)", type=["csv", "xlsx", "xls"], accept_multiple_files=True, key="up_8")
+        w_wl = st.file_uploader("8. Weight Loss (.xlsx / .xls)", type=["xlsx", "xls"], accept_multiple_files=True, key="up_9")
 
     st.divider()
-    f_curr_stock = st.file_uploader(
-        "10. Current Stock (For Stock Summary Pivots & Slicers)",
+    w_curr_stock = st.file_uploader(
+        "9. Current Stock (For Stock Summary Pivots & Slicers)",
         type=["xlsx", "xls", "csv"],
         accept_multiple_files=True,
         key="up_10_curr_stock",
     )
 
-    if st.button("🚀 Fast Process & Merge Uploaded Files", type="primary", use_container_width=True, key="btn_process_merge"):
+    f_opening = sync_persistent_uploads("opening", w_opening)
+    f_inward = sync_persistent_uploads("inward", w_inward)
+    f_purchase = sync_persistent_uploads("purchase", w_purchase)
+    f_sales = sync_persistent_uploads("sales", w_sales)
+    f_trn_plus = sync_persistent_uploads("trn_plus", w_trn_plus)
+    f_trn_minus = sync_persistent_uploads("trn_minus", w_trn_minus)
+    f_reval = sync_persistent_uploads("reval", w_reval)
+    f_wl = sync_persistent_uploads("wl", w_wl)
+    f_curr_stock = sync_persistent_uploads("curr_stock", w_curr_stock)
+
+    attached_summary = []
+    for lbl, flist in [
+        ("Opening Stock", f_opening),
+        ("New Inward", f_inward),
+        ("Purchase", f_purchase),
+        ("Sales Invoice", f_sales),
+        ("Transfer (+)", f_trn_plus),
+        ("Transfer (-)", f_trn_minus),
+        ("Revaluation", f_reval),
+        ("Weight Loss", f_wl),
+        ("Current Stock", f_curr_stock),
+    ]:
+        if flist:
+            attached_summary.append(f"**{lbl}:** {', '.join(x['name'] for x in flist)}")
+
+    if attached_summary:
+        st.caption("📎 **Currently Attached (Survives Page Refresh):** " + " | ".join(attached_summary))
+
+    b_col1, b_col2 = st.columns([4, 1])
+    with b_col1:
+        process_clicked = st.button("🚀 Fast Process & Merge Attached Files", type="primary", use_container_width=True, key="btn_process_merge")
+    with b_col2:
+        if st.button("🗑️ Clear Attached", use_container_width=True, key="btn_clear_attached"):
+            clear_persistent_uploads()
+            st.rerun()
+
+    if process_clicked:
         new_io_frames = []
         logs = []
-        next_idx = MONTHS_LIST.index(selected_month) + 1
-        next_month = MONTHS_LIST[next_idx] if next_idx < len(MONTHS_LIST) else f"Next_{selected_month}"
 
         with st.spinner("Fast parsing and merging files..."):
             try:
                 for f in f_opening:
                     df_p = parse_opening_closing(f, selected_month, selected_cl_month)
                     new_io_frames.append(df_p)
-                    logs.append(f"✅ Opening Stock ({f.name}): {len(df_p):,} rows")
-
-                for f in f_closing:
-                    df_p = parse_opening_closing(f, next_month, selected_month)
-                    new_io_frames.append(df_p)
-                    logs.append(f"✅ Closing Stock ({f.name}): {len(df_p):,} rows (Linked as {selected_month} Closing & {next_month} Opening)")
+                    logs.append(f"✅ Opening Stock ({f['name']}): {len(df_p):,} rows")
 
                 for f in f_inward:
                     df_p = parse_inward(f, selected_month, selected_cl_month)
                     new_io_frames.append(df_p)
-                    logs.append(f"✅ New Inward ({f.name}): {len(df_p):,} rows")
+                    logs.append(f"✅ New Inward ({f['name']}): {len(df_p):,} rows")
 
                 for f in f_purchase:
                     df_p = parse_purchase(f, selected_month, selected_cl_month)
                     new_io_frames.append(df_p)
-                    logs.append(f"✅ Purchase ({f.name}): {len(df_p):,} rows")
+                    logs.append(f"✅ Purchase ({f['name']}): {len(df_p):,} rows")
 
                 for f in f_sales:
                     df_p = parse_sales(f, selected_month, selected_cl_month)
                     new_io_frames.append(df_p)
-                    logs.append(f"✅ Sales Invoice ({f.name}): {len(df_p):,} rows")
+                    logs.append(f"✅ Sales Invoice ({f['name']}): {len(df_p):,} rows")
 
                 for f in f_trn_plus:
                     df_p = parse_transfer(f, "Transfer (+)", selected_month, selected_cl_month)
                     new_io_frames.append(df_p)
-                    logs.append(f"✅ Transfer (+) ({f.name}): {len(df_p):,} rows")
+                    logs.append(f"✅ Transfer (+) ({f['name']}): {len(df_p):,} rows")
 
                 for f in f_trn_minus:
                     df_p = parse_transfer(f, "Transfer (-)", selected_month, selected_cl_month)
                     new_io_frames.append(df_p)
-                    logs.append(f"✅ Transfer (-) ({f.name}): {len(df_p):,} rows")
+                    logs.append(f"✅ Transfer (-) ({f['name']}): {len(df_p):,} rows")
 
                 if new_io_frames:
                     merged_batch = pd.concat(new_io_frames, ignore_index=True)
@@ -1164,7 +1352,7 @@ with tab_upload:
                     for line in logs:
                         st.success(line)
                 else:
-                    st.warning("Please upload at least one file before clicking Process.")
+                    st.warning("Please attach at least one file before clicking Process.")
             except Exception as e:
                 st.error(f"Error while processing files: {e}")
 
@@ -1261,35 +1449,39 @@ with tab_audit:
         )
 
 # ------------------------------------------------------------------------------
-# TAB 4: DITTO EXCEL LEDGER VIEW & FORMULA EXPORT
+# TAB 4: DITTO MULTI-MONTH EXCEL LEDGER VIEW & FORMULA EXPORT
 # ------------------------------------------------------------------------------
 with tab_ledger:
     if df_io_master.empty:
         st.info("Upload monthly files to generate the Ledger automatically.")
     else:
-        m_io = df_io_master[df_io_master["Month"] == selected_month]
-        if m_io.empty:
-            st.warning(f"No Inward/Outward data found for {selected_month}.")
-        else:
-            present_h = [h for h in m_io["Handler"].unique() if str(h).strip()]
-            ordered_h = [h for h in DEFAULT_HANDLERS if h in present_h] + [h for h in sorted(present_h) if h not in DEFAULT_HANDLERS]
+        present_h = [h for h in df_io_master["Handler"].unique() if str(h).strip()]
+        ordered_h = [h for h in DEFAULT_HANDLERS if h in present_h] + [h for h in sorted(present_h) if h not in DEFAULT_HANDLERS]
 
-            df_led = build_ledger_table(
-                df_io_master, df_reval_master, df_wl_master, df_manual_master,
-                selected_month, ordered_h
-            )
-            st.markdown(render_excel_ledger_html(df_led, selected_month), unsafe_allow_html=True)
-            st.caption("Tip: Scroll horizontally to view Closing (Effective), Closing (Current), Actual P/L, and Sale %. Handler column stays fixed on the left.")
+        ordered_months, per_month_dfs, df_all_handlers, df_all_months = build_all_months_ledgers(
+            df_io_master, df_reval_master, df_wl_master, df_manual_master,
+            ordered_h, df_stock=df_stock_master
+        )
 
-            excel_bytes = generate_ledger_excel_bytes(df_led, selected_month)
-            st.download_button(
-                label=f"⬇️ Download {selected_month} Ledger Only (.xlsx with Live Formulas)",
-                data=excel_bytes,
-                file_name=f"Ledger_{selected_month.replace(chr(39), '')}.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                type="primary",
-                key="dl_ledger_xlsx",
-            )
+        for idx, m in enumerate(ordered_months):
+            banner = f"Ledger Updated till {ordered_months[-1]}" if idx == 0 else None
+            st.markdown(render_excel_ledger_html(per_month_dfs[m], m, banner_text=banner), unsafe_allow_html=True)
+
+        if len(ordered_months) > 1:
+            st.markdown(render_excel_ledger_html(df_all_handlers, "All Handlers"), unsafe_allow_html=True)
+            st.markdown(render_excel_ledger_html(df_all_months, "All Months"), unsafe_allow_html=True)
+
+        st.caption("Tip: Scroll horizontally on any table to view Closing (Effective), Closing (Current), Actual P/L, and Sale %.")
+
+        excel_bytes = generate_multi_month_ledger_excel(ordered_months, per_month_dfs, ordered_h)
+        st.download_button(
+            label=f"⬇️ Download Complete Multi-Month Ledger ({', '.join(ordered_months)}).xlsx",
+            data=excel_bytes,
+            file_name=f"Ledger_Updated_till_{ordered_months[-1].replace(chr(39), '')}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            type="primary",
+            key="dl_ledger_xlsx",
+        )
 
 # ------------------------------------------------------------------------------
 # TAB 5: FULL PIVOT WORKBOOK EXPORT (AUTO-FETCH DATA + AUTO-FETCH TEMPLATE)
