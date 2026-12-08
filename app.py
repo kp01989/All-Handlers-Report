@@ -187,7 +187,6 @@ def save_parquet(df: pd.DataFrame, path: str):
 
 
 def build_parquet_snapshot_zip() -> bytes:
-    """Packs all existing .parquet files from DATA_DIR into a single in-memory ZIP."""
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for fname in PARQUET_SNAPSHOT_FILES:
@@ -198,7 +197,6 @@ def build_parquet_snapshot_zip() -> bytes:
 
 
 def restore_parquet_snapshot_zip(zip_bytes: bytes) -> list:
-    """Extracts .parquet files from uploaded ZIP into DATA_DIR and clears cache."""
     restored = []
     with zipfile.ZipFile(io.BytesIO(zip_bytes), "r") as zf:
         for info in zf.infolist():
@@ -219,7 +217,6 @@ def file_mb(path: str) -> str:
 
 
 def find_master_template():
-    """Auto-detect template from local disk or auto-fetch from GitHub repo if present."""
     if os.path.exists("master_template.xlsx"):
         return "master_template.xlsx"
     root_matches = glob.glob("Surat Handlers*.xlsx")
@@ -246,7 +243,6 @@ def find_master_template():
 
 
 def sync_persistent_uploads(slot_key: str, widget_files):
-    """Stores uploaded files in session_state so they stay attached across refreshes."""
     st.session_state.setdefault("persisted_uploads", {})
     store = st.session_state["persisted_uploads"]
     if widget_files:
@@ -1286,12 +1282,12 @@ else:
 # ==============================================================================
 # MAIN TABS (5 TABS)
 # ==============================================================================
-tab_upload, tab_manual, tab_audit, tab_ledger, tab_export = st.tabs([
+tab_upload, tab_manual, tab_audit, tab_ledger, tab_reports = st.tabs([
     "📤 Monthly Upload & Auto-Merge",
     "✍️ Expense & Interest (Manual)",
     "🔍 Master Data & Audit",
     "📊 Quick Ledger Preview",
-    "📥 Full Pivot Workbook Export (Auto-Fetch)",
+    "📊 Reports & Pivot Export",
 ])
 
 # ------------------------------------------------------------------------------
@@ -1622,56 +1618,221 @@ with tab_ledger:
         )
 
 # ------------------------------------------------------------------------------
-# TAB 5: FULL PIVOT WORKBOOK EXPORT (AUTO-FETCH DATA + AUTO-FETCH TEMPLATE)
+# TAB 5: REPORTS & PIVOT EXPORT (ALL REPORTS + FORMULA LEDGER + 18 PIVOTS)
 # ------------------------------------------------------------------------------
-with tab_export:
-    st.subheader("📥 Full Master Excel Export (18 Pivots & 3 Slicers — Auto-Fetch)")
-    st.caption("Note: In Excel, press Data → Refresh All (or Ctrl+Alt+F5) after opening so all Pivot Tables & Slicers recalculate from the updated sheets.")
+with tab_reports:
+    st.subheader("📊 Reports & Pivot Workbook Export")
 
-    active_template = find_master_template()
+    sub_io, sub_stk, sub_rev, sub_sold, sub_wb = st.tabs([
+        "🔄 Goods In-Out Summary",
+        "💎 Stock Summary",
+        "📉 Revaluation & WL",
+        "💵 Sold / Outward",
+        "📥 Full Pivot Workbook & Formula Export",
+    ])
 
-    if active_template:
-        st.success(
-            f"✅ **Template Auto-Fetched:** `{active_template}` ({file_mb(active_template)})\n\n"
-            f"✅ **App Merged Data Auto-Fetched:** `{len(df_io_master):,}` Inward/Outward rows | "
-            f"`{len(df_stock_master):,}` Current Stock rows | "
-            f"`{len(df_reval_master):,}` Revaluation rows | `{len(df_wl_master):,}` Weight Loss rows"
+    present_h = [h for h in df_io_master["Handler"].unique() if str(h).strip()] if (not df_io_master.empty and "Handler" in df_io_master.columns) else []
+    ordered_h = [h for h in DEFAULT_HANDLERS if h in present_h] + [h for h in sorted(present_h) if h not in DEFAULT_HANDLERS]
+
+    has_ledger_data = not df_io_master.empty
+    if has_ledger_data:
+        ordered_months, per_month_dfs, df_all_handlers, df_all_months = build_all_months_ledgers(
+            df_io_master, df_reval_master, df_wl_master, df_manual_master,
+            ordered_h, df_stock=df_stock_master
         )
 
-        if st.button("⚡ Generate Full Pivot Workbook (.xlsx)", type="primary", use_container_width=True, key="btn_gen_pivot_wb"):
-            if df_io_master.empty and df_stock_master.empty:
-                st.warning("Please upload and merge data in Tab 1 first.")
-            else:
-                with st.spinner("Auto-fetching merged sheets & injecting into Master Pivot Template..."):
-                    try:
-                        full_xlsx = inject_into_master_template(
-                            active_template, df_io_master, df_stock_master, df_reval_master, df_wl_master
-                        )
-                        st.session_state["pivot_workbook_bytes"] = full_xlsx
-                        st.success("✅ Done! Click the download button below and press Ctrl+Alt+F5 in Excel to refresh Pivots & Slicers.")
-                    except Exception as e:
-                        st.error(f"Export error: {e}")
-
-        if "pivot_workbook_bytes" in st.session_state:
+    # --- SUB-TAB 1: GOODS IN-OUT SUMMARY ---
+    with sub_io:
+        if not has_ledger_data:
+            st.info("No Inward/Outward data available yet.")
+        else:
+            am_rows = df_all_months[df_all_months["Handler"] != "Total"].copy()
+            gio_df = pd.DataFrame({
+                "Month": am_rows["Handler"],
+                "Opening Cts": am_rows["op_w"].round(2),
+                "Opening Amt ($)": am_rows["op_a"].round(2),
+                "Purchase Cts": am_rows["pu_w"].round(2),
+                "Purchase Amt ($)": am_rows["pu_a"].round(2),
+                "New Inward Cts": am_rows["in_w"].round(2),
+                "New Inward Amt ($)": am_rows["in_a"].round(2),
+                "Transfer (+) Cts": am_rows["tp_w"].round(2),
+                "Transfer (+) Amt ($)": am_rows["tp_a"].round(2),
+                "Sales Cts": am_rows["sa_w"].round(2),
+                "Sales Amt ($)": am_rows["sa_a"].round(2),
+                "Transfer (-) Cts": am_rows["tm_w"].round(2),
+                "Transfer (-) Amt ($)": am_rows["tm_a"].round(2),
+                "Weight Loss Cts": am_rows["wl_w"].round(2),
+                "Closing Eff. Cts": am_rows["ce_w"].round(2),
+                "Closing Eff. Amt ($)": am_rows["ce_a"].round(2),
+                "Closing Curr. Amt ($)": am_rows["cc_a"].round(2),
+                "Actual P/L ($)": am_rows["pl_a"].round(2),
+                "P/L %": am_rows["pl_pct"].round(2),
+                "Sale %": am_rows["sale_pct"].round(2),
+            })
+            st.dataframe(gio_df, use_container_width=True, hide_index=True)
             st.download_button(
-                label=f"⬇️ Download Full Pivot Workbook — Surat Handlers ({selected_month}).xlsx",
-                data=st.session_state["pivot_workbook_bytes"],
-                file_name=f"Surat_Handlers_Pivot_Analysis_{selected_month.replace(chr(39), '')}.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                type="primary",
-                use_container_width=True,
-                key="dl_pivot_workbook",
+                "⬇️ Download Goods In-Out Summary (CSV)",
+                data=gio_df.to_csv(index=False).encode("utf-8"),
+                file_name="Goods_In_Out_Summary.csv",
+                mime="text/csv",
+                key="dl_gio_csv",
             )
-    else:
-        st.warning(
-            "Master Template not found yet. Upload your `.xlsx` file ONCE below (or push it as `master_template.xlsx` to GitHub) "
-            "to enable 1-click Auto-Fetch Pivot Export."
-        )
 
-    with st.expander("🔄 Upload / Replace Master Pivot Template (.xlsx)", expanded=(active_template is None)):
-        tpl_upload = st.file_uploader("Upload Master Excel Template (.xlsx only)", type=["xlsx"], key="tpl_uploader")
-        if tpl_upload is not None:
-            with open(TEMPLATE_FILE, "wb") as fp:
-                fp.write(tpl_upload.getvalue())
-            st.success(f"✅ Master Template saved ({file_mb(TEMPLATE_FILE)})!")
-            st.rerun()
+    # --- SUB-TAB 2: STOCK SUMMARY ---
+    with sub_stk:
+        if df_stock_master.empty:
+            st.info("Upload Current Stock in Tab 1 (Box #10) to view Stock Summary.")
+        else:
+            stk_view = df_stock_master.copy()
+            if "Month" in stk_view.columns:
+                m_opts = ["All Months"] + sorted(stk_view["Month"].dropna().astype(str).unique().tolist())
+                m_pick = st.selectbox("Filter Stock by Month", m_opts, key="stk_sum_month")
+                if m_pick != "All Months":
+                    stk_view = stk_view[stk_view["Month"].astype(str) == m_pick]
+
+            wt_c = next((c for c in ["Weight", "Cts", "WT", "Carat"] if c in stk_view.columns), None)
+            amt_c = next((c for c in ["Cost Amount $", "Cost Amount$", "Cost Amt$", "Amount $"] if c in stk_view.columns), None)
+
+            if "Handler" in stk_view.columns and wt_c and amt_c:
+                stk_view[wt_c] = clean_numeric(stk_view[wt_c])
+                stk_view[amt_c] = clean_numeric(stk_view[amt_c])
+                grp_stk = (
+                    stk_view.groupby("Handler", as_index=False)
+                    .agg(Pcs=("Stones", "sum"), Weight=(wt_c, "sum"), Cost_Amt=(amt_c, "sum"))
+                )
+                grp_stk["Avg_$/Cts"] = np.where(grp_stk["Weight"] > 0, grp_stk["Cost_Amt"] / grp_stk["Weight"], 0.0)
+                st.dataframe(grp_stk, use_container_width=True, hide_index=True)
+                st.download_button(
+                    "⬇️ Download Stock Summary (CSV)",
+                    data=grp_stk.to_csv(index=False).encode("utf-8"),
+                    file_name="Stock_Summary_By_Handler.csv",
+                    mime="text/csv",
+                    key="dl_stk_sum_csv",
+                )
+            else:
+                st.dataframe(stk_view.head(200), use_container_width=True, hide_index=True)
+
+    # --- SUB-TAB 3: REVALUATION & WEIGHT LOSS ---
+    with sub_rev:
+        r_col1, r_col2 = st.columns(2)
+        with r_col1:
+            st.markdown("**Revaluation Summary (By Month & Handler)**")
+            if df_reval_master.empty:
+                st.info("No Revaluation data merged yet.")
+            else:
+                rev_v = df_reval_master.copy()
+                pl_col = "PL Amount$" if "PL Amount$" in rev_v.columns else None
+                if pl_col and "Handler" in rev_v.columns:
+                    rev_v[pl_col] = clean_numeric(rev_v[pl_col])
+                    grp_cols = ["Month", "Handler"] if "Month" in rev_v.columns else ["Handler"]
+                    r_tbl = rev_v.groupby(grp_cols, as_index=False).agg(Rows=(pl_col, "count"), PL_Amount=(pl_col, "sum"))
+                    st.dataframe(r_tbl, use_container_width=True, hide_index=True)
+                else:
+                    st.dataframe(rev_v.head(100), use_container_width=True, hide_index=True)
+
+        with r_col2:
+            st.markdown("**Weight Loss Summary (By Month & Handler)**")
+            if df_wl_master.empty:
+                st.info("No Weight Loss data merged yet.")
+            else:
+                wl_v = df_wl_master.copy()
+                loss_col = "Loss Cts." if "Loss Cts." in wl_v.columns else None
+                if loss_col and "Handler" in wl_v.columns:
+                    wl_v[loss_col] = clean_numeric(wl_v[loss_col])
+                    grp_cols = ["Month", "Handler"] if "Month" in wl_v.columns else ["Handler"]
+                    w_tbl = wl_v.groupby(grp_cols, as_index=False).agg(Stones=(loss_col, "count"), Loss_Cts=(loss_col, "sum"))
+                    st.dataframe(w_tbl, use_container_width=True, hide_index=True)
+                else:
+                    st.dataframe(wl_v.head(100), use_container_width=True, hide_index=True)
+
+    # --- SUB-TAB 4: SOLD / OUTWARD ---
+    with sub_sold:
+        if df_io_master.empty:
+            st.info("No Outward data available yet.")
+        else:
+            out_df = df_io_master[df_io_master["Status Type"] == "Outward"].copy()
+            if out_df.empty:
+                st.info("No Sales Invoice or Transfer (-) rows found yet.")
+            else:
+                sold_grp = (
+                    out_df.groupby(["Month", "Status", "Handler"], as_index=False)
+                    .agg(
+                        Pcs=("Pcs", "sum"),
+                        Weight=("Weight", "sum"),
+                        Cost_Amt=("Cost Amount $", "sum"),
+                        Sold_Amt=("Sale/Sold Amount $", "sum"),
+                    )
+                )
+                sold_grp["Sold_$/Cts"] = np.where(sold_grp["Weight"] > 0, sold_grp["Sold_Amt"] / sold_grp["Weight"], 0.0)
+                st.dataframe(sold_grp, use_container_width=True, hide_index=True)
+                st.download_button(
+                    "⬇️ Download Sold / Outward Report (CSV)",
+                    data=sold_grp.to_csv(index=False).encode("utf-8"),
+                    file_name="Sold_Outward_Report.csv",
+                    mime="text/csv",
+                    key="dl_sold_csv",
+                )
+
+    # --- SUB-TAB 5: FULL PIVOT WORKBOOK (.XLSX) + FORMULA LEDGER EXPORT ---
+    with sub_wb:
+        st.caption("In Excel, press Data → Refresh All (or Ctrl+Alt+F5) after opening so all Pivot Tables & Slicers recalculate from the updated sheets.")
+
+        if has_ledger_data:
+            formula_xlsx = generate_multi_month_ledger_excel(ordered_months, per_month_dfs, ordered_h)
+            st.download_button(
+                label=f"📐 Download Formula Ledger Excel ({', '.join(ordered_months)}).xlsx",
+                data=formula_xlsx,
+                file_name=f"Ledger_Formulas_Updated_till_{ordered_months[-1].replace(chr(39), '')}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True,
+                key="dl_formula_ledger_reports_tab",
+            )
+
+        st.divider()
+        active_template = find_master_template()
+
+        if active_template:
+            st.success(
+                f"✅ **Template Auto-Fetched:** `{active_template}` ({file_mb(active_template)})\n\n"
+                f"✅ **App Merged Data Auto-Fetched:** `{len(df_io_master):,}` Inward/Outward rows | "
+                f"`{len(df_stock_master):,}` Current Stock rows | "
+                f"`{len(df_reval_master):,}` Revaluation rows | `{len(df_wl_master):,}` Weight Loss rows"
+            )
+
+            if st.button("⚡ Generate Full Pivot Workbook (.xlsx)", type="primary", use_container_width=True, key="btn_gen_pivot_wb"):
+                if df_io_master.empty and df_stock_master.empty:
+                    st.warning("Please upload and merge data in Tab 1 first.")
+                else:
+                    with st.spinner("Auto-fetching merged sheets & injecting into Master Pivot Template..."):
+                        try:
+                            full_xlsx = inject_into_master_template(
+                                active_template, df_io_master, df_stock_master, df_reval_master, df_wl_master
+                            )
+                            st.session_state["pivot_workbook_bytes"] = full_xlsx
+                            st.success("✅ Done! Click the download button below and press Ctrl+Alt+F5 in Excel to refresh Pivots & Slicers.")
+                        except Exception as e:
+                            st.error(f"Export error: {e}")
+
+            if "pivot_workbook_bytes" in st.session_state:
+                st.download_button(
+                    label=f"⬇️ Download Full Pivot Workbook — Surat Handlers ({selected_month}).xlsx",
+                    data=st.session_state["pivot_workbook_bytes"],
+                    file_name=f"Surat_Handlers_Pivot_Analysis_{selected_month.replace(chr(39), '')}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    type="primary",
+                    use_container_width=True,
+                    key="dl_pivot_workbook",
+                )
+        else:
+            st.warning(
+                "Master Template not found yet. Upload your `.xlsx` file ONCE below (or push it as `master_template.xlsx` to GitHub) "
+                "to enable 1-click Auto-Fetch Pivot Export."
+            )
+
+        with st.expander("🔄 Upload / Replace Master Pivot Template (.xlsx)", expanded=(active_template is None)):
+            tpl_upload = st.file_uploader("Upload Master Excel Template (.xlsx only)", type=["xlsx"], key="tpl_uploader")
+            if tpl_upload is not None:
+                with open(TEMPLATE_FILE, "wb") as fp:
+                    fp.write(tpl_upload.getvalue())
+                st.success(f"✅ Master Template saved ({file_mb(TEMPLATE_FILE)})!")
+                st.rerun()
