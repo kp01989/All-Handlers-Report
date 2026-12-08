@@ -528,7 +528,7 @@ def upsert_master(existing_df: pd.DataFrame, new_df: pd.DataFrame, keys: list, r
 
 
 # ==============================================================================
-# MULTI-MONTH LEDGER CALCULATION, HTML RENDERER & EXCEL FORMULA EXPORTER
+# MULTI-MONTH LEDGER & GOODS IN-OUT SUMMARY ENGINE (WITH FULL LIVE FORMULAS)
 # ==============================================================================
 def build_ledger_table(df_io, df_reval, df_wl, df_manual, month_label, handlers_order, df_stock=None):
     m_io = df_io[df_io["Month"] == month_label]
@@ -843,14 +843,17 @@ def render_excel_ledger_html(df_led: pd.DataFrame, block_title: str, banner_text
     return "".join(html)
 
 
-def generate_multi_month_ledger_excel(
+def _write_ledger_sheet_with_formulas(
+    wb,
+    sheet_name: str,
+    banner_title: str,
     ordered_months: list,
     per_month_dfs: dict,
     handlers_order: list,
-) -> bytes:
-    output = io.BytesIO()
-    wb = xlsxwriter.Workbook(output, {"in_memory": True, "nan_inf_to_errors": True})
-    ws = wb.add_worksheet("Ledger")
+    summary_only: bool = False,
+):
+    """Writes a full 38-column Ledger-style worksheet with 100% live Excel formulas."""
+    ws = wb.add_worksheet(sheet_name)
     ws.hide_gridlines(2)
 
     base_font = {"font_name": "Century Gothic", "font_size": 10}
@@ -963,11 +966,22 @@ def generate_multi_month_ledger_excel(
         ws.conditional_format(first_er - 1, 36, tot_i, 36, {"type": "cell", "criteria": "<", "value": 0, "format": f_neg})
 
     ws.set_row(1, 26)
-    ws.merge_range(1, 0, 1, 37, f"Ledger Updated till {ordered_months[-1]}", f_banner)
+    ws.merge_range(1, 0, 1, 37, banner_title, f_banner)
 
     cur_row = 2
     handler_row_map = {h: [] for h in handlers_order}
     month_total_er = {}
+
+    input_cols = [
+        (1, "B", f_b_int), (2, "C", f_b_wt), (4, "E", f_b_cur),
+        (5, "F", f_b_int), (6, "G", f_b_wt), (8, "I", f_b_cur),
+        (9, "J", f_b_int), (10, "K", f_b_wt), (12, "M", f_b_cur),
+        (13, "N", f_b_int), (14, "O", f_b_wt), (16, "Q", f_b_cur),
+        (17, "R", f_p_int), (18, "S", f_p_wt), (20, "U", f_p_cur),
+        (21, "V", f_p_int), (22, "W", f_p_wt), (24, "Y", f_p_cur),
+        (25, "Z", f_p_wt), (26, "AA", f_b_cur), (27, "AB", f_b_cur), (28, "AC", f_p_cur),
+        (34, "AI", f_g_cur),
+    ]
 
     for m in ordered_months:
         write_block_headers(cur_row, m)
@@ -998,31 +1012,22 @@ def generate_multi_month_ledger_excel(
         month_total_er[m] = tot_i + 1
         cur_row = tot_i + 2
 
-    write_block_headers(cur_row, "All Handlers")
-    ah_first_er = cur_row + 3
-    input_cols = [
-        (1, "B", f_b_int), (2, "C", f_b_wt), (4, "E", f_b_cur),
-        (5, "F", f_b_int), (6, "G", f_b_wt), (8, "I", f_b_cur),
-        (9, "J", f_b_int), (10, "K", f_b_wt), (12, "M", f_b_cur),
-        (13, "N", f_b_int), (14, "O", f_b_wt), (16, "Q", f_b_cur),
-        (17, "R", f_p_int), (18, "S", f_p_wt), (20, "U", f_p_cur),
-        (21, "V", f_p_int), (22, "W", f_p_wt), (24, "Y", f_p_cur),
-        (25, "Z", f_p_wt), (26, "AA", f_b_cur), (27, "AB", f_b_cur), (28, "AC", f_p_cur),
-        (34, "AI", f_g_cur),
-    ]
-    for idx, h in enumerate(handlers_order):
-        ri = cur_row + 2 + idx
-        ws.set_row(ri, 19)
-        ws.write(ri, 0, h, f_handler)
-        h_rows = handler_row_map[h]
-        for ci, cl, fmt in input_cols:
-            expr = "+".join([f"{cl}{r_num}" for r_num in h_rows])
-            ws.write_formula(ri, ci, f"={expr}", fmt)
-        write_derived_formulas(ri)
+    if not summary_only:
+        write_block_headers(cur_row, "All Handlers")
+        ah_first_er = cur_row + 3
+        for idx, h in enumerate(handlers_order):
+            ri = cur_row + 2 + idx
+            ws.set_row(ri, 19)
+            ws.write(ri, 0, h, f_handler)
+            h_rows = handler_row_map[h]
+            for ci, cl, fmt in input_cols:
+                expr = "+".join([f"{cl}{r_num}" for r_num in h_rows])
+                ws.write_formula(ri, ci, f"={expr}", fmt)
+            write_derived_formulas(ri)
 
-    ah_tot_i = cur_row + 2 + len(handlers_order)
-    write_total_row(ah_tot_i, ah_first_er, ah_tot_i)
-    cur_row = ah_tot_i + 2
+        ah_tot_i = cur_row + 2 + len(handlers_order)
+        write_total_row(ah_tot_i, ah_first_er, ah_tot_i)
+        cur_row = ah_tot_i + 2
 
     write_block_headers(cur_row, "All Months")
     am_first_er = cur_row + 3
@@ -1042,6 +1047,44 @@ def generate_multi_month_ledger_excel(
     for c in range(1, 38):
         ws.set_column(c, c, 9 if c in [1, 5, 9, 13, 17, 21, 29] else (11 if c in [2, 6, 10, 14, 18, 22, 25, 30, 36, 37] else (13 if c in [3, 7, 11, 15, 19, 23, 31, 33] else 16)))
     ws.freeze_panes(4, 1)
+
+
+def generate_multi_month_ledger_excel(
+    ordered_months: list,
+    per_month_dfs: dict,
+    handlers_order: list,
+) -> bytes:
+    output = io.BytesIO()
+    wb = xlsxwriter.Workbook(output, {"in_memory": True, "nan_inf_to_errors": True})
+    _write_ledger_sheet_with_formulas(
+        wb,
+        sheet_name="Ledger",
+        banner_title=f"Ledger Updated till {ordered_months[-1]}",
+        ordered_months=ordered_months,
+        per_month_dfs=per_month_dfs,
+        handlers_order=handlers_order,
+        summary_only=False,
+    )
+    wb.close()
+    return output.getvalue()
+
+
+def generate_goods_inout_summary_excel(
+    ordered_months: list,
+    per_month_dfs: dict,
+    handlers_order: list,
+) -> bytes:
+    output = io.BytesIO()
+    wb = xlsxwriter.Workbook(output, {"in_memory": True, "nan_inf_to_errors": True})
+    _write_ledger_sheet_with_formulas(
+        wb,
+        sheet_name="Goods In-Out Summary",
+        banner_title=f"Goods In-Out Summary — {ordered_months[-1]}",
+        ordered_months=ordered_months,
+        per_month_dfs=per_month_dfs,
+        handlers_order=handlers_order,
+        summary_only=True,
+    )
     wb.close()
     return output.getvalue()
 
@@ -1609,7 +1652,7 @@ with tab_ledger:
 
         excel_bytes = generate_multi_month_ledger_excel(ordered_months, per_month_dfs, ordered_h)
         st.download_button(
-            label=f"⬇️ Download Complete Multi-Month Ledger ({', '.join(ordered_months)}).xlsx",
+            label=f"⬇️ Download Complete Multi-Month Ledger ({', '.join(ordered_months)}).xlsx (Live Formulas)",
             data=excel_bytes,
             file_name=f"Ledger_Updated_till_{ordered_months[-1].replace(chr(39), '')}.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -1618,7 +1661,7 @@ with tab_ledger:
         )
 
 # ------------------------------------------------------------------------------
-# TAB 5: REPORTS & PIVOT EXPORT (ALL REPORTS + FORMULA LEDGER + 18 PIVOTS)
+# TAB 5: REPORTS & PIVOT EXPORT (DITTO LEDGER-STYLE GOODS IN-OUT + FORMULAS)
 # ------------------------------------------------------------------------------
 with tab_reports:
     st.subheader("📊 Reports & Pivot Workbook Export")
@@ -1641,41 +1684,27 @@ with tab_reports:
             ordered_h, df_stock=df_stock_master
         )
 
-    # --- SUB-TAB 1: GOODS IN-OUT SUMMARY ---
+    # --- SUB-TAB 1: GOODS IN-OUT SUMMARY (DITTO LEDGER FORMAT + LIVE FORMULA XLSX) ---
     with sub_io:
         if not has_ledger_data:
             st.info("No Inward/Outward data available yet.")
         else:
-            am_rows = df_all_months[df_all_months["Handler"] != "Total"].copy()
-            gio_df = pd.DataFrame({
-                "Month": am_rows["Handler"],
-                "Opening Cts": am_rows["op_w"].round(2),
-                "Opening Amt ($)": am_rows["op_a"].round(2),
-                "Purchase Cts": am_rows["pu_w"].round(2),
-                "Purchase Amt ($)": am_rows["pu_a"].round(2),
-                "New Inward Cts": am_rows["in_w"].round(2),
-                "New Inward Amt ($)": am_rows["in_a"].round(2),
-                "Transfer (+) Cts": am_rows["tp_w"].round(2),
-                "Transfer (+) Amt ($)": am_rows["tp_a"].round(2),
-                "Sales Cts": am_rows["sa_w"].round(2),
-                "Sales Amt ($)": am_rows["sa_a"].round(2),
-                "Transfer (-) Cts": am_rows["tm_w"].round(2),
-                "Transfer (-) Amt ($)": am_rows["tm_a"].round(2),
-                "Weight Loss Cts": am_rows["wl_w"].round(2),
-                "Closing Eff. Cts": am_rows["ce_w"].round(2),
-                "Closing Eff. Amt ($)": am_rows["ce_a"].round(2),
-                "Closing Curr. Amt ($)": am_rows["cc_a"].round(2),
-                "Actual P/L ($)": am_rows["pl_a"].round(2),
-                "P/L %": am_rows["pl_pct"].round(2),
-                "Sale %": am_rows["sale_pct"].round(2),
-            })
-            st.dataframe(gio_df, use_container_width=True, hide_index=True)
+            st.markdown(
+                render_excel_ledger_html(
+                    df_all_months,
+                    block_title="All Months",
+                    banner_text=f"Goods In-Out Summary — {ordered_months[-1]}",
+                ),
+                unsafe_allow_html=True,
+            )
+            gio_xlsx = generate_goods_inout_summary_excel(ordered_months, per_month_dfs, ordered_h)
             st.download_button(
-                "⬇️ Download Goods In-Out Summary (CSV)",
-                data=gio_df.to_csv(index=False).encode("utf-8"),
-                file_name="Goods_In_Out_Summary.csv",
-                mime="text/csv",
-                key="dl_gio_csv",
+                label="⬇️ Download Goods In-Out Summary (.xlsx with Live Formulas)",
+                data=gio_xlsx,
+                file_name=f"Goods_In_Out_Summary_{ordered_months[-1].replace(chr(39), '')}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                type="primary",
+                key="dl_gio_xlsx_formulas",
             )
 
     # --- SUB-TAB 2: STOCK SUMMARY ---
