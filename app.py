@@ -44,6 +44,14 @@ WL_FILE = os.path.join(DATA_DIR, "weight_loss.parquet")
 MANUAL_FILE = os.path.join(DATA_DIR, "manual_expense_interest.parquet")
 TEMPLATE_FILE = os.path.join(DATA_DIR, "master_template.xlsx")
 
+PARQUET_SNAPSHOT_FILES = [
+    "inward_outward.parquet",
+    "stock.parquet",
+    "revaluation.parquet",
+    "weight_loss.parquet",
+    "manual_expense_interest.parquet",
+]
+
 GITHUB_REPO_RAW_BASE = "https://raw.githubusercontent.com/kp01989/All-Handlers-Report/main"
 GITHUB_TEMPLATE_CANDIDATES = [
     "master_template.xlsx",
@@ -178,6 +186,34 @@ def save_parquet(df: pd.DataFrame, path: str):
     _cached_parquet.clear()
 
 
+def build_parquet_snapshot_zip() -> bytes:
+    """Packs all existing .parquet files from DATA_DIR into a single in-memory ZIP."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for fname in PARQUET_SNAPSHOT_FILES:
+            fpath = os.path.join(DATA_DIR, fname)
+            if os.path.exists(fpath):
+                zf.write(fpath, arcname=fname)
+    return buf.getvalue()
+
+
+def restore_parquet_snapshot_zip(zip_bytes: bytes) -> list:
+    """Extracts .parquet files from uploaded ZIP into DATA_DIR and clears cache."""
+    restored = []
+    with zipfile.ZipFile(io.BytesIO(zip_bytes), "r") as zf:
+        for info in zf.infolist():
+            if info.is_dir():
+                continue
+            base_name = os.path.basename(info.filename)
+            if base_name.endswith(".parquet"):
+                target_path = os.path.join(DATA_DIR, base_name)
+                with open(target_path, "wb") as fp:
+                    fp.write(zf.read(info.filename))
+                restored.append(base_name)
+    _cached_parquet.clear()
+    return restored
+
+
 def file_mb(path: str) -> str:
     return f"{os.path.getsize(path) / (1024*1024):.2f} MB" if os.path.exists(path) else "0.00 MB"
 
@@ -192,7 +228,6 @@ def find_master_template():
     if os.path.exists(TEMPLATE_FILE):
         return TEMPLATE_FILE
 
-    # Auto-fetch from GitHub repo if pushed there
     for rel_path in GITHUB_TEMPLATE_CANDIDATES:
         encoded = urllib.parse.quote(rel_path, safe="/")
         url = f"{GITHUB_REPO_RAW_BASE}/{encoded}"
@@ -1457,12 +1492,12 @@ with tab_manual:
         st.success(f"Saved Expense & Interest for {selected_month}!")
 
 # ------------------------------------------------------------------------------
-# TAB 3: MASTER DATA & VALIDATION AUDIT
+# TAB 3: MASTER DATA, AUDIT & 1-CLICK SNAPSHOT BACKUP / RESTORE
 # ------------------------------------------------------------------------------
 with tab_audit:
     st.subheader("Master Inward & Outward Data Explorer")
     if df_io_master.empty:
-        st.info("No data uploaded yet. Go to the Upload tab to load your first month.")
+        st.info("No data uploaded yet. Go to the Upload tab to load your first month (or restore a .zip snapshot below).")
     else:
         m1, m2, m3, m4 = st.columns(4)
         m1.metric("Total Merged Rows", f"{len(df_io_master):,}")
@@ -1513,6 +1548,43 @@ with tab_audit:
             mime="text/csv",
             key="dl_master_csv",
         )
+
+    st.divider()
+    st.subheader("💾 Merged Data Snapshot Backup & Restore (For Reboot Recovery)")
+    st.caption(
+        "Download a single .zip containing all merged .parquet files after monthly processing, "
+        "and upload it here after any app reboot to restore all tables in one click."
+    )
+
+    snap_col1, snap_col2 = st.columns(2)
+    with snap_col1:
+        zip_bytes = build_parquet_snapshot_zip()
+        st.download_button(
+            label="📦 Download All Merged Data Snapshot (.zip)",
+            data=zip_bytes,
+            file_name=f"Merged_Data_Snapshot_{selected_month.replace(chr(39), '')}.zip",
+            mime="application/zip",
+            type="primary",
+            use_container_width=True,
+            key="dl_parquet_snapshot_zip",
+        )
+
+    with snap_col2:
+        snap_up = st.file_uploader(
+            "♻️ Restore Merged Data Snapshot (.zip)",
+            type=["zip"],
+            key="up_parquet_snapshot_zip",
+        )
+        if snap_up is not None:
+            snap_sig = f"{snap_up.name}:{snap_up.size}"
+            if st.session_state.get("last_restored_snap") != snap_sig:
+                restored_files = restore_parquet_snapshot_zip(snap_up.getvalue())
+                st.session_state["last_restored_snap"] = snap_sig
+                if restored_files:
+                    st.success(f"✅ Restored: {', '.join(restored_files)}")
+                    st.rerun()
+                else:
+                    st.warning("No .parquet files found inside the uploaded .zip.")
 
 # ------------------------------------------------------------------------------
 # TAB 4: DITTO MULTI-MONTH EXCEL LEDGER VIEW & FORMULA EXPORT
@@ -1602,3 +1674,4 @@ with tab_export:
             with open(TEMPLATE_FILE, "wb") as fp:
                 fp.write(tpl_upload.getvalue())
             st.success(f"✅ Master Template saved ({file_mb(TEMPLATE_FILE)})!")
+            st.rerun()
