@@ -3,6 +3,8 @@ import io
 import re
 import glob
 import zipfile
+import urllib.parse
+import urllib.request
 from xml.sax.saxutils import escape
 import pandas as pd
 import numpy as np
@@ -42,6 +44,13 @@ WL_FILE = os.path.join(DATA_DIR, "weight_loss.parquet")
 MANUAL_FILE = os.path.join(DATA_DIR, "manual_expense_interest.parquet")
 TEMPLATE_FILE = os.path.join(DATA_DIR, "master_template.xlsx")
 
+GITHUB_REPO_RAW_BASE = "https://raw.githubusercontent.com/kp01989/All-Handlers-Report/main"
+GITHUB_TEMPLATE_CANDIDATES = [
+    "master_template.xlsx",
+    "data_store/master_template.xlsx",
+    "Surat Handlers Analysis updated till Nov'2026-27.xlsx",
+]
+
 DEFAULT_HANDLERS = [
     "1.00UP-FANCY SHAPE",
     "1.00UP-RBC",
@@ -57,6 +66,16 @@ MONTHS_LIST = [
     "Nov'2026-27", "Dec'2026-27", "Jan'2026-27", "Feb'2026-27",
     "Mar'2026-27", "Apr'2026-27", "May'2026-27", "Jun'2026-27",
     "Jul'2026-27", "Aug'2026-27", "Sep'2026-27", "Oct'2026-27",
+]
+
+STATUS_ORDER = [
+    "Opening",
+    "Purchase",
+    "New Inward",
+    "Transfer (+)",
+    "Sales Invoice",
+    "Transfer (-)",
+    "Closing",
 ]
 
 MASTER_IO_COLS = [
@@ -164,6 +183,7 @@ def file_mb(path: str) -> str:
 
 
 def find_master_template():
+    """Auto-detect template from local disk or auto-fetch from GitHub repo if present."""
     if os.path.exists("master_template.xlsx"):
         return "master_template.xlsx"
     root_matches = glob.glob("Surat Handlers*.xlsx")
@@ -171,6 +191,22 @@ def find_master_template():
         return root_matches[0]
     if os.path.exists(TEMPLATE_FILE):
         return TEMPLATE_FILE
+
+    # Auto-fetch from GitHub repo if pushed there
+    for rel_path in GITHUB_TEMPLATE_CANDIDATES:
+        encoded = urllib.parse.quote(rel_path, safe="/")
+        url = f"{GITHUB_REPO_RAW_BASE}/{encoded}"
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                if resp.status == 200:
+                    data = resp.read()
+                    if data[:4] == b"PK\x03\x04":
+                        with open(TEMPLATE_FILE, "wb") as fp:
+                            fp.write(data)
+                        return TEMPLATE_FILE
+        except Exception:
+            continue
     return None
 
 
@@ -1455,6 +1491,17 @@ with tab_audit:
                 Cost_Amt=("Cost Amount $", "sum"),
                 Sold_Amt=("Sale/Sold Amount $", "sum"),
             )
+        )
+        summary_tbl["__m_ord"] = summary_tbl["Month"].apply(
+            lambda m: MONTHS_LIST.index(m) if m in MONTHS_LIST else 999
+        )
+        summary_tbl["__s_ord"] = summary_tbl["Status"].apply(
+            lambda s: STATUS_ORDER.index(s) if s in STATUS_ORDER else 999
+        )
+        summary_tbl = (
+            summary_tbl.sort_values(["__m_ord", "__s_ord", "Status"])
+            .drop(columns=["__m_ord", "__s_ord"])
+            .reset_index(drop=True)
         )
         st.dataframe(summary_tbl, use_container_width=True, hide_index=True)
 
