@@ -2389,4 +2389,442 @@ with tab_reports:
             df_io_master, df_reval_master, df_wl_master, df_manual_master,
             ordered_h, df_stock=df_stock_master
         )
-        first_m = ordered_months
+        first_m = ordered_months[0]
+        latest_m = ordered_months[-1]
+        days_elapsed = _calc_sales_days(df_io_master)
+
+    # ==========================================================================
+    # SUB-TAB 1: GOODS IN-OUT SUMMARY (EXACT 25-COL FORMAT, NO $/CTS, 9 SECTIONS)
+    # ==========================================================================
+    with sub_gio:
+        if not has_io:
+            st.info("Upload monthly data in Tab 1 to view Goods In-Out Summary.")
+        else:
+            gio_month = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Month", ordered_months, first_m, days_elapsed, include_expense=True)
+            gio_handler = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Handler", ordered_h, first_m, days_elapsed, include_expense=True)
+
+            shapes_present = [s for s in SHAPE_ORDER if s in df_io_master["Shape"].unique()] + [s for s in sorted(df_io_master["Shape"].unique()) if s not in SHAPE_ORDER and str(s).strip()]
+            gio_shape = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Shape", shapes_present, first_m, days_elapsed)
+
+            sizes_present = [s for s in SIZE_ORDER_GIO if s in df_io_master["Size"].unique()]
+            gio_size = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Size", sizes_present, first_m, days_elapsed)
+
+            colors_present = [c for c in COLOR_ORDER if c in df_io_master["Color"].unique()] + [c for c in sorted(df_io_master["Color"].unique()) if c not in COLOR_ORDER and str(c).strip()]
+            gio_color = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Color", colors_present, first_m, days_elapsed)
+
+            clar_present = [c for c in CLARITY_ORDER if c in df_io_master["Clarity"].unique()]
+            gio_clarity = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Clarity", clar_present, first_m, days_elapsed)
+
+            cuts_present = [c for c in CUT_GROUP_ORDER if c in df_io_master["Cut Group"].unique()]
+            gio_cut = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Cut Group", cuts_present, first_m, days_elapsed)
+
+            fluos_present = [f for f in FLUO_ORDER if f in df_io_master["Fluo"].unique()]
+            gio_fluo = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Fluo", fluos_present, first_m, days_elapsed)
+
+            st.markdown("#### 🎛️ Section 9 Interactive Slicers (Handler × Month → Size Breakdown)")
+            sc1, sc2 = st.columns([3, 2])
+            with sc1:
+                sel_gio_h = render_slicer("Handler", ordered_h, "slicer_gio_handler", multi=False, cols_per_row=4, default_single="MINI-DOSSIER")
+            with sc2:
+                sel_gio_m = render_slicer("Month", ordered_months, "slicer_gio_month", multi=False, cols_per_row=3, default_single=first_m)
+
+            gio_h_size = build_gio_section(
+                df_io_master, df_stock_master, df_reval_master, df_manual_master,
+                "Size", sizes_present, first_m, days_elapsed,
+                filter_handler=sel_gio_h, filter_month=sel_gio_m,
+            )
+
+            gio_sections_export = [
+                ("Month", gio_month, True, True),
+                ("Handler", gio_handler, True, False),
+                ("Shape", gio_shape, False, False),
+                ("Size", gio_size, False, False),
+                ("Color", gio_color, False, False),
+                ("Clarity", gio_clarity, False, False),
+                ("Cut Group", gio_cut, False, False),
+                ("Fluorescence", gio_fluo, False, False),
+                (f"Size ({sel_gio_h} | {sel_gio_m})", gio_h_size, False, False),
+            ]
+            gio_xlsx_bytes = generate_gio_excel_bytes(gio_sections_export, days_elapsed, latest_m)
+            st.download_button(
+                label="⬇️ Download Full Goods In-Out Summary (All 9 Tables — Live Formulas).xlsx",
+                data=gio_xlsx_bytes,
+                file_name=f"Goods_In_Out_Summary_{latest_m.replace(chr(39), '')}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                type="primary",
+                key="dl_gio_all_9_xlsx",
+            )
+
+            st.markdown(render_gio_html(gio_month, "Month", include_expense=True, banner_text=f"Goods In-Out Summary — Updated till {latest_m} (Days: {days_elapsed})"), unsafe_allow_html=True)
+            st.markdown(render_gio_html(gio_handler, "Handler", include_expense=True), unsafe_allow_html=True)
+            st.markdown(render_gio_html(gio_shape, "Shape"), unsafe_allow_html=True)
+            st.markdown(render_gio_html(gio_size, "Size"), unsafe_allow_html=True)
+            st.markdown(render_gio_html(gio_color, "Color"), unsafe_allow_html=True)
+            st.markdown(render_gio_html(gio_clarity, "Clarity"), unsafe_allow_html=True)
+            st.markdown(render_gio_html(gio_cut, "Cut Group"), unsafe_allow_html=True)
+            st.markdown(render_gio_html(gio_fluo, "Fluorescence"), unsafe_allow_html=True)
+            st.markdown(render_gio_html(gio_h_size, f"Size — {sel_gio_h} ({sel_gio_m})"), unsafe_allow_html=True)
+
+    # ==========================================================================
+    # SUB-TAB 2: STOCK SUMMARY (HANDLER SLICER + ALL 11 PIVOT TABLES)
+    # ==========================================================================
+    with sub_stk:
+        if df_stock_master.empty:
+            st.info("Upload Current Stock in Tab 1 (Box #10) to view Stock Summary.")
+        else:
+            stk_df = df_stock_master.copy()
+            stk_handlers = [h for h in DEFAULT_HANDLERS if h in stk_df["Handler"].unique()] + [
+                h for h in sorted(stk_df["Handler"].unique()) if h not in DEFAULT_HANDLERS and str(h).strip()
+            ]
+            sel_stk_h = render_slicer("Handler Slicer (Controls All 11 Stock Summary Tables)", stk_handlers, "slicer_stk_handler", multi=True, cols_per_row=4)
+            if sel_stk_h:
+                stk_df = stk_df[stk_df["Handler"].isin(sel_stk_h)]
+
+            pivot_defs = [
+                ("Stock Status", "Stock Status", None),
+                ("Size Group", "Size Group", SIZE_LABELS),
+                ("Color", "Color", COLOR_ORDER),
+                ("Clarity", "Clarity", CLARITY_ORDER),
+                ("Cut Group", "Cut Group", CUT_GROUP_ORDER),
+                ("Fluo", "Fluo", FLUO_ORDER),
+                ("Table Black", "Table Black", None),
+                ("Tinge Status", "Tinge Status", None),
+                ("Side Black", "Side Black", None),
+                ("Milky", "Milky", None),
+                ("Age Group", "Age Group", AGE_LABELS),
+            ]
+            stk_tables = {title: build_stock_pivot_df(stk_df, col, order) for title, col, order in pivot_defs}
+
+            stk_xlsx = generate_stock_summary_excel(stk_tables, f"Stock Summary — {selected_month}")
+            st.download_button(
+                label="⬇️ Download Stock Summary (All 11 Tables — Live Formulas).xlsx",
+                data=stk_xlsx,
+                file_name=f"Stock_Summary_{selected_month.replace(chr(39), '')}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                type="primary",
+                key="dl_stk_11_xlsx",
+            )
+
+            col_a, col_b, col_c = st.columns(3)
+            layout_groups = [
+                (col_a, ["Stock Status", "Size Group"]),
+                (col_b, ["Color", "Clarity", "Age Group"]),
+                (col_c, ["Cut Group", "Fluo", "Table Black", "Tinge Status", "Side Black", "Milky"]),
+            ]
+            for container_col, names in layout_groups:
+                with container_col:
+                    for name in names:
+                        st.markdown(f"**{name}**")
+                        t_df = stk_tables.get(name, pd.DataFrame())
+                        if not t_df.empty:
+                            st.dataframe(
+                                t_df.style.format({"Stones": "{:,.0f}", "Weight": "{:,.2f}", "$/Cts": "$ {:,.2f}", "Amount $": "$ {:,.2f}"}),
+                                use_container_width=True,
+                                hide_index=True,
+                            )
+
+    # ==========================================================================
+    # SUB-TAB 3: REVALUATION BREAKUP (HANDLER & MONTH SLICERS + COLOUR x CLARITY)
+    # ==========================================================================
+    with sub_rev:
+        if df_reval_master.empty:
+            st.info("Upload Stock Revaluation in Tab 1 (Box #8) to view Revaluation Breakup.")
+        else:
+            rev_df = df_reval_master.copy()
+            r_s1, r_s2 = st.columns([3, 2])
+            with r_s1:
+                rev_handlers = [h for h in DEFAULT_HANDLERS if h in rev_df["Handler"].unique()] + [
+                    h for h in sorted(rev_df["Handler"].unique()) if h not in DEFAULT_HANDLERS and str(h).strip()
+                ]
+                sel_rev_h = render_slicer("Handler Slicer", rev_handlers, "slicer_rev_handler", multi=True, cols_per_row=4)
+            with r_s2:
+                rev_months = [m for m in MONTHS_LIST if m in rev_df["Month"].unique()] if "Month" in rev_df.columns else []
+                sel_rev_m = render_slicer("Month Slicer", rev_months, "slicer_rev_month", multi=True, cols_per_row=3) if rev_months else []
+
+            if sel_rev_h:
+                rev_df = rev_df[rev_df["Handler"].isin(sel_rev_h)]
+            if sel_rev_m and "Month" in rev_df.columns:
+                rev_df = rev_df[rev_df["Month"].isin(sel_rev_m)]
+
+            clr_col = "Colour" if "Colour" in rev_df.columns else ("Color" if "Color" in rev_df.columns else None)
+            if clr_col and "Clarity" in rev_df.columns and "PL Amount$" in rev_df.columns:
+                rev_df["PL Amount$"] = clean_numeric(rev_df["PL Amount$"])
+                mat = rev_df.pivot_table(index=clr_col, columns="Clarity", values="PL Amount$", aggfunc="sum", fill_value=0.0)
+                row_ord = [c for c in COLOR_ORDER if c in mat.index] + [c for c in mat.index if c not in COLOR_ORDER]
+                col_ord = [c for c in CLARITY_ORDER if c in mat.columns] + [c for c in mat.columns if c not in CLARITY_ORDER]
+                mat = mat.reindex(index=row_ord, columns=col_ord, fill_value=0.0)
+                mat["Grand Total"] = mat.sum(axis=1)
+                mat.loc["Grand Total"] = mat.sum(axis=0)
+                mat_disp = mat.reset_index().rename(columns={clr_col: "Colour"})
+
+                rev_xlsx = generate_matrix_excel(mat_disp, "Revaluation Breakup", f"Stock Revaluation Breakup — {selected_month}")
+                st.download_button(
+                    label="⬇️ Download Revaluation Breakup (Colour × Clarity — Live Formulas).xlsx",
+                    data=rev_xlsx,
+                    file_name=f"Revaluation_Breakup_{selected_month.replace(chr(39), '')}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    type="primary",
+                    key="dl_rev_mat_xlsx",
+                )
+                num_cols_mat = [c for c in mat_disp.columns if c != "Colour"]
+                st.dataframe(
+                    mat_disp.style.format({c: "$ {:,.2f}" for c in num_cols_mat}),
+                    use_container_width=True,
+                    hide_index=True,
+                )
+            else:
+                st.dataframe(rev_df.head(100), use_container_width=True, hide_index=True)
+
+    # ==========================================================================
+    # SUB-TAB 4: SOLD (SEARCH RESULT CALCULATOR + HANDLER SLICER + 5 TABLES)
+    # ==========================================================================
+    with sub_sold:
+        if not has_io:
+            st.info("Upload Sales Invoice data in Tab 1 to view Sold Analysis.")
+        else:
+            sales_df = df_io_master[df_io_master["Status"] == "Sales Invoice"].copy()
+            if sales_df.empty:
+                st.info("No Sales Invoice rows found yet.")
+            else:
+                st.markdown("#### 🔍 Search Result wise Monthly Sold Goods (Fancy-Shape Bug Fixed)")
+                sr1, sr2, sr3 = st.columns([2, 1, 2])
+                with sr1:
+                    sr_shape = render_slicer("Shape *", [s for s in SHAPE_ORDER if s in sales_df["Shape"].unique()], "sr_shape", multi=False, cols_per_row=4, default_single="RBC")
+                with sr2:
+                    sr_cts = st.number_input("Cts *", min_value=0.01, max_value=30.0, value=0.30, step=0.05, key="sr_cts_in")
+                    sr_size = assign_size_group(pd.Series([sr_cts])).iloc[0]
+                    st.metric("Auto Size Group", sr_size)
+                with sr3:
+                    sr_color = render_slicer("Color *", [c for c in COLOR_ORDER if c in sales_df["Color"].unique()], "sr_color", multi=False, cols_per_row=5, default_single="F")
+
+                sr4, sr5, sr6 = st.columns(3)
+                with sr4:
+                    sr_clarity = render_slicer("Clarity *", [c for c in CLARITY_ORDER if c in sales_df["Clarity"].unique()], "sr_clarity", multi=False, cols_per_row=4, default_single="VS2")
+                with sr5:
+                    sr_cut = render_slicer("Cut Group (RBC only)", [c for c in CUT_GROUP_ORDER if c in sales_df["Cut Group"].unique()], "sr_cut", multi=False, cols_per_row=3, default_single="3EX")
+                with sr6:
+                    sr_fluo = render_slicer("Fluo *", [f for f in FLUO_ORDER if f in sales_df["Fluo"].unique()], "sr_fluo", multi=False, cols_per_row=3, default_single="NON")
+
+                q = sales_df[
+                    (sales_df["Shape"] == sr_shape)
+                    & (sales_df["Size"] == sr_size)
+                    & (sales_df["Color"] == sr_color)
+                    & (sales_df["Clarity"] == sr_clarity)
+                    & (sales_df["Fluo"] == sr_fluo)
+                ]
+                if sr_shape == "RBC":
+                    q = q[q["Cut Group"] == sr_cut]
+
+                sr_rows = {"Metric": ["PCS", "CTS", "$/CTS", "AMOUNT $", "SALES DISC %"]}
+                for m in ordered_months:
+                    qm = q[q["Month"] == m]
+                    pcs = float(qm["Pcs"].sum())
+                    cts = float(qm["Weight"].sum())
+                    amt = float(qm["Sale/Sold Amount $"].sum())
+                    rap_t = float(qm["Rap Total"].sum())
+                    rate = amt / cts if cts > 0 else 0.0
+                    disc = ((amt / rap_t) * 100.0 - 100.0) if rap_t > 0 else 0.0
+                    sr_rows[m] = [f"{pcs:,.0f}", f"{cts:,.2f}", f"$ {rate:,.2f}" if rate else "", f"$ {amt:,.2f}", f"{disc:,.2f}%" if rap_t else ""]
+
+                st.dataframe(pd.DataFrame(sr_rows), use_container_width=True, hide_index=True)
+
+                if not q.empty:
+                    per_stone_rate = q["Sale/Sold Amount $"] / q["Weight"].replace(0, np.nan)
+                    k1, k2 = st.columns(2)
+                    k1.metric("🟢 Highest Price $/Cts", f"$ {per_stone_rate.max():,.2f}")
+                    k2.metric("🔴 Lowest Price $/Cts", f"$ {per_stone_rate.min():,.2f}")
+
+                st.divider()
+                sold_handlers = [h for h in DEFAULT_HANDLERS if h in sales_df["Handler"].unique()]
+                sel_sold_h = render_slicer("Handler Slicer (Controls All Sold Breakdown Tables Below)", sold_handlers, "slicer_sold_handler", multi=True, cols_per_row=4)
+                s_filt = sales_df[sales_df["Handler"].isin(sel_sold_h)] if sel_sold_h else sales_df
+
+                st.markdown("**1. Monthly Selling Summary**")
+                m_sum = s_filt.groupby("Month", as_index=False).agg(
+                    Pcs=("Pcs", "sum"), Weight=("Weight", "sum"), Sold_Amt=("Sale/Sold Amount $", "sum")
+                )
+                m_sum["Avg Size"] = np.where(m_sum["Pcs"] > 0, m_sum["Weight"] / m_sum["Pcs"], 0.0)
+                m_sum["$/Cts"] = np.where(m_sum["Weight"] > 0, m_sum["Sold_Amt"] / m_sum["Weight"], 0.0)
+                st.dataframe(
+                    m_sum.style.format({"Pcs": "{:,.0f}", "Weight": "{:,.2f}", "Sold_Amt": "$ {:,.2f}", "Avg Size": "{:,.2f}", "$/Cts": "$ {:,.2f}"}),
+                    use_container_width=True, hide_index=True,
+                )
+
+                sc_a, sc_b = st.columns(2)
+                for col_ui, dim_lbl, dim_c, ord_list in [
+                    (sc_a, "2. Shape wise Sold", "Shape", SHAPE_ORDER),
+                    (sc_b, "3. Size wise Sold", "Size", SIZE_ORDER_GIO),
+                    (sc_a, "4. Color wise Sold", "Color", COLOR_ORDER),
+                    (sc_b, "5. Clarity wise Sold", "Clarity", CLARITY_ORDER),
+                ]:
+                    with col_ui:
+                        st.markdown(f"**{dim_lbl}**")
+                        g_s = s_filt.groupby(dim_c, as_index=False).agg(
+                            Pcs=("Pcs", "sum"), Weight=("Weight", "sum"), Sold_Amt=("Sale/Sold Amount $", "sum")
+                        )
+                        g_s["$/Cts"] = np.where(g_s["Weight"] > 0, g_s["Sold_Amt"] / g_s["Weight"], 0.0)
+                        g_s["__o"] = g_s[dim_c].apply(lambda x: ord_list.index(x) if x in ord_list else 999)
+                        g_s = g_s.sort_values("__o").drop(columns="__o").reset_index(drop=True)
+                        tot_s = pd.DataFrame([{
+                            dim_c: "Grand Total",
+                            "Pcs": g_s["Pcs"].sum(),
+                            "Weight": g_s["Weight"].sum(),
+                            "Sold_Amt": g_s["Sold_Amt"].sum(),
+                            "$/Cts": g_s["Sold_Amt"].sum() / g_s["Weight"].sum() if g_s["Weight"].sum() > 0 else 0.0,
+                        }])
+                        g_s = pd.concat([g_s, tot_s], ignore_index=True)
+                        st.dataframe(
+                            g_s.style.format({"Pcs": "{:,.0f}", "Weight": "{:,.2f}", "Sold_Amt": "$ {:,.2f}", "$/Cts": "$ {:,.2f}"}),
+                            use_container_width=True, hide_index=True,
+                        )
+
+    # ==========================================================================
+    # SUB-TAB 5: TOTAL STOCK & REVALUATION (LAXMI DIAMOND NET P/L SHEET)
+    # ==========================================================================
+    with sub_tot:
+        if not has_io:
+            st.info("Upload monthly data in Tab 1 to view Total Stock & Revaluation P/L.")
+        else:
+            out_all = df_io_master[df_io_master["Status Type"] == "Outward"].copy()
+            rev_map_all = df_reval_master.groupby("Handler")["PL Amount$"].sum().to_dict() if (not df_reval_master.empty and "PL Amount$" in df_reval_master.columns) else {}
+            exp_total_all = float(df_manual_master["Expense ($)"].sum()) if (not df_manual_master.empty and "Expense ($)" in df_manual_master.columns) else 0.0
+
+            pl_rows = []
+            for h in ordered_h:
+                oh = out_all[out_all["Handler"] == h]
+                pcs = float(oh["Pcs"].sum())
+                wt = float(oh["Weight"].sum())
+                cost = float(oh["Cost Amount $"].sum())
+                sold = float(oh["Sale/Sold Amount $"].sum())
+                pl = sold - cost
+                pl_pct = (pl / cost * 100.0) if cost > 0 else 0.0
+                s_rev = float(rev_map_all.get(h, 0.0))
+                imp_pct = (s_rev / sold * 100.0) if sold > 0 else 0.0
+                pl_comp = pl + s_rev
+                per_pct = (pl_comp / sold * 100.0) if sold > 0 else 0.0
+                if pcs > 0 or abs(s_rev) > 0:
+                    pl_rows.append({
+                        "Handler": h, "Pcs": pcs, "Weight": wt, "Cost Amount $": cost,
+                        "Sold Amount $": sold, "P/L Amount": pl, "P/L %": pl_pct,
+                        "Stock Revaluation $(+/-)": s_rev, "Profit Margin Impact %": imp_pct,
+                        "P/L Comp With S.REV $": pl_comp, "Per(%)": per_pct,
+                    })
+
+            df_tot_pl = pd.DataFrame(pl_rows)
+            if df_tot_pl.empty:
+                st.info("No Outward / Revaluation entries found yet.")
+            else:
+                gt_cost = df_tot_pl["Cost Amount $"].sum()
+                gt_sold = df_tot_pl["Sold Amount $"].sum()
+                gt_pl = gt_sold - gt_cost
+                gt_rev = df_tot_pl["Stock Revaluation $(+/-)"].sum()
+                gt_comp = gt_pl + gt_rev
+                gt_row = pd.DataFrame([{
+                    "Handler": "Grand Total",
+                    "Pcs": df_tot_pl["Pcs"].sum(),
+                    "Weight": df_tot_pl["Weight"].sum(),
+                    "Cost Amount $": gt_cost,
+                    "Sold Amount $": gt_sold,
+                    "P/L Amount": gt_pl,
+                    "P/L %": (gt_pl / gt_cost * 100.0) if gt_cost > 0 else 0.0,
+                    "Stock Revaluation $(+/-)": gt_rev,
+                    "Profit Margin Impact %": (gt_rev / gt_sold * 100.0) if gt_sold > 0 else 0.0,
+                    "P/L Comp With S.REV $": gt_comp,
+                    "Per(%)": (gt_comp / gt_sold * 100.0) if gt_sold > 0 else 0.0,
+                }])
+                df_tot_pl = pd.concat([df_tot_pl, gt_row], ignore_index=True)
+
+                st.dataframe(
+                    df_tot_pl.style.format({
+                        "Pcs": "{:,.0f}", "Weight": "{:,.2f}", "Cost Amount $": "$ {:,.2f}",
+                        "Sold Amount $": "$ {:,.2f}", "P/L Amount": "$ {:,.2f}", "P/L %": "{:,.2f}%",
+                        "Stock Revaluation $(+/-)": "$ {:,.2f}", "Profit Margin Impact %": "{:,.2f}%",
+                        "P/L Comp With S.REV $": "$ {:,.2f}", "Per(%)": "{:,.2f}%",
+                    }),
+                    use_container_width=True, hide_index=True,
+                )
+
+                net_final = gt_comp - exp_total_all
+                k1, k2, k3 = st.columns(3)
+                k1.metric("P/L Comp With S.REV $", f"$ {gt_comp:,.2f}")
+                k2.metric("Total Expenses", f"$ {exp_total_all:,.2f}")
+                k3.metric("Net Profit / Loss Amount", f"$ {net_final:,.2f}")
+
+                tot_pl_xlsx = generate_total_rev_pl_excel(df_tot_pl, exp_total_all, f"Updated till {latest_m}")
+                st.download_button(
+                    label="⬇️ Download TOTAL STOCK.REVALUATION (.xlsx with Live Formulas)",
+                    data=tot_pl_xlsx,
+                    file_name=f"Total_Stock_Revaluation_{latest_m.replace(chr(39), '')}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    type="primary",
+                    key="dl_tot_rev_pl_xlsx",
+                )
+
+    # ==========================================================================
+    # SUB-TAB 6: FULL PIVOT WORKBOOK (.XLSX) + FORMULA LEDGER EXPORT
+    # ==========================================================================
+    with sub_wb:
+        st.caption(
+            "Injects exact 37-col Stock, 23-col Movement, 26-col Revaluation & 25-col Weight Loss into Master Template, "
+            "auto-fixes Sold Fancy-shape formulas, and sets Refresh-On-Load for all 18 Pivots & 3 Slicers."
+        )
+
+        if has_io:
+            formula_xlsx = generate_multi_month_ledger_excel(ordered_months, per_month_dfs, ordered_h)
+            st.download_button(
+                label=f"📐 Download Formula Ledger Excel ({', '.join(ordered_months)}).xlsx (Live Formulas)",
+                data=formula_xlsx,
+                file_name=f"Ledger_Formulas_Updated_till_{latest_m.replace(chr(39), '')}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True,
+                key="dl_formula_ledger_reports_tab",
+            )
+
+        st.divider()
+        active_template = find_master_template()
+
+        if active_template:
+            st.success(
+                f"✅ **Template Auto-Fetched:** `{active_template}` ({file_mb(active_template)})\n\n"
+                f"✅ **App Merged Data Auto-Fetched:** `{len(df_io_master):,}` Inward/Outward rows | "
+                f"`{len(df_stock_master):,}` Current Stock rows | "
+                f"`{len(df_reval_master):,}` Revaluation rows | `{len(df_wl_master):,}` Weight Loss rows"
+            )
+
+            if st.button("⚡ Generate Full Pivot Workbook (.xlsx)", type="primary", use_container_width=True, key="btn_gen_pivot_wb"):
+                if df_io_master.empty and df_stock_master.empty:
+                    st.warning("Please upload and merge data in Tab 1 first.")
+                else:
+                    with st.spinner("Auto-fetching merged sheets & injecting into Master Pivot Template..."):
+                        try:
+                            full_xlsx = inject_into_master_template(
+                                active_template, df_io_master, df_stock_master, df_reval_master, df_wl_master
+                            )
+                            st.session_state["pivot_workbook_bytes"] = full_xlsx
+                            st.success("✅ Done! Click Download below and press Ctrl+Alt+F5 in Excel to refresh all 18 Pivots & 3 Slicers.")
+                        except Exception as e:
+                            st.error(f"Export error: {e}")
+
+            if "pivot_workbook_bytes" in st.session_state:
+                st.download_button(
+                    label=f"⬇️ Download Full Pivot Workbook — Surat Handlers ({selected_month}).xlsx",
+                    data=st.session_state["pivot_workbook_bytes"],
+                    file_name=f"Surat_Handlers_Pivot_Analysis_{selected_month.replace(chr(39), '')}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    type="primary",
+                    use_container_width=True,
+                    key="dl_pivot_workbook",
+                )
+        else:
+            st.warning(
+                "Master Template not found yet. Upload your `.xlsx` file ONCE below (or push it as `master_template.xlsx` to GitHub) "
+                "to enable 1-click Auto-Fetch Pivot Export."
+            )
+
+        with st.expander("🔄 Upload / Replace Master Pivot Template (.xlsx)", expanded=(active_template is None)):
+            tpl_upload = st.file_uploader("Upload Master Excel Template (.xlsx only)", type=["xlsx"], key="tpl_uploader")
+            if tpl_upload is not None:
+                with open(TEMPLATE_FILE, "wb") as fp:
+                    fp.write(tpl_upload.getvalue())
+                st.success(f"✅ Master Template saved ({file_mb(TEMPLATE_FILE)})!")
+                st.rerun()
