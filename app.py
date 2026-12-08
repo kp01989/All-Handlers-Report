@@ -12,7 +12,7 @@ import streamlit as st
 import xlsxwriter
 
 # ==============================================================================
-# PAGE CONFIG & STYLING
+# PAGE CONFIG & DARK THEME STYLING
 # ==============================================================================
 st.set_page_config(
     page_title="Surat Handlers Analysis Platform",
@@ -27,57 +27,59 @@ st.markdown(
     .block-container { padding-top: 3.6rem; padding-bottom: 2rem; }
     div[data-testid="stMetricValue"] { font-size: 1.4rem; }
     .slicer-hdr {
-        background: #1f4e78;
-        color: #ffffff;
+        background: #1c2431;
+        color: #f0f6fc;
         font-weight: 700;
         font-size: 13px;
         padding: 5px 10px;
         border-radius: 5px;
+        border-left: 3px solid #58a6ff;
         margin-bottom: 6px;
         letter-spacing: 0.3px;
     }
     .rpt-outer {
         width: 100%;
-        border: 1px solid #2c3e50;
+        border: 1px solid #30363d;
         border-radius: 6px;
         overflow: hidden;
-        background: #ffffff;
+        background: #0e1117;
         margin-bottom: 20px;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
     }
     .rpt-title {
-        background: linear-gradient(90deg, #1f4e78, #2f5597);
-        color: #ffffff;
+        background: linear-gradient(90deg, #161b22, #1f2937);
+        color: #f0f6fc;
         font-family: 'Century Gothic', Arial, sans-serif;
         font-size: 14px;
         font-weight: 700;
-        padding: 7px 12px;
+        padding: 8px 12px;
+        border-bottom: 1px solid #30363d;
         letter-spacing: 0.3px;
     }
     .rpt-wrap {
         width: 100%;
         overflow-x: auto;
-        background: #ffffff;
+        background: #0e1117;
     }
     table.xl-rpt {
         border-collapse: collapse;
         font-family: 'Century Gothic', Arial, sans-serif;
         font-size: 12.5px;
         width: 100%;
-        color: #111111;
+        color: #e6edf3;
     }
     table.xl-rpt th, table.xl-rpt td {
-        border: 1px solid #b8c4d4;
+        border: 1px solid #262c36;
         padding: 6px 10px;
         text-align: right;
         white-space: nowrap;
     }
     table.xl-rpt th {
-        background: #d9e1f2;
-        color: #1f4e78;
+        background: #161b22;
+        color: #c9d1d9;
         text-align: center;
         font-weight: 700;
-        border-bottom: 2px solid #1f4e78;
+        border-bottom: 2px solid #30363d;
     }
     table.xl-rpt th:first-child, table.xl-rpt td:first-child {
         position: sticky;
@@ -85,38 +87,32 @@ st.markdown(
         z-index: 2;
         text-align: left;
         font-weight: 700;
-        border-right: 2px solid #8ea9db;
+        color: #f0f6fc;
+        border-right: 2px solid #30363d;
     }
-    table.xl-rpt tbody tr:nth-child(even) td {
-        background: #f6f9fc;
-    }
-    table.xl-rpt tbody tr:nth-child(odd) td {
-        background: #ffffff;
-    }
-    table.xl-rpt tbody tr:hover td {
-        background: #eaf2fb;
-    }
+    table.xl-rpt tbody tr:nth-child(odd) td { background: #0e1117; }
+    table.xl-rpt tbody tr:nth-child(even) td { background: #131720; }
+    table.xl-rpt tbody tr:hover td { background: #1c2431; }
     table.xl-rpt td.gt-col {
-        background: #e8eef8 !important;
+        background: #17202e !important;
         font-weight: 700;
-        color: #1f4e78;
     }
     table.xl-rpt tr.gt-row td {
-        background: #2f5597 !important;
+        background: #1f2d40 !important;
         color: #ffffff !important;
         font-weight: 800 !important;
         font-size: 13px;
-        border-top: 2px solid #000000 !important;
-        border-bottom: 2px solid #000000 !important;
+        border-top: 2px solid #58a6ff !important;
+        border-bottom: 2px solid #58a6ff !important;
     }
     table.xl-rpt tr.gt-row td:first-child {
-        background: #1f4e78 !important;
+        background: #25374f !important;
         color: #ffffff !important;
     }
-    .val-pos { color: #006100 !important; font-weight: 700; }
-    .val-neg { color: #9c0006 !important; font-weight: 700; }
-    table.xl-rpt tr.gt-row td.val-pos { color: #b7f7c2 !important; }
-    table.xl-rpt tr.gt-row td.val-neg { color: #ffb3b3 !important; }
+    .val-pos { color: #58a6ff !important; font-weight: 700; }
+    .val-neg { color: #ff6b6b !important; font-weight: 700; }
+    table.xl-rpt tr.gt-row td.val-pos { color: #79c0ff !important; }
+    table.xl-rpt tr.gt-row td.val-neg { color: #ff7b72 !important; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -230,7 +226,7 @@ AGE_LABELS = [
 
 
 # ==============================================================================
-# EXCEL-STYLE CLICKABLE SLICER & UNIFIED REPORT TABLE HTML RENDERER
+# EXCEL-STYLE CLICKABLE SLICER & DARK REPORT TABLE HTML RENDERER
 # ==============================================================================
 def render_slicer(title: str, options: list, state_key: str, multi: bool = True, cols_per_row: int = 4, default_single=None):
     clean_opts = [str(o) for o in options if str(o).strip()]
@@ -288,7 +284,7 @@ def render_styled_report_table(
     signed_cols: set = None,
     highlight_total_col: bool = False,
 ) -> str:
-    """Renders a full-width stacked HTML table with bold highlighted Grand Total row."""
+    """Renders a dark-themed full-width stacked HTML table (Plus=Blue, Minus=Red, Bold Distinct Grand Total)."""
     if df.empty:
         return ""
     fmt_map = fmt_map or {}
@@ -330,7 +326,13 @@ def render_styled_report_table(
                 else:
                     disp = f"{f_val:,.2f}"
             else:
-                disp = escape(str(val))
+                s_val = str(val).strip()
+                if first_val == "SALES DISC %" and c != "Metric" and s_val:
+                    if s_val.startswith("-"):
+                        classes.append("val-neg")
+                    elif s_val not in ("0", "0.00%", ""):
+                        classes.append("val-pos")
+                disp = escape(s_val)
 
             cls_attr = f' class="{" ".join(classes)}"' if classes else ""
             html.append(f"<td{cls_attr}>{disp}</td>")
@@ -997,60 +999,64 @@ def build_all_months_ledgers(df_io, df_reval, df_wl, df_manual, handlers_order, 
 
 
 def render_excel_ledger_html(df_led: pd.DataFrame, block_title: str, banner_text: str = None) -> str:
+    """Renders dark-themed Ledger table: Plus/Inward = Blue font, Minus/Outward = Red font, Bold Dark Total."""
     def f_int(v): return f"{v:,.0f}" if v != 0 else "0"
     def f_wt(v): return f"{v:,.2f}"
     def f_cur(v): return f"$ {v:,.2f}" if abs(v) > 0.004 else "$ -"
     def f_rate(v): return f"$ {v:,.2f}" if abs(v) > 0.004 else ""
     def f_pct(v): return f"{v:,.2f}%"
+    def s_cls(v): return "c-plus" if v > 0.004 else ("c-minus" if v < -0.004 else "c-neu")
 
     css = """
     <style>
     .ledger-outer {
-        width: 100%; border: 1px solid #2c3e50; border-radius: 6px;
-        overflow: hidden; background: #ffffff; margin-bottom: 20px;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+        width: 100%; border: 1px solid #30363d; border-radius: 6px;
+        overflow: hidden; background: #0e1117; margin-bottom: 20px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
     }
-    .ledger-wrap { width: 100%; overflow-x: auto; background: #ffffff; }
+    .ledger-wrap { width: 100%; overflow-x: auto; background: #0e1117; }
     table.xl-ledger {
         border-collapse: collapse; font-family: 'Century Gothic', Arial, sans-serif;
-        font-size: 12px; width: max-content; color: #111;
+        font-size: 12px; width: max-content; color: #e6edf3;
     }
     table.xl-ledger th, table.xl-ledger td {
-        border: 1px solid #999; padding: 5px 8px; text-align: right; white-space: nowrap;
+        border: 1px solid #262c36; padding: 5px 8px; text-align: right; white-space: nowrap;
     }
     table.xl-ledger th { text-align: center; font-weight: 700; }
     table.xl-ledger td.col-h, table.xl-ledger th.col-h {
         position: sticky; left: 0; z-index: 3; text-align: left; font-weight: 700;
-        background: #ffffff; color: #1f4e78; border-right: 2px solid #444;
+        background: #161b22; color: #f0f6fc; border-right: 2px solid #30363d;
     }
-    table.xl-ledger th.col-h { background: #d9e1f2; color: #000; z-index: 4; }
+    table.xl-ledger th.col-h { background: #1c2431; color: #f0f6fc; z-index: 4; }
     .banner-row {
-        background: linear-gradient(90deg, #1f4e78, #4472c4); color: #fff;
+        background: linear-gradient(90deg, #161b22, #1f2937); color: #f0f6fc;
         font-size: 15px; font-weight: 700; text-align: center; padding: 7px;
+        border-bottom: 1px solid #30363d;
     }
-    .g-blue   { background: #ddebf7; color: #1f4e78; }
-    .g-blue2  { background: #5b9bd5; color: #000; }
-    .g-peach  { background: #f8cbad; color: #9c0006; }
-    .g-peach2 { background: #f4b084; color: #000; }
-    .g-lblue  { background: #d9e1f2; color: #1f4e78; }
-    .g-steel  { background: #8ea9db; color: #000; }
-    .g-green  { background: #a9d08e; color: #000; }
-    .g-lgreen { background: #c6e0b4; color: #000; }
-    .c-blue   { background: #eff5fb; color: #1f4e78; }
-    .c-peach  { background: #fdf2eb; color: #9c0006; }
-    .c-steel  { background: #e8eef8; color: #1f4e78; }
-    .c-green  { background: #edf6e8; color: #000; }
-    .pl-pos   { background: #00b050 !important; color: #fff !important; font-weight: 700; }
-    .pl-neg   { background: #ff0000 !important; color: #fff !important; font-weight: 700; }
+    .h-plus   { background: #161b22; color: #58a6ff; }
+    .h-plus2  { background: #1c2128; color: #79c0ff; }
+    .h-minus  { background: #161b22; color: #ff6b6b; }
+    .h-minus2 { background: #1c2128; color: #ff8a8a; }
+    .h-neu    { background: #161b22; color: #e6edf3; }
+    .h-neu2   { background: #1c2128; color: #c9d1d9; }
+    table.xl-ledger tbody tr:nth-child(odd) td { background: #0e1117; }
+    table.xl-ledger tbody tr:nth-child(even) td { background: #131720; }
+    table.xl-ledger tbody tr:hover td { background: #1c2431; }
+    table.xl-ledger tbody tr td.col-h { background: #161b22; }
+    .c-plus  { color: #58a6ff !important; font-weight: 600; }
+    .c-minus { color: #ff6b6b !important; font-weight: 600; }
+    .c-neu   { color: #e6edf3 !important; }
     tr.tot-row td {
-        font-weight: 800 !important; font-size: 12.5px;
-        border-top: 2px solid #000 !important; border-bottom: 2px solid #000 !important;
+        background: #1f2d40 !important;
+        font-weight: 800 !important;
+        font-size: 12.5px;
+        border-top: 2px solid #58a6ff !important;
+        border-bottom: 2px solid #58a6ff !important;
     }
-    tr.tot-row td.col-h { background: #1f4e78 !important; color: #ffffff !important; }
-    tr.tot-row td.c-blue { background: #2f5597 !important; color: #ffffff !important; }
-    tr.tot-row td.c-peach { background: #c55a11 !important; color: #ffffff !important; }
-    tr.tot-row td.c-steel { background: #3b5998 !important; color: #ffffff !important; }
-    tr.tot-row td.c-green { background: #548235 !important; color: #ffffff !important; }
+    tr.tot-row td.col-h { background: #25374f !important; color: #ffffff !important; }
+    tr.tot-row td.c-plus { color: #79c0ff !important; }
+    tr.tot-row td.c-minus { color: #ff7b72 !important; }
+    tr.tot-row td.c-neu { color: #ffffff !important; }
     </style>
     """
 
@@ -1061,59 +1067,62 @@ def render_excel_ledger_html(df_led: pd.DataFrame, block_title: str, banner_text
     html.append(
         '<tr>'
         '<th class="col-h"></th>'
-        '<th class="g-blue" colspan="4">Opening</th>'
-        '<th class="g-blue" colspan="4">Purchase</th>'
-        '<th class="g-blue" colspan="4">New Inward</th>'
-        '<th class="g-blue" colspan="4">Transfer (+)</th>'
-        '<th class="g-peach" colspan="4">Sales Invoice</th>'
-        '<th class="g-peach" colspan="4">Transfer (-)</th>'
-        '<th class="g-peach" colspan="1">Weight Loss (-)</th>'
-        '<th class="g-lblue" colspan="1">Expense (+)</th>'
-        '<th class="g-lblue" colspan="1">Interest (+)</th>'
-        '<th class="g-peach" colspan="1">Stock Revaluation (+/-)</th>'
-        '<th class="g-steel" colspan="4">Closing (Effective)</th>'
-        '<th class="g-green" colspan="2">Closing (Current)</th>'
-        '<th class="g-green" colspan="2">Actual P/L</th>'
-        '<th class="g-lgreen" colspan="1">Sale %</th>'
+        '<th class="h-plus" colspan="4">Opening (+)</th>'
+        '<th class="h-plus" colspan="4">Purchase (+)</th>'
+        '<th class="h-plus" colspan="4">New Inward (+)</th>'
+        '<th class="h-plus" colspan="4">Transfer (+)</th>'
+        '<th class="h-minus" colspan="4">Sales Invoice (-)</th>'
+        '<th class="h-minus" colspan="4">Transfer (-)</th>'
+        '<th class="h-minus" colspan="1">Weight Loss (-)</th>'
+        '<th class="h-minus" colspan="1">Expense (-)</th>'
+        '<th class="h-plus" colspan="1">Interest (+)</th>'
+        '<th class="h-neu" colspan="1">Stock Revaluation (+/-)</th>'
+        '<th class="h-neu" colspan="4">Closing (Effective)</th>'
+        '<th class="h-neu" colspan="2">Closing (Current)</th>'
+        '<th class="h-neu" colspan="2">Actual P/L</th>'
+        '<th class="h-neu" colspan="1">Sale %</th>'
         '</tr>'
     )
     html.append(
         '<tr>'
         f'<th class="col-h">{block_title}</th>'
-        + ('<th class="g-blue2">Pcs</th><th class="g-blue2">Weight</th><th class="g-blue2">$/Cts</th><th class="g-blue2">Amount $</th>' * 4)
-        + ('<th class="g-peach2">Pcs</th><th class="g-peach2">Weight</th><th class="g-peach2">$/Cts</th><th class="g-peach2">Amount $</th>' * 2)
-        + '<th class="g-peach2">Cts</th>'
-        + '<th class="g-blue2">Amount $</th>'
-        + '<th class="g-blue2">Amount $</th>'
-        + '<th class="g-peach2">Amount $</th>'
-        + '<th class="g-steel">Pcs</th><th class="g-steel">Weight</th><th class="g-steel">$/Cts</th><th class="g-steel">Amount $</th>'
-        + '<th class="g-green">$/Cts</th><th class="g-green">Amount $</th>'
-        + '<th class="g-green">P/L Amount $</th><th class="g-green">P/L %</th>'
-        + '<th class="g-lgreen">Sale %</th>'
+        + ('<th class="h-plus2">Pcs</th><th class="h-plus2">Weight</th><th class="h-plus2">$/Cts</th><th class="h-plus2">Amount $</th>' * 4)
+        + ('<th class="h-minus2">Pcs</th><th class="h-minus2">Weight</th><th class="h-minus2">$/Cts</th><th class="h-minus2">Amount $</th>' * 2)
+        + '<th class="h-minus2">Cts</th>'
+        + '<th class="h-minus2">Amount $</th>'
+        + '<th class="h-plus2">Amount $</th>'
+        + '<th class="h-neu2">Amount $</th>'
+        + '<th class="h-neu2">Pcs</th><th class="h-neu2">Weight</th><th class="h-neu2">$/Cts</th><th class="h-neu2">Amount $</th>'
+        + '<th class="h-neu2">$/Cts</th><th class="h-neu2">Amount $</th>'
+        + '<th class="h-neu2">P/L Amount $</th><th class="h-neu2">P/L %</th>'
+        + '<th class="h-neu2">Sale %</th>'
         + '</tr></thead><tbody>'
     )
 
     for _, r in df_led.iterrows():
         is_tot = r["Handler"] == "Total"
         tr_cls = ' class="tot-row"' if is_tot else ""
-        pl_cls = "pl-pos" if r["pl_pct"] > 0 else ("pl-neg" if r["pl_pct"] < 0 else "c-green")
+        rev_c = s_cls(r["rev_a"])
+        pl_c = s_cls(r["pl_a"])
+        plp_c = s_cls(r["pl_pct"])
+
         html.append(
             f"<tr{tr_cls}>"
             f'<td class="col-h">{r["Handler"]}</td>'
-            f'<td class="c-blue">{f_int(r["op_p"])}</td><td class="c-blue">{f_wt(r["op_w"])}</td><td class="c-blue">{f_rate(r["op_r"])}</td><td class="c-blue">{f_cur(r["op_a"])}</td>'
-            f'<td class="c-blue">{f_int(r["pu_p"])}</td><td class="c-blue">{f_wt(r["pu_w"])}</td><td class="c-blue">{f_rate(r["pu_r"])}</td><td class="c-blue">{f_cur(r["pu_a"])}</td>'
-            f'<td class="c-blue">{f_int(r["in_p"])}</td><td class="c-blue">{f_wt(r["in_w"])}</td><td class="c-blue">{f_rate(r["in_r"])}</td><td class="c-blue">{f_cur(r["in_a"])}</td>'
-            f'<td class="c-blue">{f_int(r["tp_p"])}</td><td class="c-blue">{f_wt(r["tp_w"])}</td><td class="c-blue">{f_rate(r["tp_r"])}</td><td class="c-blue">{f_cur(r["tp_a"])}</td>'
-            f'<td class="c-peach">{f_int(r["sa_p"])}</td><td class="c-peach">{f_wt(r["sa_w"])}</td><td class="c-peach">{f_rate(r["sa_r"])}</td><td class="c-peach">{f_cur(r["sa_a"])}</td>'
-            f'<td class="c-peach">{f_int(r["tm_p"])}</td><td class="c-peach">{f_wt(r["tm_w"])}</td><td class="c-peach">{f_rate(r["tm_r"])}</td><td class="c-peach">{f_cur(r["tm_a"])}</td>'
-            f'<td class="c-peach">{f_wt(r["wl_w"])}</td>'
-            f'<td class="c-blue">{f_cur(r["exp_a"])}</td>'
-            f'<td class="c-blue">{f_cur(r["int_a"])}</td>'
-            f'<td class="c-peach">{f_cur(r["rev_a"])}</td>'
-            f'<td class="c-steel">{f_int(r["ce_p"])}</td><td class="c-steel">{f_wt(r["ce_w"])}</td><td class="c-steel">{f_rate(r["ce_r"])}</td><td class="c-steel">{f_cur(r["ce_a"])}</td>'
-            f'<td class="c-green">{f_rate(r["cc_r"])}</td><td class="c-green">{f_cur(r["cc_a"])}</td>'
-            f'<td class="c-green">{f_cur(r["pl_a"])}</td><td class="{pl_cls}">{f_pct(r["pl_pct"])}</td>'
-            f'<td class="c-green">{f_pct(r["sale_pct"])}</td>'
+            f'<td class="c-plus">{f_int(r["op_p"])}</td><td class="c-plus">{f_wt(r["op_w"])}</td><td class="c-plus">{f_rate(r["op_r"])}</td><td class="c-plus">{f_cur(r["op_a"])}</td>'
+            f'<td class="c-plus">{f_int(r["pu_p"])}</td><td class="c-plus">{f_wt(r["pu_w"])}</td><td class="c-plus">{f_rate(r["pu_r"])}</td><td class="c-plus">{f_cur(r["pu_a"])}</td>'
+            f'<td class="c-plus">{f_int(r["in_p"])}</td><td class="c-plus">{f_wt(r["in_w"])}</td><td class="c-plus">{f_rate(r["in_r"])}</td><td class="c-plus">{f_cur(r["in_a"])}</td>'
+            f'<td class="c-plus">{f_int(r["tp_p"])}</td><td class="c-plus">{f_wt(r["tp_w"])}</td><td class="c-plus">{f_rate(r["tp_r"])}</td><td class="c-plus">{f_cur(r["tp_a"])}</td>'
+            f'<td class="c-minus">{f_int(r["sa_p"])}</td><td class="c-minus">{f_wt(r["sa_w"])}</td><td class="c-minus">{f_rate(r["sa_r"])}</td><td class="c-minus">{f_cur(r["sa_a"])}</td>'
+            f'<td class="c-minus">{f_int(r["tm_p"])}</td><td class="c-minus">{f_wt(r["tm_w"])}</td><td class="c-minus">{f_rate(r["tm_r"])}</td><td class="c-minus">{f_cur(r["tm_a"])}</td>'
+            f'<td class="c-minus">{f_wt(r["wl_w"])}</td>'
+            f'<td class="c-minus">{f_cur(r["exp_a"])}</td>'
+            f'<td class="c-plus">{f_cur(r["int_a"])}</td>'
+            f'<td class="{rev_c}">{f_cur(r["rev_a"])}</td>'
+            f'<td class="c-neu">{f_int(r["ce_p"])}</td><td class="c-neu">{f_wt(r["ce_w"])}</td><td class="c-neu">{f_rate(r["ce_r"])}</td><td class="c-neu">{f_cur(r["ce_a"])}</td>'
+            f'<td class="c-neu">{f_rate(r["cc_r"])}</td><td class="c-neu">{f_cur(r["cc_a"])}</td>'
+            f'<td class="{pl_c}">{f_cur(r["pl_a"])}</td><td class="{plp_c}">{f_pct(r["pl_pct"])}</td>'
+            f'<td class="c-neu">{f_pct(r["sale_pct"])}</td>'
             "</tr>"
         )
 
@@ -1509,45 +1518,49 @@ def build_gio_section(
 
 
 def render_gio_html(df_gio: pd.DataFrame, dim_title: str, include_expense: bool = False, banner_text: str = None) -> str:
-    """Renders Goods In-Out Summary in exact Excel 25-column style (NO $/Cts) with standout Grand Total."""
+    """Renders dark-themed Goods In-Out Summary (25 cols, NO $/Cts): Plus=Blue font, Minus=Red font."""
     def f_int(v): return f"{v:,.0f}"
     def f_wt(v): return f"{v:,.2f}"
     def f_cur(v): return f"$ {v:,.2f}" if abs(v) > 0.004 else "$ -"
     def f_num(v): return f"{v:,.2f}" if abs(v) > 0.004 else ""
+    def s_cls(v): return "c-plus" if v > 0.004 else ("c-minus" if v < -0.004 else "c-neu")
 
     css = """
     <style>
     .gio-outer {
-        width: 100%; border: 1px solid #2c3e50; border-radius: 6px;
-        overflow: hidden; background: #fff; margin-bottom: 20px;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+        width: 100%; border: 1px solid #30363d; border-radius: 6px;
+        overflow: hidden; background: #0e1117; margin-bottom: 20px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
     }
-    .gio-wrap { width: 100%; overflow-x: auto; background: #fff; }
-    table.xl-gio { border-collapse: collapse; font-family: 'Century Gothic', Arial, sans-serif; font-size: 12px; width: max-content; color: #111; }
-    table.xl-gio th, table.xl-gio td { border: 1px solid #999; padding: 5px 8px; text-align: right; white-space: nowrap; }
+    .gio-wrap { width: 100%; overflow-x: auto; background: #0e1117; }
+    table.xl-gio { border-collapse: collapse; font-family: 'Century Gothic', Arial, sans-serif; font-size: 12px; width: max-content; color: #e6edf3; }
+    table.xl-gio th, table.xl-gio td { border: 1px solid #262c36; padding: 5px 8px; text-align: right; white-space: nowrap; }
     table.xl-gio th { text-align: center; font-weight: 700; }
-    table.xl-gio td.col-l, table.xl-gio th.col-l { position: sticky; left: 0; z-index: 3; text-align: left; font-weight: 700; background: #fff; color: #1f4e78; border-right: 2px solid #444; }
-    table.xl-gio th.col-l { background: #1f4e78; color: #fff; z-index: 4; }
-    .gio-banner { background: linear-gradient(90deg, #1f4e78, #4472c4); color: #fff; font-size: 15px; font-weight: 700; text-align: center; padding: 7px; }
-    .gb1 { background: #ddebf7; color: #1f4e78; } .gb2 { background: #5b9bd5; color: #000; }
-    .gp1 { background: #f8cbad; color: #9c0006; } .gp2 { background: #f4b084; color: #000; }
-    .gg1 { background: #a9d08e; color: #000; }   .gg2 { background: #c6e0b4; color: #000; }
-    .gy1 { background: #ffe699; color: #000; }
-    .cb { background: #eff5fb; color: #1f4e78; } .cp { background: #fdf2eb; color: #9c0006; }
-    .cg { background: #edf6e8; color: #000; }    .cy { background: #fff9e6; color: #000; }
+    table.xl-gio td.col-l, table.xl-gio th.col-l { position: sticky; left: 0; z-index: 3; text-align: left; font-weight: 700; background: #161b22; color: #f0f6fc; border-right: 2px solid #30363d; }
+    table.xl-gio th.col-l { background: #1c2431; color: #f0f6fc; z-index: 4; }
+    .gio-banner { background: linear-gradient(90deg, #161b22, #1f2937); color: #f0f6fc; font-size: 15px; font-weight: 700; text-align: center; padding: 7px; border-bottom: 1px solid #30363d; }
+    .gh-plus  { background: #161b22; color: #58a6ff; } .gh-plus2  { background: #1c2128; color: #79c0ff; }
+    .gh-minus { background: #161b22; color: #ff6b6b; } .gh-minus2 { background: #1c2128; color: #ff8a8a; }
+    .gh-neu   { background: #161b22; color: #e6edf3; } .gh-neu2   { background: #1c2128; color: #c9d1d9; }
+    table.xl-gio tbody tr:nth-child(odd) td { background: #0e1117; }
+    table.xl-gio tbody tr:nth-child(even) td { background: #131720; }
+    table.xl-gio tbody tr:hover td { background: #1c2431; }
+    table.xl-gio tbody tr td.col-l { background: #161b22; }
+    table.xl-gio .c-plus  { color: #58a6ff !important; font-weight: 600; }
+    table.xl-gio .c-minus { color: #ff6b6b !important; font-weight: 600; }
+    table.xl-gio .c-neu   { color: #e6edf3 !important; }
     tr.gtot td {
         font-weight: 800 !important; font-size: 12.5px;
-        border-top: 2px solid #000 !important; border-bottom: 2px solid #000 !important;
-        background: #2f5597 !important; color: #ffffff !important;
+        border-top: 2px solid #58a6ff !important; border-bottom: 2px solid #58a6ff !important;
+        background: #1f2d40 !important;
     }
-    tr.gtot td.col-l { background: #1f4e78 !important; color: #ffffff !important; }
-    .pos-txt { color: #006100; font-weight: 700; }
-    .neg-txt { color: #9c0006; font-weight: 700; }
-    tr.gtot td.pos-txt { color: #b7f7c2 !important; }
-    tr.gtot td.neg-txt { color: #ffb3b3 !important; }
+    tr.gtot td.col-l { background: #25374f !important; color: #ffffff !important; }
+    tr.gtot td.c-plus { color: #79c0ff !important; }
+    tr.gtot td.c-minus { color: #ff7b72 !important; }
+    tr.gtot td.c-neu { color: #ffffff !important; }
     </style>
     """
-    exp_hdr = '<th class="gb1" rowspan="2">Expense (+)</th><th class="gg1" rowspan="2">Profit/Loss Amount</th>' if include_expense else ''
+    exp_hdr = '<th class="gh-minus" rowspan="2">Expense (-)</th><th class="gh-neu" rowspan="2">Profit/Loss Amount</th>' if include_expense else ''
 
     html = [css, '<div class="gio-outer">']
     if banner_text:
@@ -1556,43 +1569,47 @@ def render_gio_html(df_gio: pd.DataFrame, dim_title: str, include_expense: bool 
     html.append(
         '<tr>'
         f'<th class="col-l" rowspan="2">{dim_title}</th>'
-        '<th class="gb1" colspan="3">Opening</th>'
-        '<th class="gb1" colspan="3">Inward (Purch + New Inw + Trn+)</th>'
-        '<th class="gp1" colspan="5">Outward (Sales + Trn-)</th>'
-        '<th class="gb1" colspan="3">BALANCE</th>'
-        '<th class="gg1" colspan="3">CURRENT STOCK</th>'
-        '<th class="gy1" rowspan="2">Per Day Sold $</th>'
-        '<th class="gy1" rowspan="2">Inv Days</th>'
-        '<th class="gy1" rowspan="2">Inv Month</th>'
-        '<th class="gp1" rowspan="2">Stock Revaluation</th>'
-        '<th class="gg1" rowspan="2">P/L Comp With S.Rev</th>'
+        '<th class="gh-plus" colspan="3">Opening (+)</th>'
+        '<th class="gh-plus" colspan="3">Inward (Purch + New Inw + Trn+)</th>'
+        '<th class="gh-minus" colspan="5">Outward (Sales + Trn-)</th>'
+        '<th class="gh-neu" colspan="3">BALANCE</th>'
+        '<th class="gh-neu" colspan="3">CURRENT STOCK</th>'
+        '<th class="gh-neu" rowspan="2">Per Day Sold $</th>'
+        '<th class="gh-neu" rowspan="2">Inv Days</th>'
+        '<th class="gh-neu" rowspan="2">Inv Month</th>'
+        '<th class="gh-neu" rowspan="2">Stock Revaluation</th>'
+        '<th class="gh-neu" rowspan="2">P/L Comp With S.Rev</th>'
         f'{exp_hdr}'
         '</tr>'
     )
     html.append(
         '<tr>'
-        '<th class="gb2">Pcs</th><th class="gb2">Weight</th><th class="gb2">Cost Amount</th>'
-        '<th class="gb2">Pcs</th><th class="gb2">Weight</th><th class="gb2">Cost Amount</th>'
-        '<th class="gp2">Pcs</th><th class="gp2">Weight</th><th class="gp2">Cost Amount</th><th class="gp2">Sold Amount</th><th class="gp2">P/L $</th>'
-        '<th class="gb2">Pcs</th><th class="gb2">Weight</th><th class="gb2">Cost Amount $</th>'
-        '<th class="gg2">Cost Amount</th><th class="gg2">Sale Amount</th><th class="gg2">P/L Amount</th>'
+        '<th class="gh-plus2">Pcs</th><th class="gh-plus2">Weight</th><th class="gh-plus2">Cost Amount</th>'
+        '<th class="gh-plus2">Pcs</th><th class="gh-plus2">Weight</th><th class="gh-plus2">Cost Amount</th>'
+        '<th class="gh-minus2">Pcs</th><th class="gh-minus2">Weight</th><th class="gh-minus2">Cost Amount</th><th class="gh-minus2">Sold Amount</th><th class="gh-neu2">P/L $</th>'
+        '<th class="gh-neu2">Pcs</th><th class="gh-neu2">Weight</th><th class="gh-neu2">Cost Amount $</th>'
+        '<th class="gh-neu2">Cost Amount</th><th class="gh-neu2">Sale Amount</th><th class="gh-neu2">P/L Amount</th>'
         '</tr></thead><tbody>'
     )
 
     for _, r in df_gio.iterrows():
         tr_cls = ' class="gtot"' if r["Label"] == "Grand Total" else ""
-        pl_cls = "pos-txt" if r["pl_comp"] > 0 else ("neg-txt" if r["pl_comp"] < 0 else "")
-        exp_cells = f'<td class="cb">{f_cur(r["exp_a"])}</td><td class="cg {pl_cls}">{f_cur(r["net_pl"])}</td>' if include_expense else ''
+        opl_c = s_cls(r["out_pl"])
+        cpl_c = s_cls(r["cs_pl"])
+        rev_c = s_cls(r["s_rev"])
+        plc_c = s_cls(r["pl_comp"])
+        npl_c = s_cls(r["net_pl"])
+        exp_cells = f'<td class="c-minus">{f_cur(r["exp_a"])}</td><td class="{npl_c}">{f_cur(r["net_pl"])}</td>' if include_expense else ''
         html.append(
             f"<tr{tr_cls}>"
             f'<td class="col-l">{r["Label"]}</td>'
-            f'<td class="cb">{f_int(r["op_p"])}</td><td class="cb">{f_wt(r["op_w"])}</td><td class="cb">{f_cur(r["op_a"])}</td>'
-            f'<td class="cb">{f_int(r["in_p"])}</td><td class="cb">{f_wt(r["in_w"])}</td><td class="cb">{f_cur(r["in_a"])}</td>'
-            f'<td class="cp">{f_int(r["out_p"])}</td><td class="cp">{f_wt(r["out_w"])}</td><td class="cp">{f_cur(r["out_c"])}</td><td class="cp">{f_cur(r["out_s"])}</td><td class="cp">{f_cur(r["out_pl"])}</td>'
-            f'<td class="cb">{f_int(r["bal_p"])}</td><td class="cb">{f_wt(r["bal_w"])}</td><td class="cb">{f_cur(r["bal_c"])}</td>'
-            f'<td class="cg">{f_cur(r["cs_c"])}</td><td class="cg">{f_cur(r["cs_s"])}</td><td class="cg">{f_cur(r["cs_pl"])}</td>'
-            f'<td class="cy">{f_cur(r["per_day"])}</td><td class="cy">{f_num(r["inv_days"])}</td><td class="cy">{f_num(r["inv_mon"])}</td>'
-            f'<td class="cp">{f_cur(r["s_rev"])}</td><td class="cg {pl_cls}">{f_cur(r["pl_comp"])}</td>'
+            f'<td class="c-plus">{f_int(r["op_p"])}</td><td class="c-plus">{f_wt(r["op_w"])}</td><td class="c-plus">{f_cur(r["op_a"])}</td>'
+            f'<td class="c-plus">{f_int(r["in_p"])}</td><td class="c-plus">{f_wt(r["in_w"])}</td><td class="c-plus">{f_cur(r["in_a"])}</td>'
+            f'<td class="c-minus">{f_int(r["out_p"])}</td><td class="c-minus">{f_wt(r["out_w"])}</td><td class="c-minus">{f_cur(r["out_c"])}</td><td class="c-minus">{f_cur(r["out_s"])}</td><td class="{opl_c}">{f_cur(r["out_pl"])}</td>'
+            f'<td class="c-neu">{f_int(r["bal_p"])}</td><td class="c-neu">{f_wt(r["bal_w"])}</td><td class="c-neu">{f_cur(r["bal_c"])}</td>'
+            f'<td class="c-neu">{f_cur(r["cs_c"])}</td><td class="c-neu">{f_cur(r["cs_s"])}</td><td class="{cpl_c}">{f_cur(r["cs_pl"])}</td>'
+            f'<td class="c-neu">{f_cur(r["per_day"])}</td><td class="c-neu">{f_num(r["inv_days"])}</td><td class="c-neu">{f_num(r["inv_mon"])}</td>'
+            f'<td class="{rev_c}">{f_cur(r["s_rev"])}</td><td class="{plc_c}">{f_cur(r["pl_comp"])}</td>'
             f'{exp_cells}'
             "</tr>"
         )
@@ -2504,7 +2521,7 @@ with tab_audit:
                     st.warning("No .parquet files found inside the uploaded .zip.")
 
 # ------------------------------------------------------------------------------
-# TAB 4: DITTO MULTI-MONTH EXCEL LEDGER VIEW & LIVE FORMULA EXPORT
+# TAB 4: DARK MULTI-MONTH LEDGER VIEW & LIVE FORMULA EXPORT
 # ------------------------------------------------------------------------------
 with tab_ledger:
     if df_io_master.empty:
@@ -2537,7 +2554,7 @@ with tab_ledger:
         )
 
 # ------------------------------------------------------------------------------
-# TAB 5: REPORTS & PIVOT EXPORT (ONE TABLE PER LINE + BOLD STANDOUT GRAND TOTALS)
+# TAB 5: REPORTS & PIVOT EXPORT (DARK THEME + BLUE PLUS / RED MINUS + 1 PER LINE)
 # ------------------------------------------------------------------------------
 with tab_reports:
     st.subheader("📊 Reports & Pivot Export")
@@ -2565,7 +2582,7 @@ with tab_reports:
         days_elapsed = _calc_sales_days(df_io_master)
 
     # ==========================================================================
-    # SUB-TAB 1: GOODS IN-OUT SUMMARY (1 TABLE PER LINE + SLICERS ABOVE 9TH TABLE)
+    # SUB-TAB 1: GOODS IN-OUT SUMMARY (DARK + BLUE PLUS / RED MINUS + SLICERS ABOVE 9TH)
     # ==========================================================================
     with sub_gio:
         if not has_io:
@@ -2639,7 +2656,7 @@ with tab_reports:
             )
 
     # ==========================================================================
-    # SUB-TAB 2: STOCK SUMMARY (HANDLER SLICER + ALL 11 TABLES STACKED 1 PER LINE)
+    # SUB-TAB 2: STOCK SUMMARY (DARK + HANDLER SLICER + 11 TABLES 1 PER LINE)
     # ==========================================================================
     with sub_stk:
         if df_stock_master.empty:
@@ -2684,7 +2701,7 @@ with tab_reports:
                     st.markdown(render_styled_report_table(t_df, title, stk_fmt), unsafe_allow_html=True)
 
     # ==========================================================================
-    # SUB-TAB 3: REVALUATION BREAKUP (HANDLER & MONTH SLICERS + COLOUR x CLARITY)
+    # SUB-TAB 3: REVALUATION BREAKUP (DARK + BLUE PLUS / RED MINUS)
     # ==========================================================================
     with sub_rev:
         if df_reval_master.empty:
@@ -2741,7 +2758,7 @@ with tab_reports:
                 st.dataframe(rev_df.head(100), use_container_width=True, hide_index=True)
 
     # ==========================================================================
-    # SUB-TAB 4: SOLD (SEARCH RESULT + HANDLER SLICER + ALL 5 TABLES 1 PER LINE)
+    # SUB-TAB 4: SOLD (DARK + SEARCH RESULT + HANDLER SLICER + 5 TABLES 1 PER LINE)
     # ==========================================================================
     with sub_sold:
         if not has_io:
@@ -2799,7 +2816,7 @@ with tab_reports:
                 if not q.empty:
                     per_stone_rate = q["Sale/Sold Amount $"] / q["Weight"].replace(0, np.nan)
                     k1, k2 = st.columns(2)
-                    k1.metric("🟢 Highest Price $/Cts", f"$ {per_stone_rate.max():,.2f}")
+                    k1.metric("🔵 Highest Price $/Cts", f"$ {per_stone_rate.max():,.2f}")
                     k2.metric("🔴 Lowest Price $/Cts", f"$ {per_stone_rate.min():,.2f}")
 
                 st.divider()
@@ -2856,7 +2873,7 @@ with tab_reports:
                     st.markdown(render_styled_report_table(g_s, dim_lbl, sold_fmt), unsafe_allow_html=True)
 
     # ==========================================================================
-    # SUB-TAB 5: TOTAL STOCK & REVALUATION (LAXMI DIAMOND NET P/L SHEET)
+    # SUB-TAB 5: TOTAL STOCK & REVALUATION (DARK + BLUE PLUS / RED MINUS)
     # ==========================================================================
     with sub_tot:
         if not has_io:
