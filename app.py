@@ -36,6 +36,87 @@ st.markdown(
         margin-bottom: 6px;
         letter-spacing: 0.3px;
     }
+    .rpt-outer {
+        width: 100%;
+        border: 1px solid #2c3e50;
+        border-radius: 6px;
+        overflow: hidden;
+        background: #ffffff;
+        margin-bottom: 20px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
+    .rpt-title {
+        background: linear-gradient(90deg, #1f4e78, #2f5597);
+        color: #ffffff;
+        font-family: 'Century Gothic', Arial, sans-serif;
+        font-size: 14px;
+        font-weight: 700;
+        padding: 7px 12px;
+        letter-spacing: 0.3px;
+    }
+    .rpt-wrap {
+        width: 100%;
+        overflow-x: auto;
+        background: #ffffff;
+    }
+    table.xl-rpt {
+        border-collapse: collapse;
+        font-family: 'Century Gothic', Arial, sans-serif;
+        font-size: 12.5px;
+        width: 100%;
+        color: #111111;
+    }
+    table.xl-rpt th, table.xl-rpt td {
+        border: 1px solid #b8c4d4;
+        padding: 6px 10px;
+        text-align: right;
+        white-space: nowrap;
+    }
+    table.xl-rpt th {
+        background: #d9e1f2;
+        color: #1f4e78;
+        text-align: center;
+        font-weight: 700;
+        border-bottom: 2px solid #1f4e78;
+    }
+    table.xl-rpt th:first-child, table.xl-rpt td:first-child {
+        position: sticky;
+        left: 0;
+        z-index: 2;
+        text-align: left;
+        font-weight: 700;
+        border-right: 2px solid #8ea9db;
+    }
+    table.xl-rpt tbody tr:nth-child(even) td {
+        background: #f6f9fc;
+    }
+    table.xl-rpt tbody tr:nth-child(odd) td {
+        background: #ffffff;
+    }
+    table.xl-rpt tbody tr:hover td {
+        background: #eaf2fb;
+    }
+    table.xl-rpt td.gt-col {
+        background: #e8eef8 !important;
+        font-weight: 700;
+        color: #1f4e78;
+    }
+    table.xl-rpt tr.gt-row td {
+        background: #2f5597 !important;
+        color: #ffffff !important;
+        font-weight: 800 !important;
+        font-size: 13px;
+        border-top: 2px solid #000000 !important;
+        border-bottom: 2px solid #000000 !important;
+    }
+    table.xl-rpt tr.gt-row td:first-child {
+        background: #1f4e78 !important;
+        color: #ffffff !important;
+    }
+    .val-pos { color: #006100 !important; font-weight: 700; }
+    .val-neg { color: #9c0006 !important; font-weight: 700; }
+    table.xl-rpt tr.gt-row td.val-pos { color: #b7f7c2 !important; }
+    table.xl-rpt tr.gt-row td.val-neg { color: #ffb3b3 !important; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -149,14 +230,9 @@ AGE_LABELS = [
 
 
 # ==============================================================================
-# EXCEL-STYLE CLICKABLE SLICER COMPONENT (NO DROPDOWN FILTERS)
+# EXCEL-STYLE CLICKABLE SLICER & UNIFIED REPORT TABLE HTML RENDERER
 # ==============================================================================
 def render_slicer(title: str, options: list, state_key: str, multi: bool = True, cols_per_row: int = 4, default_single=None):
-    """
-    Renders an Excel-style clickable Slicer box with toggle buttons.
-    - multi=True: returns list of selected items (empty list = All).
-    - multi=False: returns single selected item.
-    """
     clean_opts = [str(o) for o in options if str(o).strip()]
     if not clean_opts:
         return [] if multi else ""
@@ -203,6 +279,65 @@ def render_slicer(title: str, options: list, state_key: str, multi: bool = True,
                     st.rerun()
 
     return st.session_state[state_key]
+
+
+def render_styled_report_table(
+    df: pd.DataFrame,
+    title: str,
+    fmt_map: dict = None,
+    signed_cols: set = None,
+    highlight_total_col: bool = False,
+) -> str:
+    """Renders a full-width stacked HTML table with bold highlighted Grand Total row."""
+    if df.empty:
+        return ""
+    fmt_map = fmt_map or {}
+    signed_cols = signed_cols or set()
+    cols = list(df.columns)
+
+    html = [f'<div class="rpt-outer"><div class="rpt-title">{escape(title)}</div><div class="rpt-wrap"><table class="xl-rpt"><thead><tr>']
+    for c in cols:
+        html.append(f"<th>{escape(str(c))}</th>")
+    html.append("</tr></thead><tbody>")
+
+    for _, row in df.iterrows():
+        first_val = str(row.iloc[0]).strip()
+        is_gt = first_val.lower() in ("grand total", "total")
+        tr_cls = ' class="gt-row"' if is_gt else ""
+        html.append(f"<tr{tr_cls}>")
+        for c in cols:
+            val = row[c]
+            classes = []
+            if highlight_total_col and c == "Grand Total" and not is_gt:
+                classes.append("gt-col")
+
+            if isinstance(val, (int, float, np.integer, np.floating)) and not pd.isna(val):
+                f_val = float(val)
+                if c in signed_cols:
+                    if f_val > 0.004:
+                        classes.append("val-pos")
+                    elif f_val < -0.004:
+                        classes.append("val-neg")
+                kind = fmt_map.get(c, "")
+                if kind == "int":
+                    disp = f"{f_val:,.0f}"
+                elif kind == "wt":
+                    disp = f"{f_val:,.2f}"
+                elif kind == "cur":
+                    disp = f"$ {f_val:,.2f}" if abs(f_val) > 0.004 else "$ -"
+                elif kind == "pct":
+                    disp = f"{f_val:,.2f}%"
+                else:
+                    disp = f"{f_val:,.2f}"
+            else:
+                disp = escape(str(val))
+
+            cls_attr = f' class="{" ".join(classes)}"' if classes else ""
+            html.append(f"<td{cls_attr}>{disp}</td>")
+        html.append("</tr>")
+
+    html.append("</tbody></table></div></div>")
+    return "".join(html)
 
 
 # ==============================================================================
@@ -871,8 +1006,9 @@ def render_excel_ledger_html(df_led: pd.DataFrame, block_title: str, banner_text
     css = """
     <style>
     .ledger-outer {
-        width: 100%; border: 1px solid #333; border-radius: 6px;
-        overflow: hidden; background: #ffffff; margin-bottom: 18px;
+        width: 100%; border: 1px solid #2c3e50; border-radius: 6px;
+        overflow: hidden; background: #ffffff; margin-bottom: 20px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
     }
     .ledger-wrap { width: 100%; overflow-x: auto; background: #ffffff; }
     table.xl-ledger {
@@ -880,7 +1016,7 @@ def render_excel_ledger_html(df_led: pd.DataFrame, block_title: str, banner_text
         font-size: 12px; width: max-content; color: #111;
     }
     table.xl-ledger th, table.xl-ledger td {
-        border: 1px solid #999; padding: 4px 8px; text-align: right; white-space: nowrap;
+        border: 1px solid #999; padding: 5px 8px; text-align: right; white-space: nowrap;
     }
     table.xl-ledger th { text-align: center; font-weight: 700; }
     table.xl-ledger td.col-h, table.xl-ledger th.col-h {
@@ -889,8 +1025,8 @@ def render_excel_ledger_html(df_led: pd.DataFrame, block_title: str, banner_text
     }
     table.xl-ledger th.col-h { background: #d9e1f2; color: #000; z-index: 4; }
     .banner-row {
-        background: linear-gradient(90deg, #4472c4, #5b9bd5); color: #fff;
-        font-size: 15px; font-weight: 700; text-align: center; padding: 6px;
+        background: linear-gradient(90deg, #1f4e78, #4472c4); color: #fff;
+        font-size: 15px; font-weight: 700; text-align: center; padding: 7px;
     }
     .g-blue   { background: #ddebf7; color: #1f4e78; }
     .g-blue2  { background: #5b9bd5; color: #000; }
@@ -906,12 +1042,15 @@ def render_excel_ledger_html(df_led: pd.DataFrame, block_title: str, banner_text
     .c-green  { background: #edf6e8; color: #000; }
     .pl-pos   { background: #00b050 !important; color: #fff !important; font-weight: 700; }
     .pl-neg   { background: #ff0000 !important; color: #fff !important; font-weight: 700; }
-    tr.tot-row td { font-weight: 700; border-top: 2px solid #000; border-bottom: 2px solid #000; }
-    tr.tot-row td.col-h { background: #5b9bd5; color: #000; }
-    tr.tot-row td.c-blue { background: #5b9bd5; color: #000; }
-    tr.tot-row td.c-peach { background: #f4b084; color: #9c0006; }
-    tr.tot-row td.c-steel { background: #8ea9db; color: #000; }
-    tr.tot-row td.c-green { background: #a9d08e; color: #000; }
+    tr.tot-row td {
+        font-weight: 800 !important; font-size: 12.5px;
+        border-top: 2px solid #000 !important; border-bottom: 2px solid #000 !important;
+    }
+    tr.tot-row td.col-h { background: #1f4e78 !important; color: #ffffff !important; }
+    tr.tot-row td.c-blue { background: #2f5597 !important; color: #ffffff !important; }
+    tr.tot-row td.c-peach { background: #c55a11 !important; color: #ffffff !important; }
+    tr.tot-row td.c-steel { background: #3b5998 !important; color: #ffffff !important; }
+    tr.tot-row td.c-green { background: #548235 !important; color: #ffffff !important; }
     </style>
     """
 
@@ -1001,7 +1140,7 @@ def generate_multi_month_ledger_excel(ordered_months: list, per_month_dfs: dict,
     NF_INT, NF_WT, NF_PCT = "#,##0", "#,##0.00", "0.00%"
     NF_CUR = '_($* #,##0.00_);_($* (#,##0.00);_($* "-"??_);_(@_)'
 
-    f_banner = wb.add_format({**base_font, "font_size": 14, "bold": True, "font_color": "#FFFFFF", "bg_color": "#4472C4", "align": "center", "valign": "vcenter"})
+    f_banner = wb.add_format({**base_font, "font_size": 14, "bold": True, "font_color": "#FFFFFF", "bg_color": "#1F4E78", "align": "center", "valign": "vcenter"})
     f_h_col  = mk_fmt("#D9E1F2", "#000000", True, "center")
     f_gb1, f_gb2 = mk_fmt("#DDEBF7", "#1F4E78", True, "center"), mk_fmt("#5B9BD5", "#000000", True, "center")
     f_gp1, f_gp2 = mk_fmt("#F8CBAD", "#9C0006", True, "center"), mk_fmt("#F4B084", "#000000", True, "center")
@@ -1014,11 +1153,11 @@ def generate_multi_month_ledger_excel(ordered_months: list, per_month_dfs: dict,
     f_s_int, f_s_wt, f_s_cur = mk_fmt("#E8EEF8", "#1F4E78", False, "right", NF_INT), mk_fmt("#E8EEF8", "#1F4E78", False, "right", NF_WT), mk_fmt("#E8EEF8", "#1F4E78", False, "right", NF_CUR)
     f_g_cur, f_g_pct = mk_fmt("#EDF6E8", "#000000", False, "right", NF_CUR), mk_fmt("#EDF6E8", "#000000", False, "right", NF_PCT)
 
-    f_th = mk_fmt("#5B9BD5", "#000000", True, "left", None, 2, 2)
-    f_tb_i, f_tb_w, f_tb_c = mk_fmt("#5B9BD5", "#000000", True, "right", NF_INT, 2, 2), mk_fmt("#5B9BD5", "#000000", True, "right", NF_WT, 2, 2), mk_fmt("#5B9BD5", "#000000", True, "right", NF_CUR, 2, 2)
-    f_tp_i, f_tp_w, f_tp_c = mk_fmt("#F4B084", "#9C0006", True, "right", NF_INT, 2, 2), mk_fmt("#F4B084", "#9C0006", True, "right", NF_WT, 2, 2), mk_fmt("#F4B084", "#9C0006", True, "right", NF_CUR, 2, 2)
-    f_ts_i, f_ts_w, f_ts_c = mk_fmt("#8EA9DB", "#000000", True, "right", NF_INT, 2, 2), mk_fmt("#8EA9DB", "#000000", True, "right", NF_WT, 2, 2), mk_fmt("#8EA9DB", "#000000", True, "right", NF_CUR, 2, 2)
-    f_tg_c, f_tg_p = mk_fmt("#A9D08E", "#000000", True, "right", NF_CUR, 2, 2), mk_fmt("#A9D08E", "#000000", True, "right", NF_PCT, 2, 2)
+    f_th = mk_fmt("#1F4E78", "#FFFFFF", True, "left", None, 2, 2)
+    f_tb_i, f_tb_w, f_tb_c = mk_fmt("#2F5597", "#FFFFFF", True, "right", NF_INT, 2, 2), mk_fmt("#2F5597", "#FFFFFF", True, "right", NF_WT, 2, 2), mk_fmt("#2F5597", "#FFFFFF", True, "right", NF_CUR, 2, 2)
+    f_tp_i, f_tp_w, f_tp_c = mk_fmt("#C55A11", "#FFFFFF", True, "right", NF_INT, 2, 2), mk_fmt("#C55A11", "#FFFFFF", True, "right", NF_WT, 2, 2), mk_fmt("#C55A11", "#FFFFFF", True, "right", NF_CUR, 2, 2)
+    f_ts_i, f_ts_w, f_ts_c = mk_fmt("#3B5998", "#FFFFFF", True, "right", NF_INT, 2, 2), mk_fmt("#3B5998", "#FFFFFF", True, "right", NF_WT, 2, 2), mk_fmt("#3B5998", "#FFFFFF", True, "right", NF_CUR, 2, 2)
+    f_tg_c, f_tg_p = mk_fmt("#548235", "#FFFFFF", True, "right", NF_CUR, 2, 2), mk_fmt("#548235", "#FFFFFF", True, "right", NF_PCT, 2, 2)
 
     f_pos = wb.add_format({"bg_color": "#00B050", "font_color": "#FFFFFF", "bold": True})
     f_neg = wb.add_format({"bg_color": "#FF0000", "font_color": "#FFFFFF", "bold": True})
@@ -1076,7 +1215,7 @@ def generate_multi_month_ledger_excel(ordered_months: list, per_month_dfs: dict,
 
     def write_total_row(tot_i: int, first_er: int, last_er: int):
         tr = tot_i + 1
-        ws.set_row(tot_i, 21)
+        ws.set_row(tot_i, 22)
         ws.write(tot_i, 0, "Total", f_th)
         for ci, col_ltr, fmt in [
             (1, "B", f_tb_i), (2, "C", f_tb_w), (4, "E", f_tb_c), (5, "F", f_tb_i), (6, "G", f_tb_w), (8, "I", f_tb_c),
@@ -1207,15 +1346,6 @@ def build_gio_section(
     filter_handler: str = None,
     filter_month: str = None,
 ) -> pd.DataFrame:
-    """
-    Exact Goods In-Out Summary table (Columns B:Z, NO $/Cts):
-    - Opening: Pcs, Weight, Cost Amount
-    - Inward (= Purchase + New Inward + Transfer +): Pcs, Weight, Cost Amount
-    - Outward (= Sales Invoice + Transfer -): Pcs, Weight, Cost Amount, Sold Amount, P/L $
-    - BALANCE: Pcs, Weight, Cost Amount $
-    - CURRENT STOCK: Cost Amount, Sale Amount, P/L Amount
-    - Per Day Sold $, Inv Days, Inv Month, Stock Revaluation, P/L Comp With S.Rev, Expense (+), Profit/Loss Amount
-    """
     io_sub = df_io.copy()
     stk_sub = df_stock.copy() if df_stock is not None else pd.DataFrame()
     rev_sub = df_reval.copy() if df_reval is not None else pd.DataFrame()
@@ -1379,7 +1509,7 @@ def build_gio_section(
 
 
 def render_gio_html(df_gio: pd.DataFrame, dim_title: str, include_expense: bool = False, banner_text: str = None) -> str:
-    """Renders Goods In-Out Summary in exact Excel 25-column style (NO $/Cts)."""
+    """Renders Goods In-Out Summary in exact Excel 25-column style (NO $/Cts) with standout Grand Total."""
     def f_int(v): return f"{v:,.0f}"
     def f_wt(v): return f"{v:,.2f}"
     def f_cur(v): return f"$ {v:,.2f}" if abs(v) > 0.004 else "$ -"
@@ -1387,23 +1517,34 @@ def render_gio_html(df_gio: pd.DataFrame, dim_title: str, include_expense: bool 
 
     css = """
     <style>
-    .gio-outer { width: 100%; border: 1px solid #333; border-radius: 6px; overflow: hidden; background: #fff; margin-bottom: 16px; }
+    .gio-outer {
+        width: 100%; border: 1px solid #2c3e50; border-radius: 6px;
+        overflow: hidden; background: #fff; margin-bottom: 20px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
     .gio-wrap { width: 100%; overflow-x: auto; background: #fff; }
     table.xl-gio { border-collapse: collapse; font-family: 'Century Gothic', Arial, sans-serif; font-size: 12px; width: max-content; color: #111; }
-    table.xl-gio th, table.xl-gio td { border: 1px solid #999; padding: 4px 8px; text-align: right; white-space: nowrap; }
+    table.xl-gio th, table.xl-gio td { border: 1px solid #999; padding: 5px 8px; text-align: right; white-space: nowrap; }
     table.xl-gio th { text-align: center; font-weight: 700; }
     table.xl-gio td.col-l, table.xl-gio th.col-l { position: sticky; left: 0; z-index: 3; text-align: left; font-weight: 700; background: #fff; color: #1f4e78; border-right: 2px solid #444; }
     table.xl-gio th.col-l { background: #1f4e78; color: #fff; z-index: 4; }
-    .gio-banner { background: linear-gradient(90deg, #1f4e78, #4472c4); color: #fff; font-size: 15px; font-weight: 700; text-align: center; padding: 6px; }
+    .gio-banner { background: linear-gradient(90deg, #1f4e78, #4472c4); color: #fff; font-size: 15px; font-weight: 700; text-align: center; padding: 7px; }
     .gb1 { background: #ddebf7; color: #1f4e78; } .gb2 { background: #5b9bd5; color: #000; }
     .gp1 { background: #f8cbad; color: #9c0006; } .gp2 { background: #f4b084; color: #000; }
     .gg1 { background: #a9d08e; color: #000; }   .gg2 { background: #c6e0b4; color: #000; }
     .gy1 { background: #ffe699; color: #000; }
     .cb { background: #eff5fb; color: #1f4e78; } .cp { background: #fdf2eb; color: #9c0006; }
     .cg { background: #edf6e8; color: #000; }    .cy { background: #fff9e6; color: #000; }
-    tr.gtot td { font-weight: 700; border-top: 2px solid #000; border-bottom: 2px solid #000; background: #d9e1f2 !important; color: #000 !important; }
+    tr.gtot td {
+        font-weight: 800 !important; font-size: 12.5px;
+        border-top: 2px solid #000 !important; border-bottom: 2px solid #000 !important;
+        background: #2f5597 !important; color: #ffffff !important;
+    }
+    tr.gtot td.col-l { background: #1f4e78 !important; color: #ffffff !important; }
     .pos-txt { color: #006100; font-weight: 700; }
     .neg-txt { color: #9c0006; font-weight: 700; }
+    tr.gtot td.pos-txt { color: #b7f7c2 !important; }
+    tr.gtot td.neg-txt { color: #ffb3b3 !important; }
     </style>
     """
     exp_hdr = '<th class="gb1" rowspan="2">Expense (+)</th><th class="gg1" rowspan="2">Profit/Loss Amount</th>' if include_expense else ''
@@ -1489,8 +1630,8 @@ def generate_gio_excel_bytes(sections_list: list, days_elapsed: int, latest_mont
     f_pi, f_pw, f_pc = mk("#FDF2EB", "#9C0006", False, "right", NI), mk("#FDF2EB", "#9C0006", False, "right", NW), mk("#FDF2EB", "#9C0006", False, "right", NC)
     f_gc, f_yc, f_yn = mk("#EDF6E8", "#000000", False, "right", NC), mk("#FFF9E6", "#000000", False, "right", NC), mk("#FFF9E6", "#000000", False, "right", NN)
 
-    f_tl = mk("#D9E1F2", "#000000", True, "left", None, 2, 2)
-    f_ti, f_tw, f_tc, f_tn = mk("#D9E1F2", "#000000", True, "right", NI, 2, 2), mk("#D9E1F2", "#000000", True, "right", NW, 2, 2), mk("#D9E1F2", "#000000", True, "right", NC, 2, 2), mk("#D9E1F2", "#000000", True, "right", NN, 2, 2)
+    f_tl = mk("#1F4E78", "#FFFFFF", True, "left", None, 2, 2)
+    f_ti, f_tw, f_tc, f_tn = mk("#2F5597", "#FFFFFF", True, "right", NI, 2, 2), mk("#2F5597", "#FFFFFF", True, "right", NW, 2, 2), mk("#2F5597", "#FFFFFF", True, "right", NC, 2, 2), mk("#2F5597", "#FFFFFF", True, "right", NN, 2, 2)
 
     ws.set_row(0, 26)
     ws.merge_range(0, 1, 0, 25, f"Goods In-Out Summary Updated till {latest_month} (Days: {days_elapsed})", f_ban)
@@ -1553,7 +1694,7 @@ def generate_gio_excel_bytes(sections_list: list, days_elapsed: int, latest_mont
         tot_i = cur_r + 2 + len(data_rows)
         tr = tot_i + 1
         last_er = tot_i
-        ws.set_row(tot_i, 21)
+        ws.set_row(tot_i, 22)
         ws.write(tot_i, 1, "Grand Total", f_tl)
         if is_month:
             ws.write_formula(tot_i, 2, f"=C{first_er}", f_ti)
@@ -1638,10 +1779,10 @@ def generate_stock_summary_excel(tables_dict: dict, title_str: str) -> bytes:
     f_i = wb.add_format({**bf, **bdr, "num_format": "#,##0", "align": "right"})
     f_w = wb.add_format({**bf, **bdr, "num_format": "#,##0.00", "align": "right"})
     f_c = wb.add_format({**bf, **bdr, "num_format": "$ #,##0.00", "align": "right"})
-    f_tl = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#D9E1F2", "align": "left", "top": 2, "bottom": 2})
-    f_ti = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#D9E1F2", "num_format": "#,##0", "align": "right", "top": 2, "bottom": 2})
-    f_tw = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#D9E1F2", "num_format": "#,##0.00", "align": "right", "top": 2, "bottom": 2})
-    f_tc = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#D9E1F2", "num_format": "$ #,##0.00", "align": "right", "top": 2, "bottom": 2})
+    f_tl = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#1F4E78", "font_color": "#FFFFFF", "align": "left", "top": 2, "bottom": 2})
+    f_ti = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#2F5597", "font_color": "#FFFFFF", "num_format": "#,##0", "align": "right", "top": 2, "bottom": 2})
+    f_tw = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#2F5597", "font_color": "#FFFFFF", "num_format": "#,##0.00", "align": "right", "top": 2, "bottom": 2})
+    f_tc = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#2F5597", "font_color": "#FFFFFF", "num_format": "$ #,##0.00", "align": "right", "top": 2, "bottom": 2})
 
     ws.write(0, 0, title_str, wb.add_format({**bf, "font_size": 13, "bold": True, "font_color": "#1F4E78"}))
     row_cursor = 2
@@ -1685,7 +1826,9 @@ def generate_matrix_excel(df_mat: pd.DataFrame, sheet_name: str, title_str: str)
     f_hdr = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#1F4E78", "font_color": "#FFFFFF", "align": "center"})
     f_lbl = wb.add_format({**bf, **bdr, "bold": True, "align": "left"})
     f_cur = wb.add_format({**bf, **bdr, "num_format": "$ #,##0.00", "align": "right"})
-    f_tot = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#D9E1F2", "num_format": "$ #,##0.00", "align": "right", "top": 2, "bottom": 2})
+    f_coltot = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#E8EEF8", "num_format": "$ #,##0.00", "align": "right"})
+    f_tot = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#2F5597", "font_color": "#FFFFFF", "num_format": "$ #,##0.00", "align": "right", "top": 2, "bottom": 2})
+    f_tot_l = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#1F4E78", "font_color": "#FFFFFF", "align": "left", "top": 2, "bottom": 2})
 
     ws.write(0, 0, title_str, wb.add_format({**bf, "font_size": 13, "bold": True, "font_color": "#1F4E78"}))
     cols = [c for c in df_mat.columns if c != "Grand Total"]
@@ -1702,10 +1845,10 @@ def generate_matrix_excel(df_mat: pd.DataFrame, sheet_name: str, title_str: str)
         ws.write(ri, 0, r.iloc[0], f_lbl)
         for ci in range(1, len(cols)):
             ws.write_number(ri, ci, float(r.iloc[ci]), f_cur)
-        ws.write_formula(ri, len(cols), f"=SUM(B{er}:{last_col_ltr}{er})", f_tot)
+        ws.write_formula(ri, len(cols), f"=SUM(B{er}:{last_col_ltr}{er})", f_coltot)
 
     ti = 3 + len(data_rows)
-    ws.write(ti, 0, "Grand Total", f_tot)
+    ws.write(ti, 0, "Grand Total", f_tot_l)
     for ci in range(1, len(cols) + 1):
         cl = _col_letter(ci + 1)
         ws.write_formula(ti, ci, f"=SUM({cl}{first_er}:{cl}{ti})", f_tot)
@@ -1731,11 +1874,11 @@ def generate_total_rev_pl_excel(df_pl: pd.DataFrame, total_exp: float, period_la
     f_w = wb.add_format({**bf, **bdr, "num_format": "#,##0.00", "align": "right"})
     f_c = wb.add_format({**bf, **bdr, "num_format": "$ #,##0.00", "align": "right"})
     f_p = wb.add_format({**bf, **bdr, "num_format": "0.00%", "align": "right"})
-    f_tl = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#D9E1F2", "align": "left", "top": 2, "bottom": 2})
-    f_ti = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#D9E1F2", "num_format": "#,##0", "align": "right", "top": 2, "bottom": 2})
-    f_tw = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#D9E1F2", "num_format": "#,##0.00", "align": "right", "top": 2, "bottom": 2})
-    f_tc = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#D9E1F2", "num_format": "$ #,##0.00", "align": "right", "top": 2, "bottom": 2})
-    f_tp = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#D9E1F2", "num_format": "0.00%", "align": "right", "top": 2, "bottom": 2})
+    f_tl = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#1F4E78", "font_color": "#FFFFFF", "align": "left", "top": 2, "bottom": 2})
+    f_ti = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#2F5597", "font_color": "#FFFFFF", "num_format": "#,##0", "align": "right", "top": 2, "bottom": 2})
+    f_tw = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#2F5597", "font_color": "#FFFFFF", "num_format": "#,##0.00", "align": "right", "top": 2, "bottom": 2})
+    f_tc = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#2F5597", "font_color": "#FFFFFF", "num_format": "$ #,##0.00", "align": "right", "top": 2, "bottom": 2})
+    f_tp = wb.add_format({**bf, **bdr, "bold": True, "bg_color": "#2F5597", "font_color": "#FFFFFF", "num_format": "0.00%", "align": "right", "top": 2, "bottom": 2})
 
     ws.merge_range(1, 1, 1, 11, f"LAXMI DIAMOND PVT. LTD. — {period_label}", f_ban)
     headers = [
@@ -2283,7 +2426,6 @@ with tab_audit:
         else:
             st.success("All Data Quality Checks Passed (Zero duplicates, zero missing handlers).")
 
-        st.markdown("**Breakdown by Month & Status:**")
         summary_tbl = (
             df_io_master.groupby(["Month", "Status", "Status Type"], as_index=False)
             .agg(
@@ -2300,7 +2442,24 @@ with tab_audit:
             .drop(columns=["__m_ord", "__s_ord"])
             .reset_index(drop=True)
         )
-        st.dataframe(summary_tbl, use_container_width=True, hide_index=True)
+        tot_audit = pd.DataFrame([{
+            "Month": "Grand Total",
+            "Status": "",
+            "Status Type": "",
+            "Pcs": summary_tbl["Pcs"].sum(),
+            "Weight": summary_tbl["Weight"].sum(),
+            "Cost_Amt": summary_tbl["Cost_Amt"].sum(),
+            "Sold_Amt": summary_tbl["Sold_Amt"].sum(),
+        }])
+        summary_tbl_disp = pd.concat([summary_tbl, tot_audit], ignore_index=True)
+        st.markdown(
+            render_styled_report_table(
+                summary_tbl_disp,
+                "Breakdown by Month & Status",
+                {"Pcs": "int", "Weight": "wt", "Cost_Amt": "cur", "Sold_Amt": "cur"},
+            ),
+            unsafe_allow_html=True,
+        )
 
         csv_bytes = df_io_master.to_csv(index=False).encode("utf-8")
         st.download_button(
@@ -2378,7 +2537,7 @@ with tab_ledger:
         )
 
 # ------------------------------------------------------------------------------
-# TAB 5: REPORTS & PIVOT EXPORT (ALL DITTO REPORTS + CLICKABLE SLICERS + FORMULAS)
+# TAB 5: REPORTS & PIVOT EXPORT (ONE TABLE PER LINE + BOLD STANDOUT GRAND TOTALS)
 # ------------------------------------------------------------------------------
 with tab_reports:
     st.subheader("📊 Reports & Pivot Export")
@@ -2406,7 +2565,7 @@ with tab_reports:
         days_elapsed = _calc_sales_days(df_io_master)
 
     # ==========================================================================
-    # SUB-TAB 1: GOODS IN-OUT SUMMARY (EXACT 25-COL FORMAT, NO $/CTS, 9 SECTIONS)
+    # SUB-TAB 1: GOODS IN-OUT SUMMARY (1 TABLE PER LINE + SLICERS ABOVE 9TH TABLE)
     # ==========================================================================
     with sub_gio:
         if not has_io:
@@ -2435,7 +2594,6 @@ with tab_reports:
             fluos_present = [f for f in FLUO_ORDER if f in df_io_master["Fluo"].unique()]
             gio_fluo = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Fluo", fluos_present, first_m, days_elapsed)
 
-            # Tables 1 to 8
             st.markdown(render_gio_html(gio_month, "Month", include_expense=True, banner_text=f"Goods In-Out Summary — Updated till {latest_m} (Days: {days_elapsed})"), unsafe_allow_html=True)
             st.markdown(render_gio_html(gio_handler, "Handler", include_expense=True), unsafe_allow_html=True)
             st.markdown(render_gio_html(gio_shape, "Shape"), unsafe_allow_html=True)
@@ -2445,7 +2603,6 @@ with tab_reports:
             st.markdown(render_gio_html(gio_cut, "Cut Group"), unsafe_allow_html=True)
             st.markdown(render_gio_html(gio_fluo, "Fluorescence"), unsafe_allow_html=True)
 
-            # Banne Slicers Seedha Last (9th) Table Ni Upar
             st.markdown("#### 🎛️ Handler × Month Slicers (Controls Size Breakdown Below)")
             sc1, sc2 = st.columns([3, 2])
             with sc1:
@@ -2460,7 +2617,6 @@ with tab_reports:
             )
             st.markdown(render_gio_html(gio_h_size, f"Size — {sel_gio_h} ({sel_gio_m})"), unsafe_allow_html=True)
 
-            # Top Download Button (Includes All 9 Tables)
             gio_sections_export = [
                 ("Month", gio_month, True, True),
                 ("Handler", gio_handler, True, False),
@@ -2483,7 +2639,7 @@ with tab_reports:
             )
 
     # ==========================================================================
-    # SUB-TAB 2: STOCK SUMMARY (HANDLER SLICER + ALL 11 PIVOT TABLES)
+    # SUB-TAB 2: STOCK SUMMARY (HANDLER SLICER + ALL 11 TABLES STACKED 1 PER LINE)
     # ==========================================================================
     with sub_stk:
         if df_stock_master.empty:
@@ -2498,17 +2654,17 @@ with tab_reports:
                 stk_df = stk_df[stk_df["Handler"].isin(sel_stk_h)]
 
             pivot_defs = [
-                ("Stock Status", "Stock Status", None),
-                ("Size Group", "Size Group", SIZE_LABELS),
-                ("Color", "Color", COLOR_ORDER),
-                ("Clarity", "Clarity", CLARITY_ORDER),
-                ("Cut Group", "Cut Group", CUT_GROUP_ORDER),
-                ("Fluo", "Fluo", FLUO_ORDER),
-                ("Table Black", "Table Black", None),
-                ("Tinge Status", "Tinge Status", None),
-                ("Side Black", "Side Black", None),
-                ("Milky", "Milky", None),
-                ("Age Group", "Age Group", AGE_LABELS),
+                ("1. Stock Status wise Summary", "Stock Status", None),
+                ("2. Size Group wise Summary", "Size Group", SIZE_LABELS),
+                ("3. Color wise Summary", "Color", COLOR_ORDER),
+                ("4. Clarity wise Summary", "Clarity", CLARITY_ORDER),
+                ("5. Cut Group wise Summary", "Cut Group", CUT_GROUP_ORDER),
+                ("6. Fluorescence wise Summary", "Fluo", FLUO_ORDER),
+                ("7. Age Group wise Summary", "Age Group", AGE_LABELS),
+                ("8. Table Black wise Summary", "Table Black", None),
+                ("9. Side Black wise Summary", "Side Black", None),
+                ("10. Tinge Status wise Summary", "Tinge Status", None),
+                ("11. Milky wise Summary", "Milky", None),
             ]
             stk_tables = {title: build_stock_pivot_df(stk_df, col, order) for title, col, order in pivot_defs}
 
@@ -2522,23 +2678,10 @@ with tab_reports:
                 key="dl_stk_11_xlsx",
             )
 
-            col_a, col_b, col_c = st.columns(3)
-            layout_groups = [
-                (col_a, ["Stock Status", "Size Group"]),
-                (col_b, ["Color", "Clarity", "Age Group"]),
-                (col_c, ["Cut Group", "Fluo", "Table Black", "Tinge Status", "Side Black", "Milky"]),
-            ]
-            for container_col, names in layout_groups:
-                with container_col:
-                    for name in names:
-                        st.markdown(f"**{name}**")
-                        t_df = stk_tables.get(name, pd.DataFrame())
-                        if not t_df.empty:
-                            st.dataframe(
-                                t_df.style.format({"Stones": "{:,.0f}", "Weight": "{:,.2f}", "$/Cts": "$ {:,.2f}", "Amount $": "$ {:,.2f}"}),
-                                use_container_width=True,
-                                hide_index=True,
-                            )
+            stk_fmt = {"Stones": "int", "Weight": "wt", "$/Cts": "cur", "Amount $": "cur"}
+            for title, t_df in stk_tables.items():
+                if not t_df.empty:
+                    st.markdown(render_styled_report_table(t_df, title, stk_fmt), unsafe_allow_html=True)
 
     # ==========================================================================
     # SUB-TAB 3: REVALUATION BREAKUP (HANDLER & MONTH SLICERS + COLOUR x CLARITY)
@@ -2584,16 +2727,21 @@ with tab_reports:
                     key="dl_rev_mat_xlsx",
                 )
                 num_cols_mat = [c for c in mat_disp.columns if c != "Colour"]
-                st.dataframe(
-                    mat_disp.style.format({c: "$ {:,.2f}" for c in num_cols_mat}),
-                    use_container_width=True,
-                    hide_index=True,
+                st.markdown(
+                    render_styled_report_table(
+                        mat_disp,
+                        f"Stock Revaluation Analysis — Colour × Clarity ({selected_month})",
+                        fmt_map={c: "cur" for c in num_cols_mat},
+                        signed_cols=set(num_cols_mat),
+                        highlight_total_col=True,
+                    ),
+                    unsafe_allow_html=True,
                 )
             else:
                 st.dataframe(rev_df.head(100), use_container_width=True, hide_index=True)
 
     # ==========================================================================
-    # SUB-TAB 4: SOLD (SEARCH RESULT CALCULATOR + HANDLER SLICER + 5 TABLES)
+    # SUB-TAB 4: SOLD (SEARCH RESULT + HANDLER SLICER + ALL 5 TABLES 1 PER LINE)
     # ==========================================================================
     with sub_sold:
         if not has_io:
@@ -2643,7 +2791,10 @@ with tab_reports:
                     disc = ((amt / rap_t) * 100.0 - 100.0) if rap_t > 0 else 0.0
                     sr_rows[m] = [f"{pcs:,.0f}", f"{cts:,.2f}", f"$ {rate:,.2f}" if rate else "", f"$ {amt:,.2f}", f"{disc:,.2f}%" if rap_t else ""]
 
-                st.dataframe(pd.DataFrame(sr_rows), use_container_width=True, hide_index=True)
+                st.markdown(
+                    render_styled_report_table(pd.DataFrame(sr_rows), "Search Result wise Monthly Sold Goods"),
+                    unsafe_allow_html=True,
+                )
 
                 if not q.empty:
                     per_stone_rate = q["Sale/Sold Amount $"] / q["Weight"].replace(0, np.nan)
@@ -2656,44 +2807,53 @@ with tab_reports:
                 sel_sold_h = render_slicer("Handler Slicer (Controls All Sold Breakdown Tables Below)", sold_handlers, "slicer_sold_handler", multi=True, cols_per_row=4)
                 s_filt = sales_df[sales_df["Handler"].isin(sel_sold_h)] if sel_sold_h else sales_df
 
-                st.markdown("**1. Monthly Selling Summary**")
                 m_sum = s_filt.groupby("Month", as_index=False).agg(
                     Pcs=("Pcs", "sum"), Weight=("Weight", "sum"), Sold_Amt=("Sale/Sold Amount $", "sum")
                 )
+                m_sum["__mo"] = m_sum["Month"].apply(lambda x: MONTHS_LIST.index(x) if x in MONTHS_LIST else 999)
+                m_sum = m_sum.sort_values("__mo").drop(columns="__mo").reset_index(drop=True)
                 m_sum["Avg Size"] = np.where(m_sum["Pcs"] > 0, m_sum["Weight"] / m_sum["Pcs"], 0.0)
                 m_sum["$/Cts"] = np.where(m_sum["Weight"] > 0, m_sum["Sold_Amt"] / m_sum["Weight"], 0.0)
-                st.dataframe(
-                    m_sum.style.format({"Pcs": "{:,.0f}", "Weight": "{:,.2f}", "Sold_Amt": "$ {:,.2f}", "Avg Size": "{:,.2f}", "$/Cts": "$ {:,.2f}"}),
-                    use_container_width=True, hide_index=True,
+                tot_m = pd.DataFrame([{
+                    "Month": "Grand Total",
+                    "Pcs": m_sum["Pcs"].sum(),
+                    "Weight": m_sum["Weight"].sum(),
+                    "Sold_Amt": m_sum["Sold_Amt"].sum(),
+                    "Avg Size": m_sum["Weight"].sum() / m_sum["Pcs"].sum() if m_sum["Pcs"].sum() > 0 else 0.0,
+                    "$/Cts": m_sum["Sold_Amt"].sum() / m_sum["Weight"].sum() if m_sum["Weight"].sum() > 0 else 0.0,
+                }])
+                m_sum = pd.concat([m_sum, tot_m], ignore_index=True).rename(columns={"Sold_Amt": "Sold Amount $"})
+                st.markdown(
+                    render_styled_report_table(
+                        m_sum,
+                        "1. Monthly Selling Summary",
+                        {"Pcs": "int", "Weight": "wt", "Sold Amount $": "cur", "Avg Size": "wt", "$/Cts": "cur"},
+                    ),
+                    unsafe_allow_html=True,
                 )
 
-                sc_a, sc_b = st.columns(2)
-                for col_ui, dim_lbl, dim_c, ord_list in [
-                    (sc_a, "2. Shape wise Sold", "Shape", SHAPE_ORDER),
-                    (sc_b, "3. Size wise Sold", "Size", SIZE_ORDER_GIO),
-                    (sc_a, "4. Color wise Sold", "Color", COLOR_ORDER),
-                    (sc_b, "5. Clarity wise Sold", "Clarity", CLARITY_ORDER),
+                sold_fmt = {"Pcs": "int", "Weight": "wt", "Sold Amount $": "cur", "$/Cts": "cur"}
+                for dim_lbl, dim_c, ord_list in [
+                    ("2. Shape wise Sold", "Shape", SHAPE_ORDER),
+                    ("3. Size wise Sold", "Size", SIZE_ORDER_GIO),
+                    ("4. Color wise Sold", "Color", COLOR_ORDER),
+                    ("5. Clarity wise Sold", "Clarity", CLARITY_ORDER),
                 ]:
-                    with col_ui:
-                        st.markdown(f"**{dim_lbl}**")
-                        g_s = s_filt.groupby(dim_c, as_index=False).agg(
-                            Pcs=("Pcs", "sum"), Weight=("Weight", "sum"), Sold_Amt=("Sale/Sold Amount $", "sum")
-                        )
-                        g_s["$/Cts"] = np.where(g_s["Weight"] > 0, g_s["Sold_Amt"] / g_s["Weight"], 0.0)
-                        g_s["__o"] = g_s[dim_c].apply(lambda x: ord_list.index(x) if x in ord_list else 999)
-                        g_s = g_s.sort_values("__o").drop(columns="__o").reset_index(drop=True)
-                        tot_s = pd.DataFrame([{
-                            dim_c: "Grand Total",
-                            "Pcs": g_s["Pcs"].sum(),
-                            "Weight": g_s["Weight"].sum(),
-                            "Sold_Amt": g_s["Sold_Amt"].sum(),
-                            "$/Cts": g_s["Sold_Amt"].sum() / g_s["Weight"].sum() if g_s["Weight"].sum() > 0 else 0.0,
-                        }])
-                        g_s = pd.concat([g_s, tot_s], ignore_index=True)
-                        st.dataframe(
-                            g_s.style.format({"Pcs": "{:,.0f}", "Weight": "{:,.2f}", "Sold_Amt": "$ {:,.2f}", "$/Cts": "$ {:,.2f}"}),
-                            use_container_width=True, hide_index=True,
-                        )
+                    g_s = s_filt.groupby(dim_c, as_index=False).agg(
+                        Pcs=("Pcs", "sum"), Weight=("Weight", "sum"), Sold_Amt=("Sale/Sold Amount $", "sum")
+                    )
+                    g_s["$/Cts"] = np.where(g_s["Weight"] > 0, g_s["Sold_Amt"] / g_s["Weight"], 0.0)
+                    g_s["__o"] = g_s[dim_c].apply(lambda x: ord_list.index(x) if x in ord_list else 999)
+                    g_s = g_s.sort_values("__o").drop(columns="__o").reset_index(drop=True)
+                    tot_s = pd.DataFrame([{
+                        dim_c: "Grand Total",
+                        "Pcs": g_s["Pcs"].sum(),
+                        "Weight": g_s["Weight"].sum(),
+                        "Sold_Amt": g_s["Sold_Amt"].sum(),
+                        "$/Cts": g_s["Sold_Amt"].sum() / g_s["Weight"].sum() if g_s["Weight"].sum() > 0 else 0.0,
+                    }])
+                    g_s = pd.concat([g_s, tot_s], ignore_index=True).rename(columns={"Sold_Amt": "Sold Amount $"})
+                    st.markdown(render_styled_report_table(g_s, dim_lbl, sold_fmt), unsafe_allow_html=True)
 
     # ==========================================================================
     # SUB-TAB 5: TOTAL STOCK & REVALUATION (LAXMI DIAMOND NET P/L SHEET)
@@ -2751,14 +2911,19 @@ with tab_reports:
                 }])
                 df_tot_pl = pd.concat([df_tot_pl, gt_row], ignore_index=True)
 
-                st.dataframe(
-                    df_tot_pl.style.format({
-                        "Pcs": "{:,.0f}", "Weight": "{:,.2f}", "Cost Amount $": "$ {:,.2f}",
-                        "Sold Amount $": "$ {:,.2f}", "P/L Amount": "$ {:,.2f}", "P/L %": "{:,.2f}%",
-                        "Stock Revaluation $(+/-)": "$ {:,.2f}", "Profit Margin Impact %": "{:,.2f}%",
-                        "P/L Comp With S.REV $": "$ {:,.2f}", "Per(%)": "{:,.2f}%",
-                    }),
-                    use_container_width=True, hide_index=True,
+                st.markdown(
+                    render_styled_report_table(
+                        df_tot_pl,
+                        f"LAXMI DIAMOND PVT. LTD. — Total Stock & Revaluation P/L (Updated till {latest_m})",
+                        fmt_map={
+                            "Pcs": "int", "Weight": "wt", "Cost Amount $": "cur",
+                            "Sold Amount $": "cur", "P/L Amount": "cur", "P/L %": "pct",
+                            "Stock Revaluation $(+/-)": "cur", "Profit Margin Impact %": "pct",
+                            "P/L Comp With S.REV $": "cur", "Per(%)": "pct",
+                        },
+                        signed_cols={"P/L Amount", "P/L %", "Stock Revaluation $(+/-)", "Profit Margin Impact %", "P/L Comp With S.REV $", "Per(%)"},
+                    ),
+                    unsafe_allow_html=True,
                 )
 
                 net_final = gt_comp - exp_total_all
