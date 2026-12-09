@@ -27,8 +27,49 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-    .block-container { padding-top: 3.6rem; padding-bottom: 2rem; }
+    .block-container {
+        padding-top: 3.1rem !important;
+        padding-bottom: 0.25rem !important;
+    }
+    section[data-testid="stMain"] {
+        overflow-y: hidden !important;
+    }
     div[data-testid="stMetricValue"] { font-size: 1.4rem; }
+    .reports-sticky-hdr {
+        font-size: 1.35rem;
+        font-weight: 700;
+        color: #f0f6fc;
+        margin: 0;
+        padding: 2px 0 4px 0;
+        line-height: 1.25;
+    }
+
+    /* TRUE FREEZE PANES: Tabs 1 to 4 (Only Main 5 Tabs stay frozen, content below scrolls) */
+    div[data-baseweb="tab-panel"]:not([hidden]):not(:has(div[data-baseweb="tabs"])) {
+        height: calc(100vh - 120px) !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        padding-top: 8px !important;
+        padding-right: 10px !important;
+        padding-bottom: 48px !important;
+    }
+
+    /* TRUE FREEZE PANES: Tab 5 outer wrapper stays fixed (Main Tabs + Title + 6 Sub-Tabs frozen) */
+    div[data-baseweb="tab-panel"]:not([hidden]):has(div[data-baseweb="tabs"]) {
+        height: auto !important;
+        overflow: visible !important;
+    }
+
+    /* TRUE FREEZE PANES: Tab 5 inner report area scrolls cleanly below the 6 Sub-Tabs */
+    div[data-baseweb="tab-panel"] div[data-baseweb="tab-panel"]:not([hidden]) {
+        height: calc(100vh - 215px) !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        padding-top: 10px !important;
+        padding-right: 10px !important;
+        padding-bottom: 56px !important;
+    }
+
     .slicer-hdr {
         background: #1c2431;
         color: #f0f6fc;
@@ -116,63 +157,6 @@ st.markdown(
     .val-neg { color: #ff6b6b !important; font-weight: 700; }
     table.xl-rpt tr.gt-row td.val-pos { color: #79c0ff !important; }
     table.xl-rpt tr.gt-row td.val-neg { color: #ff7b72 !important; }
-
-    /* Sticky / Freeze Top Tabs (All Tabs) + Reports Header & Sub-Tabs (Tab 5 only) */
-    header[data-testid="stHeader"] {
-        background: #0e1117 !important;
-        height: 3rem !important;
-        min-height: 3rem !important;
-        z-index: 999 !important;
-    }
-    section[data-testid="stMain"] div[data-testid="stTabs"],
-    section[data-testid="stMain"] div[data-baseweb="tabs"],
-    section[data-testid="stMain"] div[data-baseweb="tab-panel"],
-    section[data-testid="stMain"] div[data-baseweb="tab-panel"] > div {
-        overflow: visible !important;
-    }
-    /* 1. Main 5 Tabs — Freeze across all tabs */
-    section[data-testid="stMain"] div[data-testid="stTabs"] > div[data-baseweb="tabs"] > div:not([data-baseweb="tab-panel"]):has([data-baseweb="tab-list"]),
-    section[data-testid="stMain"] div[data-testid="stTabs"] > div[data-baseweb="tabs"] > div[data-baseweb="tab-list"] {
-        position: sticky !important;
-        top: 3rem !important;
-        height: 46px !important;
-        z-index: 98 !important;
-        background: #0e1117 !important;
-        padding-top: 4px !important;
-        border-bottom: 1px solid #262c36 !important;
-    }
-    /* 2. Reports & Pivot Export Title — Freeze only in last tab */
-    section[data-testid="stMain"] div[data-testid="stElementContainer"]:has(.reports-sticky-hdr),
-    section[data-testid="stMain"] div.element-container:has(.reports-sticky-hdr) {
-        position: sticky !important;
-        top: calc(3rem + 46px) !important;
-        height: 46px !important;
-        z-index: 97 !important;
-        background: #0e1117 !important;
-        display: flex !important;
-        align-items: center !important;
-        margin-bottom: -0.5rem !important;
-    }
-    .reports-sticky-hdr {
-        font-size: 1.5rem;
-        font-weight: 700;
-        color: #f0f6fc;
-        margin: 0;
-        padding: 0;
-        line-height: 1.2;
-    }
-    /* 3. Nested 6 Sub-Tabs — Freeze only in last tab */
-    section[data-testid="stMain"] div[data-baseweb="tab-panel"] div[data-testid="stTabs"] > div[data-baseweb="tabs"] > div:not([data-baseweb="tab-panel"]):has([data-baseweb="tab-list"]),
-    section[data-testid="stMain"] div[data-baseweb="tab-panel"] div[data-testid="stTabs"] > div[data-baseweb="tabs"] > div[data-baseweb="tab-list"] {
-        position: sticky !important;
-        top: calc(3rem + 92px) !important;
-        height: 46px !important;
-        z-index: 96 !important;
-        background: #0e1117 !important;
-        padding-top: 4px !important;
-        border-bottom: 1px solid #30363d !important;
-        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55) !important;
-    }
     </style>
     """,
     unsafe_allow_html=True,
