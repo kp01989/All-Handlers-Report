@@ -3077,6 +3077,21 @@ with tab_reports:
                     "Avg Size": m_sum["Weight"].sum() / m_sum["Pcs"].sum() if m_sum["Pcs"].sum() > 0 else 0.0,
                     "$/Cts": m_sum["Sold_Amt"].sum() / m_sum["Weight"].sum() if m_sum["Weight"].sum() > 0 else 0.0,
                 }])
+                m_sum = s_filt.groupby("Month", as_index=False).agg(
+                    Pcs=("Pcs", "sum"), Weight=("Weight", "sum"), Sold_Amt=("Sale/Sold Amount $", "sum")
+                )
+                m_sum["__mo"] = m_sum["Month"].apply(lambda x: MONTHS_LIST.index(x) if x in MONTHS_LIST else 999)
+                m_sum = m_sum.sort_values("__mo").drop(columns="__mo").reset_index(drop=True)
+                m_sum["Avg Size"] = np.where(m_sum["Pcs"] > 0, m_sum["Weight"] / m_sum["Pcs"], 0.0)
+                m_sum["$/Cts"] = np.where(m_sum["Weight"] > 0, m_sum["Sold_Amt"] / m_sum["Weight"], 0.0)
+                tot_m = pd.DataFrame([{
+                    "Month": "Grand Total",
+                    "Pcs": m_sum["Pcs"].sum(),
+                    "Weight": m_sum["Weight"].sum(),
+                    "Sold_Amt": m_sum["Sold_Amt"].sum(),
+                    "Avg Size": m_sum["Weight"].sum() / m_sum["Pcs"].sum() if m_sum["Pcs"].sum() > 0 else 0.0,
+                    "$/Cts": m_sum["Sold_Amt"].sum() / m_sum["Weight"].sum() if m_sum["Weight"].sum() > 0 else 0.0,
+                }])
                 m_sum = pd.concat([m_sum, tot_m], ignore_index=True).rename(columns={"Sold_Amt": "Sold Amount $"})
                 st.markdown(
                     render_styled_report_table(
