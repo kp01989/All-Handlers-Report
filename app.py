@@ -228,6 +228,12 @@ AGE_LABELS = [
     ">=180 Days", ">=300 Days", ">= 500 Days", ">=1000 Days", ">1200 Days",
 ]
 
+FLUO_ALIASES = [
+    "Fluo", "Fluo.", "Flu", "Flu.", "Fluor", "Fluor.",
+    "Fluorescence", "Fluorescence Intensity", "Fluo Int", "Fluo Intensity",
+    "FLR", "FLR.", "FLR Int", "FLR Intensity", "Flr", "Flr Int", "Fluro", "FL",
+]
+
 
 # ==============================================================================
 # PERMANENT CLOUD DB AUTO-SYNC (PRIVATE GITHUB DATA REPO)
@@ -567,6 +573,19 @@ def assign_tinge_status(series: pd.Series) -> pd.Series:
     )
 
 
+def _find_matching_col(df_cols, candidates, is_fluo=False):
+    norm_map = {re.sub(r"\s+", " ", str(c).strip()).lower(): c for c in df_cols}
+    for cand in candidates:
+        key = re.sub(r"\s+", " ", cand.strip()).lower()
+        if key in norm_map:
+            return norm_map[key]
+    if is_fluo:
+        for k, orig in norm_map.items():
+            if ("flu" in k or "flr" in k) and ("color" not in k and "colour" not in k):
+                return orig
+    return None
+
+
 def _read_bytes_smart(filename: str, raw_bytes: bytes, preferred_sheet=None, header=0) -> pd.DataFrame:
     name = filename.lower()
     if name.endswith(".csv"):
@@ -735,19 +754,6 @@ def finalize_io_dataframe(
     return out[MASTER_IO_COLS]
 
 
-def _find_matching_col(df_cols, candidates, is_fluo=False):
-    norm_map = {re.sub(r"\s+", " ", str(c).strip()).lower(): c for c in df_cols}
-    for cand in candidates:
-        key = re.sub(r"\s+", " ", cand.strip()).lower()
-        if key in norm_map:
-            return norm_map[key]
-    if is_fluo:
-        for k, orig in norm_map.items():
-            if ("flu" in k or "flr" in k) and ("color" not in k and "colour" not in k):
-                return orig
-    return None
-
-
 def parse_opening_closing(file, month_label, cl_month_label, status="Opening") -> pd.DataFrame:
     df = read_excel_smart(file)
     df.columns = [str(c).strip() for c in df.columns]
@@ -760,11 +766,7 @@ def parse_opening_closing(file, month_label, cl_month_label, status="Opening") -
         "Cut": ["Cut"],
         "Polish": ["Polish", "Pol."],
         "Symmetry": ["Symmetry", "Sym", "Symm"],
-        "Fluo": [
-            "Fluo", "Fluo.", "Flu", "Flu.", "Fluor", "Fluor.",
-            "Fluorescence", "Fluorescence Intensity", "Fluo Int", "Fluo Intensity",
-            "FLR", "FLR.", "FLR Int", "FLR Intensity", "Flr", "Flr Int", "Fluro", "FL",
-        ],
+        "Fluo": FLUO_ALIASES,
         "Rap $": ["Rap $", "Cost Rap $", "Cost Rap", "Live Rap"],
         "Cost Amount $": ["Cost Amount $", "Cost Amount$", "Cost Amt$"],
         "Sale/Sold Amount $": ["Sale/Sold Amount $", "Amount $", "Web Amt$"],
@@ -780,6 +782,8 @@ def parse_opening_closing(file, month_label, cl_month_label, status="Opening") -
 
 def parse_inward(file, month_label, cl_month_label) -> pd.DataFrame:
     df = read_excel_smart(file, preferred_sheet="Sheet")
+    df.columns = [str(c).strip() for c in df.columns]
+    fluo_col = _find_matching_col(df.columns, FLUO_ALIASES, is_fluo=True)
     std = pd.DataFrame({
         "Stone ID": df.get("Stone #", df.get("Stone ID", "")),
         "Shape": df.get("Shape", ""),
@@ -789,7 +793,7 @@ def parse_inward(file, month_label, cl_month_label) -> pd.DataFrame:
         "Cut": df.get("Cut", ""),
         "Polish": df.get("Polish", ""),
         "Symmetry": df.get("Sym", df.get("Symmetry", "")),
-        "Fluo": df.get("FLR Int", df.get("Fluo", "")),
+        "Fluo": df[fluo_col] if fluo_col is not None else "",
         "Rap $": df.get("Cost Rap", df.get("LiveRap", 0)),
         "Cost Amount $": df.get("Cost Amt$", 0),
         "Sale/Sold Amount $": df.get("Web Amt$", 0),
@@ -801,6 +805,8 @@ def parse_inward(file, month_label, cl_month_label) -> pd.DataFrame:
 
 def parse_purchase(file, month_label, cl_month_label) -> pd.DataFrame:
     df = read_excel_smart(file, preferred_sheet="Sheet")
+    df.columns = [str(c).strip() for c in df.columns]
+    fluo_col = _find_matching_col(df.columns, FLUO_ALIASES, is_fluo=True)
     std = pd.DataFrame({
         "Stone ID": df.get("Stone ID", df.get("Stone #", "")),
         "Shape": df.get("Shape", ""),
@@ -810,7 +816,7 @@ def parse_purchase(file, month_label, cl_month_label) -> pd.DataFrame:
         "Cut": df.get("Cut", ""),
         "Polish": df.get("Polish", ""),
         "Symmetry": df.get("Sym", df.get("Symmetry", "")),
-        "Fluo": df.get("FLR", df.get("Fluo", "")),
+        "Fluo": df[fluo_col] if fluo_col is not None else "",
         "Rap $": df.get("Cost Rap", 0),
         "Cost Amount $": df.get("Cost Amt$", 0),
         "Sale/Sold Amount $": df.get("Cost Amt$", 0),
@@ -822,6 +828,8 @@ def parse_purchase(file, month_label, cl_month_label) -> pd.DataFrame:
 
 def parse_sales(file, month_label, cl_month_label) -> pd.DataFrame:
     df = read_excel_smart(file, preferred_sheet="Sheet")
+    df.columns = [str(c).strip() for c in df.columns]
+    fluo_col = _find_matching_col(df.columns, FLUO_ALIASES, is_fluo=True)
     std = pd.DataFrame({
         "Stone ID": df.get("Stone No", df.get("Stone ID", "")),
         "Shape": df.get("Shape", ""),
@@ -831,7 +839,7 @@ def parse_sales(file, month_label, cl_month_label) -> pd.DataFrame:
         "Cut": df.get("Cut", ""),
         "Polish": df.get("Polish", ""),
         "Symmetry": df.get("Symm", df.get("Symmetry", "")),
-        "Fluo": df.get("Fluorescence Intensity", df.get("Fluo", "")),
+        "Fluo": df[fluo_col] if fluo_col is not None else "",
         "Rap $": df.get("Live Rap", 0),
         "Cost Amount $": df.get("Cost Amount$", 0),
         "Sale/Sold Amount $": df.get("Final Net Amount$", df.get("Invoice Amount$", 0)),
@@ -843,8 +851,10 @@ def parse_sales(file, month_label, cl_month_label) -> pd.DataFrame:
 
 def parse_transfer(file, direction: str, month_label: str, cl_month_label: str) -> pd.DataFrame:
     df = read_excel_smart(file, preferred_sheet="Sheet")
+    df.columns = [str(c).strip() for c in df.columns]
     handler_col = "Handler To" if direction == "Transfer (+)" else "Handler From"
     status_type = "Inward" if direction == "Transfer (+)" else "Outward"
+    fluo_col = _find_matching_col(df.columns, FLUO_ALIASES, is_fluo=True)
 
     std = pd.DataFrame({
         "Stone ID": df.get("Stone No", df.get("Stone ID", "")),
@@ -855,7 +865,7 @@ def parse_transfer(file, direction: str, month_label: str, cl_month_label: str) 
         "Cut": df.get("Cut", ""),
         "Polish": df.get("Polish", ""),
         "Symmetry": df.get("Sym", df.get("Symmetry", "")),
-        "Fluo": df.get("FLR Int", df.get("Fluo", "")),
+        "Fluo": df[fluo_col] if fluo_col is not None else "",
         "Rap $": df.get("Rap $/Cts", 0),
         "Cost Amount $": df.get("Cost Amt$", 0),
         "Sale/Sold Amount $": df.get("Tran Amt$", df.get("Sal Amt$", 0)),
@@ -949,11 +959,7 @@ def parse_current_stock(file, month_label: str) -> pd.DataFrame:
         "Cut": ["Cut"],
         "Polish": ["Polish", "Pol."],
         "Symmetry": ["Symmetry", "Sym", "Symm"],
-        "Fluo": [
-            "Fluo", "Fluo.", "Flu", "Flu.", "Fluor", "Fluor.",
-            "Fluorescence", "Fluorescence Intensity", "Fluo Int", "Fluo Intensity",
-            "FLR", "FLR.", "FLR Int", "FLR Intensity", "Flr", "Flr Int", "Fluro", "FL",
-        ],
+        "Fluo": FLUO_ALIASES,
         "Depth %": ["Depth %", "Depth%"],
         "Table %": ["Table %", "Table%"],
         "Rap $": ["Rap $", "Live Rap", "Rap"],
@@ -1514,7 +1520,8 @@ def generate_multi_month_ledger_excel(ordered_months: list, per_month_dfs: dict,
     ws.freeze_panes(4, 1)
     wb.close()
     return output.getvalue()
-
+    
+# ==================== END OF PART 1 ====================
 
 # ==============================================================================
 # GOODS IN-OUT SUMMARY ENGINE (EXACT 25-COL FORMAT: NO $/CTS, INWARD/OUTWARD COMBINED)
@@ -3006,6 +3013,11 @@ with tab_reports:
             if sales_df.empty:
                 st.info("No Sales Invoice rows found yet.")
             else:
+                if "Rap Total" not in sales_df.columns:
+                    sales_df["Rap Total"] = np.round(clean_numeric(sales_df["Weight"]) * clean_numeric(sales_df["Rap $"]), 2)
+                else:
+                    sales_df["Rap Total"] = clean_numeric(sales_df["Rap Total"])
+
                 st.markdown("#### 🔍 Search Result wise Monthly Sold Goods (Fancy-Shape Bug Fixed)")
                 sr1, sr2, sr3 = st.columns([2, 1, 2])
                 with sr1:
@@ -3063,41 +3075,58 @@ with tab_reports:
                 s_filt = sales_df[sales_df["Handler"].isin(sel_sold_h)] if sel_sold_h else sales_df
 
                 m_sum = s_filt.groupby("Month", as_index=False).agg(
-                    Pcs=("Pcs", "sum"), Weight=("Weight", "sum"), Sold_Amt=("Sale/Sold Amount $", "sum")
+                    Pcs=("Pcs", "sum"),
+                    Weight=("Weight", "sum"),
+                    Sold_Amt=("Sale/Sold Amount $", "sum"),
+                    Cost_Amt=("Cost Amount $", "sum"),
+                    Rap_Total=("Rap Total", "sum"),
                 )
                 m_sum["__mo"] = m_sum["Month"].apply(lambda x: MONTHS_LIST.index(x) if x in MONTHS_LIST else 999)
                 m_sum = m_sum.sort_values("__mo").drop(columns="__mo").reset_index(drop=True)
-                m_sum["Avg Size"] = np.where(m_sum["Pcs"] > 0, m_sum["Weight"] / m_sum["Pcs"], 0.0)
-                m_sum["$/Cts"] = np.where(m_sum["Weight"] > 0, m_sum["Sold_Amt"] / m_sum["Weight"], 0.0)
+                m_sum["Avg. Size"] = np.where(m_sum["Pcs"] > 0, m_sum["Weight"] / m_sum["Pcs"], 0.0)
+                m_sum["Avg. Disc."] = np.where(m_sum["Rap_Total"] > 0, (m_sum["Sold_Amt"] / m_sum["Rap_Total"] - 1.0) * 100.0, 0.0)
+                m_sum["Sold Price $/Cts"] = np.where(m_sum["Weight"] > 0, m_sum["Sold_Amt"] / m_sum["Weight"], 0.0)
+                m_sum["Cost to Sold Amt. $ Diff."] = np.where(m_sum["Cost_Amt"] > 0, ((m_sum["Sold_Amt"] - m_sum["Cost_Amt"]) / m_sum["Cost_Amt"]) * 100.0, 0.0)
+
+                tot_pcs = m_sum["Pcs"].sum()
+                tot_wt = m_sum["Weight"].sum()
+                tot_sold = m_sum["Sold_Amt"].sum()
+                tot_cost = m_sum["Cost_Amt"].sum()
+                tot_rap = m_sum["Rap_Total"].sum()
+
                 tot_m = pd.DataFrame([{
                     "Month": "Grand Total",
-                    "Pcs": m_sum["Pcs"].sum(),
-                    "Weight": m_sum["Weight"].sum(),
-                    "Sold_Amt": m_sum["Sold_Amt"].sum(),
-                    "Avg Size": m_sum["Weight"].sum() / m_sum["Pcs"].sum() if m_sum["Pcs"].sum() > 0 else 0.0,
-                    "$/Cts": m_sum["Sold_Amt"].sum() / m_sum["Weight"].sum() if m_sum["Weight"].sum() > 0 else 0.0,
+                    "Pcs": tot_pcs,
+                    "Weight": tot_wt,
+                    "Avg. Size": (tot_wt / tot_pcs) if tot_pcs > 0 else 0.0,
+                    "Avg. Disc.": ((tot_sold / tot_rap - 1.0) * 100.0) if tot_rap > 0 else 0.0,
+                    "Sold Price $/Cts": (tot_sold / tot_wt) if tot_wt > 0 else 0.0,
+                    "Sold_Amt": tot_sold,
+                    "Cost_Amt": tot_cost,
+                    "Cost to Sold Amt. $ Diff.": (((tot_sold - tot_cost) / tot_cost) * 100.0) if tot_cost > 0 else 0.0,
                 }])
-                m_sum = s_filt.groupby("Month", as_index=False).agg(
-                    Pcs=("Pcs", "sum"), Weight=("Weight", "sum"), Sold_Amt=("Sale/Sold Amount $", "sum")
-                )
-                m_sum["__mo"] = m_sum["Month"].apply(lambda x: MONTHS_LIST.index(x) if x in MONTHS_LIST else 999)
-                m_sum = m_sum.sort_values("__mo").drop(columns="__mo").reset_index(drop=True)
-                m_sum["Avg Size"] = np.where(m_sum["Pcs"] > 0, m_sum["Weight"] / m_sum["Pcs"], 0.0)
-                m_sum["$/Cts"] = np.where(m_sum["Weight"] > 0, m_sum["Sold_Amt"] / m_sum["Weight"], 0.0)
-                tot_m = pd.DataFrame([{
-                    "Month": "Grand Total",
-                    "Pcs": m_sum["Pcs"].sum(),
-                    "Weight": m_sum["Weight"].sum(),
-                    "Sold_Amt": m_sum["Sold_Amt"].sum(),
-                    "Avg Size": m_sum["Weight"].sum() / m_sum["Pcs"].sum() if m_sum["Pcs"].sum() > 0 else 0.0,
-                    "$/Cts": m_sum["Sold_Amt"].sum() / m_sum["Weight"].sum() if m_sum["Weight"].sum() > 0 else 0.0,
-                }])
-                m_sum = pd.concat([m_sum, tot_m], ignore_index=True).rename(columns={"Sold_Amt": "Sold Amount $"})
+                m_sum = pd.concat(
+                    [
+                        m_sum[["Month", "Pcs", "Weight", "Avg. Size", "Avg. Disc.", "Sold Price $/Cts", "Sold_Amt", "Cost_Amt", "Cost to Sold Amt. $ Diff."]],
+                        tot_m,
+                    ],
+                    ignore_index=True,
+                ).rename(columns={"Sold_Amt": "Sold Amount $", "Cost_Amt": "Cost Amount $"})
                 st.markdown(
                     render_styled_report_table(
                         m_sum,
                         "1. Monthly Selling Summary",
-                        {"Pcs": "int", "Weight": "wt", "Sold Amount $": "cur", "Avg Size": "wt", "$/Cts": "cur"},
+                        {
+                            "Pcs": "int",
+                            "Weight": "wt",
+                            "Avg. Size": "wt",
+                            "Avg. Disc.": "pct",
+                            "Sold Price $/Cts": "cur",
+                            "Sold Amount $": "cur",
+                            "Cost Amount $": "cur",
+                            "Cost to Sold Amt. $ Diff.": "pct",
+                        },
+                        signed_cols={"Avg. Disc.", "Cost to Sold Amt. $ Diff."},
                     ),
                     unsafe_allow_html=True,
                 )
@@ -3165,7 +3194,7 @@ with tab_reports:
                         ),
                         unsafe_allow_html=True,
                     )
-                    
+
     # ==========================================================================
     # SUB-TAB 5: TOTAL STOCK & REVALUATION (DARK + BLUE PLUS / RED MINUS)
     # ==========================================================================
@@ -3331,3 +3360,4 @@ with tab_reports:
                         else:
                             st.success(f"✅ Master Template saved ({file_mb(TEMPLATE_FILE)})!")
                     st.rerun()
+# ==================== END OF PART 2 ====================
