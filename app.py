@@ -735,8 +735,22 @@ def finalize_io_dataframe(
     return out[MASTER_IO_COLS]
 
 
+def _find_matching_col(df_cols, candidates, is_fluo=False):
+    norm_map = {re.sub(r"\s+", " ", str(c).strip()).lower(): c for c in df_cols}
+    for cand in candidates:
+        key = re.sub(r"\s+", " ", cand.strip()).lower()
+        if key in norm_map:
+            return norm_map[key]
+    if is_fluo:
+        for k, orig in norm_map.items():
+            if ("flu" in k or "flr" in k) and ("color" not in k and "colour" not in k):
+                return orig
+    return None
+
+
 def parse_opening_closing(file, month_label, cl_month_label, status="Opening") -> pd.DataFrame:
     df = read_excel_smart(file)
+    df.columns = [str(c).strip() for c in df.columns]
     col_map = {
         "Stone ID": ["Stone ID", "Stone #", "Stone No"],
         "Shape": ["Shape"],
@@ -746,7 +760,11 @@ def parse_opening_closing(file, month_label, cl_month_label, status="Opening") -
         "Cut": ["Cut"],
         "Polish": ["Polish", "Pol."],
         "Symmetry": ["Symmetry", "Sym", "Symm"],
-        "Fluo": ["Fluo", "FLR Int", "Flu", "FLR"],
+        "Fluo": [
+            "Fluo", "Fluo.", "Flu", "Flu.", "Fluor", "Fluor.",
+            "Fluorescence", "Fluorescence Intensity", "Fluo Int", "Fluo Intensity",
+            "FLR", "FLR.", "FLR Int", "FLR Intensity", "Flr", "Flr Int", "Fluro", "FL",
+        ],
         "Rap $": ["Rap $", "Cost Rap $", "Cost Rap", "Live Rap"],
         "Cost Amount $": ["Cost Amount $", "Cost Amount$", "Cost Amt$"],
         "Sale/Sold Amount $": ["Sale/Sold Amount $", "Amount $", "Web Amt$"],
@@ -755,8 +773,8 @@ def parse_opening_closing(file, month_label, cl_month_label, status="Opening") -
     }
     std = pd.DataFrame()
     for target, candidates in col_map.items():
-        found = next((c for c in candidates if c in df.columns), None)
-        std[target] = df[found] if found else (0 if "$" in target or target == "Weight" else "")
+        found = _find_matching_col(df.columns, candidates, is_fluo=(target == "Fluo"))
+        std[target] = df[found] if found is not None else (0 if "$" in target or target == "Weight" else "")
     return finalize_io_dataframe(std, status, status, month_label, cl_month_label)
 
 
@@ -931,7 +949,11 @@ def parse_current_stock(file, month_label: str) -> pd.DataFrame:
         "Cut": ["Cut"],
         "Polish": ["Polish", "Pol."],
         "Symmetry": ["Symmetry", "Sym", "Symm"],
-        "Fluo": ["Fluo", "FLR Int", "Flu", "FLR"],
+        "Fluo": [
+            "Fluo", "Fluo.", "Flu", "Flu.", "Fluor", "Fluor.",
+            "Fluorescence", "Fluorescence Intensity", "Fluo Int", "Fluo Intensity",
+            "FLR", "FLR.", "FLR Int", "FLR Intensity", "Flr", "Flr Int", "Fluro", "FL",
+        ],
         "Depth %": ["Depth %", "Depth%"],
         "Table %": ["Table %", "Table%"],
         "Rap $": ["Rap $", "Live Rap", "Rap"],
@@ -959,7 +981,7 @@ def parse_current_stock(file, month_label: str) -> pd.DataFrame:
 
     out = pd.DataFrame(index=df.index)
     for target, cands in col_aliases.items():
-        found = next((c for c in cands if c in df.columns), None)
+        found = _find_matching_col(df.columns, cands, is_fluo=(target == "Fluo"))
         if found is not None:
             out[target] = clean_numeric(df[found]) if target in num_targets else df[found].fillna("").astype(str).str.strip()
         else:
