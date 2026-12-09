@@ -3102,7 +3102,16 @@ with tab_reports:
                     unsafe_allow_html=True,
                 )
 
-                sold_fmt = {"Pcs": "int", "Weight": "wt", "Sold Amount $": "cur", "$/Cts": "cur"}
+                sold_fmt = {
+                    "Pcs": "int",
+                    "Weight": "wt",
+                    "Avg. Size": "wt",
+                    "Sold Disc %": "pct",
+                    "$/Cts": "cur",
+                    "Sold Amount $": "cur",
+                    "Cost Amount $": "cur",
+                    "Cost to Sale Diff %": "pct",
+                }
                 for dim_lbl, dim_c, ord_list in [
                     ("2. Shape wise Sold", "Shape", SHAPE_ORDER),
                     ("3. Size wise Sold", "Size", SIZE_ORDER_GIO),
@@ -3110,21 +3119,53 @@ with tab_reports:
                     ("5. Clarity wise Sold", "Clarity", CLARITY_ORDER),
                 ]:
                     g_s = s_filt.groupby(dim_c, as_index=False).agg(
-                        Pcs=("Pcs", "sum"), Weight=("Weight", "sum"), Sold_Amt=("Sale/Sold Amount $", "sum")
+                        Pcs=("Pcs", "sum"),
+                        Weight=("Weight", "sum"),
+                        Sold_Amt=("Sale/Sold Amount $", "sum"),
+                        Cost_Amt=("Cost Amount $", "sum"),
+                        Rap_Total=("Rap Total", "sum"),
                     )
+                    g_s["Avg. Size"] = np.where(g_s["Pcs"] > 0, g_s["Weight"] / g_s["Pcs"], 0.0)
+                    g_s["Sold Disc %"] = np.where(g_s["Rap_Total"] > 0, (g_s["Sold_Amt"] / g_s["Rap_Total"] - 1.0) * 100.0, 0.0)
                     g_s["$/Cts"] = np.where(g_s["Weight"] > 0, g_s["Sold_Amt"] / g_s["Weight"], 0.0)
+                    g_s["Cost to Sale Diff %"] = np.where(g_s["Cost_Amt"] > 0, ((g_s["Sold_Amt"] - g_s["Cost_Amt"]) / g_s["Cost_Amt"]) * 100.0, 0.0)
                     g_s["__o"] = g_s[dim_c].apply(lambda x: ord_list.index(x) if x in ord_list else 999)
                     g_s = g_s.sort_values("__o").drop(columns="__o").reset_index(drop=True)
+
+                    t_pcs = g_s["Pcs"].sum()
+                    t_wt = g_s["Weight"].sum()
+                    t_sold = g_s["Sold_Amt"].sum()
+                    t_cost = g_s["Cost_Amt"].sum()
+                    t_rap = g_s["Rap_Total"].sum()
+
                     tot_s = pd.DataFrame([{
                         dim_c: "Grand Total",
-                        "Pcs": g_s["Pcs"].sum(),
-                        "Weight": g_s["Weight"].sum(),
-                        "Sold_Amt": g_s["Sold_Amt"].sum(),
-                        "$/Cts": g_s["Sold_Amt"].sum() / g_s["Weight"].sum() if g_s["Weight"].sum() > 0 else 0.0,
+                        "Pcs": t_pcs,
+                        "Weight": t_wt,
+                        "Avg. Size": (t_wt / t_pcs) if t_pcs > 0 else 0.0,
+                        "Sold Disc %": ((t_sold / t_rap - 1.0) * 100.0) if t_rap > 0 else 0.0,
+                        "$/Cts": (t_sold / t_wt) if t_wt > 0 else 0.0,
+                        "Sold_Amt": t_sold,
+                        "Cost_Amt": t_cost,
+                        "Cost to Sale Diff %": (((t_sold - t_cost) / t_cost) * 100.0) if t_cost > 0 else 0.0,
                     }])
-                    g_s = pd.concat([g_s, tot_s], ignore_index=True).rename(columns={"Sold_Amt": "Sold Amount $"})
-                    st.markdown(render_styled_report_table(g_s, dim_lbl, sold_fmt), unsafe_allow_html=True)
-
+                    g_s = pd.concat(
+                        [
+                            g_s[[dim_c, "Pcs", "Weight", "Avg. Size", "Sold Disc %", "$/Cts", "Sold_Amt", "Cost_Amt", "Cost to Sale Diff %"]],
+                            tot_s,
+                        ],
+                        ignore_index=True,
+                    ).rename(columns={"Sold_Amt": "Sold Amount $", "Cost_Amt": "Cost Amount $"})
+                    st.markdown(
+                        render_styled_report_table(
+                            g_s,
+                            dim_lbl,
+                            sold_fmt,
+                            signed_cols={"Sold Disc %", "Cost to Sale Diff %"},
+                        ),
+                        unsafe_allow_html=True,
+                    )
+                    
     # ==========================================================================
     # SUB-TAB 5: TOTAL STOCK & REVALUATION (DARK + BLUE PLUS / RED MINUS)
     # ==========================================================================
