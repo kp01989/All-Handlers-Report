@@ -116,6 +116,63 @@ st.markdown(
     .val-neg { color: #ff6b6b !important; font-weight: 700; }
     table.xl-rpt tr.gt-row td.val-pos { color: #79c0ff !important; }
     table.xl-rpt tr.gt-row td.val-neg { color: #ff7b72 !important; }
+
+    /* Sticky / Freeze Top Tabs (All Tabs) + Reports Header & Sub-Tabs (Tab 5 only) */
+    header[data-testid="stHeader"] {
+        background: #0e1117 !important;
+        height: 3rem !important;
+        min-height: 3rem !important;
+        z-index: 999 !important;
+    }
+    section[data-testid="stMain"] div[data-testid="stTabs"],
+    section[data-testid="stMain"] div[data-baseweb="tabs"],
+    section[data-testid="stMain"] div[data-baseweb="tab-panel"],
+    section[data-testid="stMain"] div[data-baseweb="tab-panel"] > div {
+        overflow: visible !important;
+    }
+    /* 1. Main 5 Tabs — Freeze across all tabs */
+    section[data-testid="stMain"] div[data-testid="stTabs"] > div[data-baseweb="tabs"] > div:not([data-baseweb="tab-panel"]):has([data-baseweb="tab-list"]),
+    section[data-testid="stMain"] div[data-testid="stTabs"] > div[data-baseweb="tabs"] > div[data-baseweb="tab-list"] {
+        position: sticky !important;
+        top: 3rem !important;
+        height: 46px !important;
+        z-index: 98 !important;
+        background: #0e1117 !important;
+        padding-top: 4px !important;
+        border-bottom: 1px solid #262c36 !important;
+    }
+    /* 2. Reports & Pivot Export Title — Freeze only in last tab */
+    section[data-testid="stMain"] div[data-testid="stElementContainer"]:has(.reports-sticky-hdr),
+    section[data-testid="stMain"] div.element-container:has(.reports-sticky-hdr) {
+        position: sticky !important;
+        top: calc(3rem + 46px) !important;
+        height: 46px !important;
+        z-index: 97 !important;
+        background: #0e1117 !important;
+        display: flex !important;
+        align-items: center !important;
+        margin-bottom: -0.5rem !important;
+    }
+    .reports-sticky-hdr {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: #f0f6fc;
+        margin: 0;
+        padding: 0;
+        line-height: 1.2;
+    }
+    /* 3. Nested 6 Sub-Tabs — Freeze only in last tab */
+    section[data-testid="stMain"] div[data-baseweb="tab-panel"] div[data-testid="stTabs"] > div[data-baseweb="tabs"] > div:not([data-baseweb="tab-panel"]):has([data-baseweb="tab-list"]),
+    section[data-testid="stMain"] div[data-baseweb="tab-panel"] div[data-testid="stTabs"] > div[data-baseweb="tabs"] > div[data-baseweb="tab-list"] {
+        position: sticky !important;
+        top: calc(3rem + 92px) !important;
+        height: 46px !important;
+        z-index: 96 !important;
+        background: #0e1117 !important;
+        padding-top: 4px !important;
+        border-bottom: 1px solid #30363d !important;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55) !important;
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -2809,7 +2866,7 @@ with tab_ledger:
 # TAB 5: REPORTS & PIVOT EXPORT (DARK THEME + BLUE PLUS / RED MINUS + 1 PER LINE)
 # ------------------------------------------------------------------------------
 with tab_reports:
-    st.subheader("📊 Reports & Pivot Export")
+    st.markdown('<div class="reports-sticky-hdr">📊 Reports & Pivot Export</div>', unsafe_allow_html=True)
 
     sub_gio, sub_stk, sub_rev, sub_sold, sub_tot, sub_wb = st.tabs([
         "🔄 Goods In-Out Summary",
