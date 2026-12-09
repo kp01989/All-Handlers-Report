@@ -2,9 +2,12 @@ import os
 import io
 import re
 import glob
+import json
+import base64
 import zipfile
 import urllib.parse
 import urllib.request
+import urllib.error
 from xml.sax.saxutils import escape
 import pandas as pd
 import numpy as np
@@ -138,6 +141,7 @@ PARQUET_SNAPSHOT_FILES = [
     "weight_loss.parquet",
     "manual_expense_interest.parquet",
 ]
+CLOUD_SYNC_FILES = PARQUET_SNAPSHOT_FILES + ["master_template.xlsx"]
 
 GITHUB_REPO_RAW_BASE = "https://raw.githubusercontent.com/kp01989/All-Handlers-Report/main"
 GITHUB_TEMPLATE_CANDIDATES = [
@@ -223,6 +227,163 @@ AGE_LABELS = [
     "< 15 Days", ">= 15 Days", ">=30 Days", ">=60 Days", ">=90 Days",
     ">=180 Days", ">=300 Days", ">= 500 Days", ">=1000 Days", ">1200 Days",
 ]
+
+
+# ==============================================================================
+# PERMANENT CLOUD DB AUTO-SYNC (PRIVATE GITHUB DATA REPO)
+# ==============================================================================
+def _get_cloud_db_config():
+    try:
+        token = str(st.secrets.get("GITHUB_TOKEN", "")).strip()
+        repo = str(st.secrets.get("GITHUB_DATA_REPO", "")).strip().strip("/")
+        if token and repo and "/" in repo:
+            return token, repo
+    except Exception:
+        pass
+    return "", ""
+
+
+def _gh_list_remote_datastore(token: str, repo: str) -> dict:
+    """Returns {filename: sha} for all files inside data_store/ in the private GitHub DB repo."""
+    url = f"https://api.github.com/repos/{repo}/contents/{DATA_DIR}"
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "SuratHandlersApp",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            items = json.loads(resp.read().decode("utf-8"))
+            if isinstance(items, list):
+                return {it["name"]: it["sha"] for it in items if isinstance(it, dict) and "name" in it and "sha" in it}
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return {}
+        raise
+    return {}
+
+
+def _gh_download_file(token: str, repo: str, fname: str, local_path: str) -> bool:
+    """Downloads raw file bytes (supports files up to 100 MB in private repos)."""
+    encoded = urllib.parse.quote(f"{DATA_DIR}/{fname}", safe="/")
+    url = f"https://api.github.com/repos/{repo}/contents/{encoded}"
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github.raw+json",
+            "User-Agent": "SuratHandlersApp",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=45) as resp:
+            raw = resp.read()
+            if raw:
+                with open(local_path, "wb") as fp:
+                    fp.write(raw)
+                return True
+    except Exception:
+        return False
+    return False
+
+
+def cloud_db_push_file(local_path: str) -> tuple:
+    """Pushes a local file inside data_store/ to the private GitHub DB repo (permanent storage)."""
+    token, repo = _get_cloud_db_config()
+    if not token or not repo:
+        return False, "Cloud DB secrets not configured"
+    if not os.path.exists(local_path):
+        return False, "Local file missing"
+
+    fname = os.path.basename(local_path)
+    try:
+        remote_map = _gh_list_remote_datastore(token, repo)
+        existing_sha = remote_map.get(fname)
+
+        with open(local_path, "rb") as fp:
+            b64_content = base64.b64encode(fp.read()).decode("ascii")
+
+        payload = {
+            "message": f"Auto-sync {fname}",
+            "content": b64_content,
+        }
+        if existing_sha:
+            payload["sha"] = existing_sha
+
+        encoded = urllib.parse.quote(f"{DATA_DIR}/{fname}", safe="/")
+        url = f"https://api.github.com/repos/{repo}/contents/{encoded}"
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            method="PUT",
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Accept": "application/vnd.github+json",
+                "Content-Type": "application/json",
+                "User-Agent": "SuratHandlersApp",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            if resp.status in (200, 201):
+                return True, f"Synced {fname} to Cloud DB"
+            return False, f"HTTP {resp.status}"
+    except urllib.error.HTTPError as e:
+        err_body = ""
+        try:
+            err_body = e.read().decode("utf-8", errors="ignore")[:200]
+        except Exception:
+            pass
+        return False, f"GitHub API {e.code}: {err_body}"
+    except Exception as e:
+        return False, str(e)
+
+
+@st.cache_resource(show_spinner=False)
+def hydrate_from_cloud_db_once(token: str, repo: str) -> dict:
+    """Runs ONCE per container boot to auto-restore all Parquet DB files + Master Template."""
+    result = {"connected": False, "pulled": [], "error": ""}
+    if not token or not repo:
+        return result
+    try:
+        remote_map = _gh_list_remote_datastore(token, repo)
+        result["connected"] = True
+        for fname in CLOUD_SYNC_FILES:
+            if fname in remote_map:
+                local_path = os.path.join(DATA_DIR, fname)
+                if not os.path.exists(local_path):
+                    if _gh_download_file(token, repo, fname, local_path):
+                        result["pulled"].append(fname)
+    except Exception as e:
+        result["error"] = str(e)
+    return result
+
+
+def force_pull_all_from_cloud_db() -> tuple:
+    """Manually pulls latest copies of all files from the private GitHub DB repo."""
+    token, repo = _get_cloud_db_config()
+    if not token or not repo:
+        return [], "Cloud DB secrets not configured"
+    try:
+        remote_map = _gh_list_remote_datastore(token, repo)
+        pulled = []
+        for fname in CLOUD_SYNC_FILES:
+            if fname in remote_map:
+                local_path = os.path.join(DATA_DIR, fname)
+                if _gh_download_file(token, repo, fname, local_path):
+                    pulled.append(fname)
+        _cached_parquet.clear()
+        hydrate_from_cloud_db_once.clear()
+        return pulled, ""
+    except Exception as e:
+        return [], str(e)
+
+
+# Auto-hydrate from permanent Cloud DB immediately on container boot
+_CLOUD_TOKEN, _CLOUD_REPO = _get_cloud_db_config()
+_CLOUD_BOOT_STATUS = hydrate_from_cloud_db_once(_CLOUD_TOKEN, _CLOUD_REPO)
 
 
 # ==============================================================================
@@ -442,12 +603,16 @@ def load_parquet(path: str) -> pd.DataFrame:
     return pd.DataFrame()
 
 
-def save_parquet(df: pd.DataFrame, path: str):
+def save_parquet(df: pd.DataFrame, path: str, sync_cloud: bool = True) -> tuple:
+    """Saves Parquet locally AND auto-syncs to private GitHub Cloud DB."""
     df_out = df.copy()
     for col in df_out.select_dtypes(include=["object", "string"]).columns:
         df_out[col] = df_out[col].astype(str).replace({"nan": "", "None": ""})
     df_out.to_parquet(path, index=False, compression="lz4")
     _cached_parquet.clear()
+    if sync_cloud and _CLOUD_TOKEN and _CLOUD_REPO:
+        return cloud_db_push_file(path)
+    return True, "Saved locally"
 
 
 def build_parquet_snapshot_zip() -> bytes:
@@ -471,6 +636,8 @@ def restore_parquet_snapshot_zip(zip_bytes: bytes) -> list:
                 target_path = os.path.join(DATA_DIR, base_name)
                 with open(target_path, "wb") as fp:
                     fp.write(zf.read(info.filename))
+                if _CLOUD_TOKEN and _CLOUD_REPO:
+                    cloud_db_push_file(target_path)
                 restored.append(base_name)
     _cached_parquet.clear()
     return restored
@@ -1952,7 +2119,7 @@ def generate_total_rev_pl_excel(df_pl: pd.DataFrame, total_exp: float, period_la
 
 
 # ==============================================================================
-# MASTER EXCEL TEMPLATE INJECTOR (EXACT 37-COL STOCK + SOLD FANCY FORMULA FIX)
+# FAST VECTORIZED MASTER EXCEL TEMPLATE INJECTOR (18 PIVOTS & 3 SLICERS)
 # ==============================================================================
 def _col_letter(n: int) -> str:
     res = ""
@@ -1962,14 +2129,8 @@ def _col_letter(n: int) -> str:
     return res
 
 
-def _to_excel_serial(val):
-    dt = pd.to_datetime(val, errors="coerce")
-    if pd.isna(dt):
-        return None
-    return (dt - pd.Timestamp("1899-12-30")).days
-
-
 def _build_sheet_xml_with_data(orig_sheet_xml: str, df: pd.DataFrame, date_cols: set):
+    """Fast vectorized XML builder for 100k+ rows (no per-cell pandas datetime overhead)."""
     m_r1 = re.search(r'<row[^>]*r="1"[^>]*>.*?</row>', orig_sheet_xml, flags=re.DOTALL)
     row1_xml = m_r1.group(0) if m_r1 else ""
 
@@ -1979,46 +2140,46 @@ def _build_sheet_xml_with_data(orig_sheet_xml: str, df: pd.DataFrame, date_cols:
         for c_tag in re.finditer(r'<c\s+r="([A-Z]+)2"[^>]*?s="(\d+)"', m_r2.group(0)):
             col_styles[c_tag.group(1)] = c_tag.group(2)
 
-    ncols = len(df.columns)
+    work = df.copy()
+    date_col_idxs = set()
+    for idx, cname in enumerate(work.columns):
+        if cname in date_cols:
+            date_col_idxs.add(idx)
+            dts = pd.to_datetime(work[cname], errors="coerce")
+            work[cname] = (dts - pd.Timestamp("1899-12-30")).dt.days.astype("float64")
+
+    ncols = len(work.columns)
     col_letters = [_col_letter(i + 1) for i in range(ncols)]
-    col_names = list(df.columns)
+    s_attrs = [f' s="{col_styles[cl]}"' if cl in col_styles else "" for cl in col_letters]
     spans = f"1:{ncols}"
 
     rows_xml = [row1_xml]
-    values_matrix = df.values.tolist()
-
-    for r_offset, row_vals in enumerate(values_matrix):
+    for r_offset, row_vals in enumerate(work.itertuples(index=False, name=None)):
         r_num = r_offset + 2
         cells = []
         for c_idx, val in enumerate(row_vals):
             cl = col_letters[c_idx]
-            st_id = col_styles.get(cl, "")
-            s_attr = f' s="{st_id}"' if st_id else ""
-            cname = col_names[c_idx]
-
-            if val is None or (isinstance(val, float) and np.isnan(val)) or str(val) in ("", "NaT", "nan", "None"):
-                cells.append(f'<c r="{cl}{r_num}"{s_attr}/>')
-            elif cname in date_cols:
-                serial = _to_excel_serial(val)
-                if serial is not None:
-                    cells.append(f'<c r="{cl}{r_num}"{s_attr}><v>{serial}</v></c>')
-                else:
-                    cells.append(f'<c r="{cl}{r_num}"{s_attr} t="inlineStr"><is><t>{escape(str(val))}</t></is></c>')
+            sa = s_attrs[c_idx]
+            if val is None or val != val:
+                cells.append(f'<c r="{cl}{r_num}"{sa}/>')
+            elif c_idx in date_col_idxs:
+                cells.append(f'<c r="{cl}{r_num}"{sa}><v>{int(val)}</v></c>')
             elif isinstance(val, (int, float, np.integer, np.floating)):
-                cells.append(f'<c r="{cl}{r_num}"{s_attr}><v>{val}</v></c>')
+                cells.append(f'<c r="{cl}{r_num}"{sa}><v>{val}</v></c>')
             else:
-                cells.append(f'<c r="{cl}{r_num}"{s_attr} t="inlineStr"><is><t>{escape(str(val))}</t></is></c>')
-
+                sval = str(val)
+                if sval in ("", "NaT", "nan", "None"):
+                    cells.append(f'<c r="{cl}{r_num}"{sa}/>')
+                else:
+                    cells.append(f'<c r="{cl}{r_num}"{sa} t="inlineStr"><is><t>{escape(sval)}</t></is></c>')
         rows_xml.append(f'<row r="{r_num}" spans="{spans}">{"".join(cells)}</row>')
 
-    last_row = max(2, len(values_matrix) + 1)
+    last_row = max(2, len(work) + 1)
     new_sheet_data = f"<sheetData>{''.join(rows_xml)}</sheetData>"
-
     updated_xml = re.sub(r"<sheetData>.*?</sheetData>", lambda _: new_sheet_data, orig_sheet_xml, flags=re.DOTALL)
-    last_col_ltr = col_letters[-1]
     updated_xml = re.sub(
         r'<dimension\s+ref="[^"]*"\s*/>',
-        f'<dimension ref="A1:{last_col_ltr}{last_row}"/>',
+        f'<dimension ref="A1:{col_letters[-1]}{last_row}"/>',
         updated_xml,
     )
     return updated_xml, last_row
@@ -2180,10 +2341,10 @@ def inject_into_master_template(
 
 
 # ==============================================================================
-# SIDEBAR — GLOBAL MONTH & STORAGE STATUS
+# SIDEBAR — GLOBAL MONTH, CLOUD DB & STORAGE STATUS
 # ==============================================================================
 st.sidebar.title("💎 Surat Handlers Platform")
-st.sidebar.caption("Fast Auto-Merge, Slicers & Formula Export")
+st.sidebar.caption("Fast Auto-Merge, Slicers & Permanent Cloud DB")
 
 selected_month = st.sidebar.selectbox("Select Active Month", MONTHS_LIST, index=0)
 cl_month_default = "Nov'2025-26" if selected_month == "Nov'2026-27" else MONTHS_LIST[max(0, MONTHS_LIST.index(selected_month) - 1)]
@@ -2194,6 +2355,26 @@ replace_mode = st.sidebar.checkbox(
     value=True,
     help="Prevents duplicates if you re-upload a corrected file for the same month.",
 )
+
+st.sidebar.divider()
+st.sidebar.subheader("☁️ Permanent Cloud DB")
+if _CLOUD_TOKEN and _CLOUD_REPO:
+    if _CLOUD_BOOT_STATUS.get("error"):
+        st.sidebar.error(f"Cloud DB Error: {_CLOUD_BOOT_STATUS['error'][:120]}")
+    else:
+        st.sidebar.success(f"Connected: `{_CLOUD_REPO}`")
+    if st.sidebar.button("🔄 Pull Latest from Cloud DB", use_container_width=True, key="btn_cloud_pull"):
+        with st.spinner("Syncing latest files from Cloud DB..."):
+            pulled_list, err_msg = force_pull_all_from_cloud_db()
+            if err_msg:
+                st.sidebar.error(f"Sync failed: {err_msg}")
+            elif pulled_list:
+                st.sidebar.success(f"Pulled {len(pulled_list)} files!")
+                st.rerun()
+            else:
+                st.sidebar.info("No files in Cloud DB yet.")
+else:
+    st.sidebar.warning("Cloud DB not connected (Add GITHUB_TOKEN & GITHUB_DATA_REPO in Secrets)")
 
 st.sidebar.divider()
 st.sidebar.subheader("📦 Parquet Storage Status")
@@ -2213,9 +2394,9 @@ st.sidebar.write(f"**Expense/Interest:** {len(df_manual_master):,} rows")
 active_tpl = find_master_template()
 st.sidebar.divider()
 if active_tpl:
-    st.sidebar.success(f"📑 Pivot Template: Auto-Detected ({file_mb(active_tpl)})")
+    st.sidebar.success(f"📑 Pivot Template: Ready ({file_mb(active_tpl)})")
 else:
-    st.sidebar.warning("📑 Pivot Template: Not found (Upload in Tab 5 or GitHub)")
+    st.sidebar.warning("📑 Pivot Template: Not found (Upload in Tab 5)")
 
 # ==============================================================================
 # MAIN TABS (5 TABS)
@@ -2229,14 +2410,13 @@ tab_upload, tab_manual, tab_audit, tab_ledger, tab_reports = st.tabs([
 ])
 
 # ------------------------------------------------------------------------------
-# TAB 1: MONTHLY UPLOAD & AUTO-MERGE (PERSISTENT ATTACHMENTS ON REFRESH)
+# TAB 1: MONTHLY UPLOAD & AUTO-MERGE (AUTO-SYNCS TO CLOUD DB)
 # ------------------------------------------------------------------------------
 with tab_upload:
     st.subheader(f"Upload Monthly Raw Files — {selected_month}")
     st.info(
         "Attached files stay remembered even if you refresh the page. "
-        "Uploading Closing Stock links as current month Closing & next month Opening (exact Excel SUMIFS logic), "
-        "and Current Stock updates all 11 Stock Summary Pivots."
+        "Merged datasets automatically sync to your Permanent Cloud DB so data is never lost on app sleep or reboot."
     )
 
     c1, c2, c3 = st.columns(3)
@@ -2288,7 +2468,7 @@ with tab_upload:
 
     b_col1, b_col2 = st.columns([4, 1])
     with b_col1:
-        process_clicked = st.button("🚀 Fast Process & Merge Attached Files", type="primary", use_container_width=True, key="btn_process_merge")
+        process_clicked = st.button("🚀 Fast Process, Merge & Sync to Cloud DB", type="primary", use_container_width=True, key="btn_process_merge")
     with b_col2:
         if st.button("🗑️ Clear Attached", use_container_width=True, key="btn_clear_attached"):
             clear_persistent_uploads()
@@ -2297,10 +2477,11 @@ with tab_upload:
     if process_clicked:
         new_io_frames = []
         logs = []
+        sync_warnings = []
         next_idx = MONTHS_LIST.index(selected_month) + 1
         next_month = MONTHS_LIST[next_idx] if next_idx < len(MONTHS_LIST) else f"Next_{selected_month}"
 
-        with st.spinner("Fast parsing and merging files..."):
+        with st.spinner("Fast parsing, merging & syncing to Permanent Cloud DB..."):
             try:
                 for f in f_opening:
                     df_p = parse_opening_closing(f, selected_month, selected_cl_month, status="Opening")
@@ -2342,13 +2523,21 @@ with tab_upload:
                     df_io_master = upsert_master(
                         df_io_master, merged_batch, keys=["Month", "Status"], replace_matching=replace_mode
                     )
-                    save_parquet(df_io_master, IO_FILE)
+                    ok, msg = save_parquet(df_io_master, IO_FILE)
+                    if ok and _CLOUD_TOKEN:
+                        logs.append("☁️ Inward/Outward synced permanently to Cloud DB")
+                    elif not ok:
+                        sync_warnings.append(f"Inward/Outward Cloud Sync: {msg}")
 
                 if f_curr_stock:
                     stk_frames = [parse_current_stock(f, selected_month) for f in f_curr_stock]
                     df_stock_master = pd.concat(stk_frames, ignore_index=True)
-                    save_parquet(df_stock_master, STOCK_FILE)
+                    ok, msg = save_parquet(df_stock_master, STOCK_FILE)
                     logs.append(f"✅ Current Stock (37-Col Stock Sheet): {len(df_stock_master):,} rows updated")
+                    if ok and _CLOUD_TOKEN:
+                        logs.append("☁️ Current Stock synced permanently to Cloud DB")
+                    elif not ok:
+                        sync_warnings.append(f"Current Stock Cloud Sync: {msg}")
 
                 if f_reval:
                     reval_frames = [parse_revaluation(f, selected_month) for f in f_reval]
@@ -2356,8 +2545,12 @@ with tab_upload:
                     df_reval_master = upsert_master(
                         df_reval_master, reval_batch, keys=["Month"], replace_matching=replace_mode
                     )
-                    save_parquet(df_reval_master, REVAL_FILE)
+                    ok, msg = save_parquet(df_reval_master, REVAL_FILE)
                     logs.append(f"✅ Revaluation: {len(reval_batch):,} rows merged")
+                    if ok and _CLOUD_TOKEN:
+                        logs.append("☁️ Revaluation synced permanently to Cloud DB")
+                    elif not ok:
+                        sync_warnings.append(f"Revaluation Cloud Sync: {msg}")
 
                 if f_wl:
                     wl_frames = [parse_weight_loss(f, selected_month, df_io_master) for f in f_wl]
@@ -2365,19 +2558,25 @@ with tab_upload:
                     df_wl_master = upsert_master(
                         df_wl_master, wl_batch, keys=["Month"], replace_matching=replace_mode
                     )
-                    save_parquet(df_wl_master, WL_FILE)
+                    ok, msg = save_parquet(df_wl_master, WL_FILE)
                     logs.append(f"✅ Weight Loss: {len(wl_batch):,} rows merged")
+                    if ok and _CLOUD_TOKEN:
+                        logs.append("☁️ Weight Loss synced permanently to Cloud DB")
+                    elif not ok:
+                        sync_warnings.append(f"Weight Loss Cloud Sync: {msg}")
 
                 if logs:
                     for line in logs:
                         st.success(line)
+                    for w in sync_warnings:
+                        st.warning(w)
                 else:
                     st.warning("Please attach at least one file before clicking Process.")
             except Exception as e:
                 st.error(f"Error while processing files: {e}")
 
 # ------------------------------------------------------------------------------
-# TAB 2: MANUAL EXPENSE & INTEREST ENTRY
+# TAB 2: MANUAL EXPENSE & INTEREST ENTRY (AUTO-SYNCS TO CLOUD DB)
 # ------------------------------------------------------------------------------
 with tab_manual:
     st.subheader(f"Manual Expense & Interest Entry — {selected_month}")
@@ -2414,8 +2613,11 @@ with tab_manual:
         df_manual_master = upsert_master(
             df_manual_master, save_batch, keys=["Month", "Handler"], replace_matching=True
         )
-        save_parquet(df_manual_master, MANUAL_FILE)
-        st.success(f"Saved Expense & Interest for {selected_month}!")
+        ok, msg = save_parquet(df_manual_master, MANUAL_FILE)
+        if ok:
+            st.success(f"Saved Expense & Interest for {selected_month} ({msg})!")
+        else:
+            st.warning(f"Saved locally, but Cloud DB sync failed: {msg}")
 
 # ------------------------------------------------------------------------------
 # TAB 3: MASTER DATA, AUDIT & 1-CLICK SNAPSHOT BACKUP / RESTORE
@@ -2488,10 +2690,10 @@ with tab_audit:
         )
 
     st.divider()
-    st.subheader("💾 Merged Data Snapshot Backup & Restore (For Reboot Recovery)")
+    st.subheader("💾 Merged Data Snapshot Backup & Restore")
     st.caption(
-        "Download a single .zip containing all merged .parquet files after monthly processing, "
-        "and upload it here after any app reboot to restore all tables in one click."
+        "Download a local .zip backup of all merged .parquet files anytime, "
+        "or upload a .zip snapshot here to restore locally AND auto-push to Permanent Cloud DB."
     )
 
     snap_col1, snap_col2 = st.columns(2)
@@ -2512,10 +2714,11 @@ with tab_audit:
         if snap_up is not None:
             snap_sig = f"{snap_up.name}:{snap_up.size}"
             if st.session_state.get("last_restored_snap") != snap_sig:
-                restored_files = restore_parquet_snapshot_zip(snap_up.getvalue())
+                with st.spinner("Restoring snapshot & syncing to Cloud DB..."):
+                    restored_files = restore_parquet_snapshot_zip(snap_up.getvalue())
                 st.session_state["last_restored_snap"] = snap_sig
                 if restored_files:
-                    st.success(f"✅ Restored: {', '.join(restored_files)}")
+                    st.success(f"✅ Restored & synced: {', '.join(restored_files)}")
                     st.rerun()
                 else:
                     st.warning("No .parquet files found inside the uploaded .zip.")
@@ -2960,7 +3163,7 @@ with tab_reports:
                 )
 
     # ==========================================================================
-    # SUB-TAB 6: FULL PIVOT WORKBOOK (.XLSX) + FORMULA LEDGER EXPORT
+    # SUB-TAB 6: FULL PIVOT WORKBOOK (.XLSX) + FORMULA LEDGER EXPORT (LOOP-FREE & FAST)
     # ==========================================================================
     with sub_wb:
         st.caption(
@@ -2984,46 +3187,7 @@ with tab_reports:
 
         if active_template:
             st.success(
-                f"✅ **Template Auto-Fetched:** `{active_template}` ({file_mb(active_template)})\n\n"
+                f"✅ **Template Ready:** `{active_template}` ({file_mb(active_template)})\n\n"
                 f"✅ **App Merged Data Auto-Fetched:** `{len(df_io_master):,}` Inward/Outward rows | "
                 f"`{len(df_stock_master):,}` Current Stock rows | "
-                f"`{len(df_reval_master):,}` Revaluation rows | `{len(df_wl_master):,}` Weight Loss rows"
-            )
-
-            if st.button("⚡ Generate Full Pivot Workbook (.xlsx)", type="primary", use_container_width=True, key="btn_gen_pivot_wb"):
-                if df_io_master.empty and df_stock_master.empty:
-                    st.warning("Please upload and merge data in Tab 1 first.")
-                else:
-                    with st.spinner("Auto-fetching merged sheets & injecting into Master Pivot Template..."):
-                        try:
-                            full_xlsx = inject_into_master_template(
-                                active_template, df_io_master, df_stock_master, df_reval_master, df_wl_master
-                            )
-                            st.session_state["pivot_workbook_bytes"] = full_xlsx
-                            st.success("✅ Done! Click Download below and press Ctrl+Alt+F5 in Excel to refresh all 18 Pivots & 3 Slicers.")
-                        except Exception as e:
-                            st.error(f"Export error: {e}")
-
-            if "pivot_workbook_bytes" in st.session_state:
-                st.download_button(
-                    label=f"⬇️ Download Full Pivot Workbook — Surat Handlers ({selected_month}).xlsx",
-                    data=st.session_state["pivot_workbook_bytes"],
-                    file_name=f"Surat_Handlers_Pivot_Analysis_{selected_month.replace(chr(39), '')}.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    type="primary",
-                    use_container_width=True,
-                    key="dl_pivot_workbook",
-                )
-        else:
-            st.warning(
-                "Master Template not found yet. Upload your `.xlsx` file ONCE below (or push it as `master_template.xlsx` to GitHub) "
-                "to enable 1-click Auto-Fetch Pivot Export."
-            )
-
-        with st.expander("🔄 Upload / Replace Master Pivot Template (.xlsx)", expanded=(active_template is None)):
-            tpl_upload = st.file_uploader("Upload Master Excel Template (.xlsx only)", type=["xlsx"], key="tpl_uploader")
-            if tpl_upload is not None:
-                with open(TEMPLATE_FILE, "wb") as fp:
-                    fp.write(tpl_upload.getvalue())
-                st.success(f"✅ Master Template saved ({file_mb(TEMPLATE_FILE)})!")
-                st.rerun()
+                f"`{len(df_reval_master):,}` Revaluation rows | `{len(df_wl_master):,}` Weight Loss
