@@ -1556,24 +1556,36 @@ def build_gio_section(
     stk_sub = df_stock.copy() if df_stock is not None else pd.DataFrame()
     rev_sub = df_reval.copy() if df_reval is not None else pd.DataFrame()
 
-    if filter_handler and filter_handler != "ALL":
-        io_sub = io_sub[io_sub["Handler"] == filter_handler]
-        if not stk_sub.empty and "Handler" in stk_sub.columns:
-            stk_sub = stk_sub[stk_sub["Handler"] == filter_handler]
-        if not rev_sub.empty and "Handler" in rev_sub.columns:
-            rev_sub = rev_sub[rev_sub["Handler"] == filter_handler]
+    h_list = (
+        [str(x) for x in filter_handler if str(x).strip() and str(x) != "ALL"]
+        if isinstance(filter_handler, (list, tuple, set))
+        else ([str(filter_handler)] if (filter_handler and filter_handler != "ALL") else [])
+    )
+    m_list = (
+        [str(x) for x in filter_month if str(x).strip() and str(x) != "ALL"]
+        if isinstance(filter_month, (list, tuple, set))
+        else ([str(filter_month)] if (filter_month and filter_month != "ALL") else [])
+    )
+    m_list = sorted(m_list, key=lambda x: MONTHS_LIST.index(x) if x in MONTHS_LIST else 999)
+    last_sel_month = m_list[-1] if m_list else first_month
 
-    if filter_month and filter_month != "ALL":
-        io_op = io_sub[(io_sub["Status Type"] == "Opening") & (io_sub["Month"] == filter_month)]
-        io_in = io_sub[(io_sub["Status Type"] == "Inward") & (io_sub["Month"] == filter_month)]
-        io_out = io_sub[(io_sub["Status Type"] == "Outward") & (io_sub["Month"] == filter_month)]
+    if h_list:
+        io_sub = io_sub[io_sub["Handler"].isin(h_list)]
+        if not stk_sub.empty and "Handler" in stk_sub.columns:
+            stk_sub = stk_sub[stk_sub["Handler"].isin(h_list)]
+        if not rev_sub.empty and "Handler" in rev_sub.columns:
+            rev_sub = rev_sub[rev_sub["Handler"].isin(h_list)]
+
+    if m_list:
+        io_op = io_sub[(io_sub["Status Type"] == "Opening") & (io_sub["Month"] == m_list[0])]
+        io_in = io_sub[(io_sub["Status Type"] == "Inward") & (io_sub["Month"].isin(m_list))]
+        io_out = io_sub[(io_sub["Status Type"] == "Outward") & (io_sub["Month"].isin(m_list))]
         if not rev_sub.empty and "Month" in rev_sub.columns:
-            rev_sub = rev_sub[rev_sub["Month"] == filter_month]
+            rev_sub = rev_sub[rev_sub["Month"].isin(m_list)]
     else:
         io_op = io_sub[(io_sub["Status Type"] == "Opening") & (io_sub["Month"] == first_month)] if dim_type != "Month" else io_sub[io_sub["Status Type"] == "Opening"]
         io_in = io_sub[io_sub["Status Type"] == "Inward"]
         io_out = io_sub[io_sub["Status Type"] == "Outward"]
-
     stk_col_map = {
         "Handler": "Handler", "Shape": "Shape", "Size": "Size Group",
         "Color": "Color", "Clarity": "Clarity", "Cut Group": "Cut Group", "Fluo": "Fluo",
@@ -1627,7 +1639,7 @@ def build_gio_section(
             cs_c_m = _agg_map(stk_sub, sc, "Cost Amount $")
             cs_s_m = _agg_map(stk_sub, sc, "Amount $")
         else:
-            cl_op = io_sub[(io_sub["Status Type"] == "Opening") & (io_sub["Cl. Month"] == (filter_month or first_month))]
+           cl_op = io_sub[(io_sub["Status Type"] == "Opening") & (io_sub["Cl. Month"] == last_sel_month)]
             cs_c_m = _agg_map(cl_op, dim_col, "Cost Amount $")
             cs_s_m = _agg_map(cl_op, dim_col, "Sale/Sold Amount $")
 
@@ -2864,9 +2876,12 @@ with tab_reports:
             st.markdown("#### 🎛️ Handler × Month Slicers (Controls Size Breakdown Below)")
             sc1, sc2 = st.columns([3, 2])
             with sc1:
-                sel_gio_h = render_slicer("Handler", ordered_h, "slicer_gio_handler", multi=False, cols_per_row=4, default_single="MINI-DOSSIER")
+                sel_gio_h = render_slicer("Handler", ordered_h, "slicer_gio_handler", multi=True, cols_per_row=4)
             with sc2:
-                sel_gio_m = render_slicer("Month", ordered_months, "slicer_gio_month", multi=False, cols_per_row=3, default_single=first_m)
+                sel_gio_m = render_slicer("Month", ordered_months, "slicer_gio_month", multi=True, cols_per_row=3)
+
+            h_lbl = ", ".join(sel_gio_h) if sel_gio_h else "All Handlers"
+            m_lbl = ", ".join(sel_gio_m) if sel_gio_m else "All Months"
 
             gio_h_size = build_gio_section(
                 df_io_master, df_stock_master, df_reval_master, df_manual_master,
@@ -2875,9 +2890,9 @@ with tab_reports:
                 hide_empty=True,
             )
             if gio_h_size.empty:
-                st.info(f"No data available for {sel_gio_h} in {sel_gio_m}.")
+                st.info(f"No data available for {h_lbl} in {m_lbl}.")
             else:
-                st.markdown(render_gio_html(gio_h_size, f"Size — {sel_gio_h} ({sel_gio_m})"), unsafe_allow_html=True)
+                st.markdown(render_gio_html(gio_h_size, f"Size — {h_lbl} ({m_lbl})"), unsafe_allow_html=True)
 
             gio_sections_export = [
                 ("Month", gio_month, True, True),
@@ -2888,19 +2903,8 @@ with tab_reports:
                 ("Clarity", gio_clarity, False, False),
                 ("Cut Group", gio_cut, False, False),
                 ("Fluorescence", gio_fluo, False, False),
-                (f"Size ({sel_gio_h} | {sel_gio_m})", gio_h_size, False, False),
-            ]
-            gio_xlsx_bytes = generate_gio_excel_bytes(gio_sections_export, days_elapsed, latest_m)
-            dl_placeholder.download_button(
-                label="⬇️ Download Full Goods In-Out Summary (All 9 Tables — Live Formulas).xlsx",
-                data=gio_xlsx_bytes,
-                file_name=f"Goods_In_Out_Summary_{latest_m.replace(chr(39), '')}.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                type="primary",
-                key="dl_gio_all_9_xlsx",
-            )
-
-    # ==========================================================================
+                (f"Size ({h_lbl} | {m_lbl})", gio_h_size, False, False),
+            ]    # ==========================================================================
     # SUB-TAB 2: STOCK SUMMARY (DARK + HANDLER SLICER + 11 TABLES 1 PER LINE)
     # ==========================================================================
     with sub_stk:
@@ -3021,31 +3025,33 @@ with tab_reports:
                 st.markdown("#### 🔍 Search Result wise Monthly Sold Goods (Fancy-Shape Bug Fixed)")
                 sr1, sr2, sr3 = st.columns([2, 1, 2])
                 with sr1:
-                    sr_shape = render_slicer("Shape *", [s for s in SHAPE_ORDER if s in sales_df["Shape"].unique()], "sr_shape", multi=False, cols_per_row=4, default_single="RBC")
+                    sr_shape = render_slicer("Shape", [s for s in SHAPE_ORDER if s in sales_df["Shape"].unique()], "sr_shape", multi=True, cols_per_row=4)
                 with sr2:
                     sr_cts = st.number_input("Cts *", min_value=0.01, max_value=30.0, value=0.30, step=0.05, key="sr_cts_in")
                     sr_size = assign_size_group(pd.Series([sr_cts])).iloc[0]
                     st.metric("Auto Size Group", sr_size)
                 with sr3:
-                    sr_color = render_slicer("Color *", [c for c in COLOR_ORDER if c in sales_df["Color"].unique()], "sr_color", multi=False, cols_per_row=5, default_single="F")
+                    sr_color = render_slicer("Color", [c for c in COLOR_ORDER if c in sales_df["Color"].unique()], "sr_color", multi=True, cols_per_row=5)
 
                 sr4, sr5, sr6 = st.columns(3)
                 with sr4:
-                    sr_clarity = render_slicer("Clarity *", [c for c in CLARITY_ORDER if c in sales_df["Clarity"].unique()], "sr_clarity", multi=False, cols_per_row=4, default_single="VS2")
+                    sr_clarity = render_slicer("Clarity", [c for c in CLARITY_ORDER if c in sales_df["Clarity"].unique()], "sr_clarity", multi=True, cols_per_row=4)
                 with sr5:
-                    sr_cut = render_slicer("Cut Group (RBC only)", [c for c in CUT_GROUP_ORDER if c in sales_df["Cut Group"].unique()], "sr_cut", multi=False, cols_per_row=3, default_single="3EX")
+                    sr_cut = render_slicer("Cut Group (RBC only)", [c for c in CUT_GROUP_ORDER if c in sales_df["Cut Group"].unique()], "sr_cut", multi=True, cols_per_row=3)
                 with sr6:
-                    sr_fluo = render_slicer("Fluo *", [f for f in FLUO_ORDER if f in sales_df["Fluo"].unique()], "sr_fluo", multi=False, cols_per_row=3, default_single="NON")
+                    sr_fluo = render_slicer("Fluo", [f for f in FLUO_ORDER if f in sales_df["Fluo"].unique()], "sr_fluo", multi=True, cols_per_row=3)
 
-                q = sales_df[
-                    (sales_df["Shape"] == sr_shape)
-                    & (sales_df["Size"] == sr_size)
-                    & (sales_df["Color"] == sr_color)
-                    & (sales_df["Clarity"] == sr_clarity)
-                    & (sales_df["Fluo"] == sr_fluo)
-                ]
-                if sr_shape == "RBC":
-                    q = q[q["Cut Group"] == sr_cut]
+                q = sales_df[sales_df["Size"] == sr_size]
+                if sr_shape:
+                    q = q[q["Shape"].isin(sr_shape)]
+                if sr_color:
+                    q = q[q["Color"].isin(sr_color)]
+                if sr_clarity:
+                    q = q[q["Clarity"].isin(sr_clarity)]
+                if sr_fluo:
+                    q = q[q["Fluo"].isin(sr_fluo)]
+                if sr_cut and (not sr_shape or "RBC" in sr_shape):
+                    q = q[q["Cut Group"].isin(sr_cut)]
 
                 sr_rows = {"Metric": ["PCS", "CTS", "$/CTS", "AMOUNT $", "SALES DISC %"]}
                 for m in ordered_months:
