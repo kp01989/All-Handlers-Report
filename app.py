@@ -15,7 +15,7 @@ import streamlit as st
 import xlsxwriter
 
 # ==============================================================================
-# PAGE CONFIG & DARK THEME STYLING
+# PAGE CONFIG & DARK THEME + TRUE NATIVE FREEZE PANES STYLING
 # ==============================================================================
 st.set_page_config(
     page_title="Surat Handlers Analysis Platform",
@@ -28,46 +28,78 @@ st.markdown(
     """
     <style>
     .block-container {
-        padding-top: 3.1rem !important;
-        padding-bottom: 0.25rem !important;
+        padding-top: 3.0rem !important;
+        padding-bottom: 0rem !important;
     }
     section[data-testid="stMain"] {
         overflow-y: hidden !important;
     }
     div[data-testid="stMetricValue"] { font-size: 1.4rem; }
+
+    /* Sleek Tab-Style Top Navigation Bars (Frozen Above Scroll Area) */
+    div.st-key-nav-main-bar, div.st-key-nav-sub-bar {
+        border-bottom: 1px solid #30363d;
+        padding-bottom: 4px;
+        margin-bottom: 2px;
+    }
+    div.st-key-nav-main-bar button, div.st-key-nav-sub-bar button {
+        border: none !important;
+        border-radius: 4px 4px 0 0 !important;
+        background: transparent !important;
+        min-height: 34px !important;
+        padding: 4px 6px !important;
+        font-size: 12.5px !important;
+        font-weight: 600 !important;
+        color: #9ba3b0 !important;
+        border-bottom: 2px solid transparent !important;
+        transition: all 0.15s ease;
+    }
+    div.st-key-nav-main-bar button:hover, div.st-key-nav-sub-bar button:hover {
+        color: #ffffff !important;
+        background: #161b22 !important;
+    }
+    div.st-key-nav-main-bar button[kind="primary"],
+    div.st-key-nav-main-bar button[data-testid="stBaseButton-primary"],
+    div.st-key-nav-sub-bar button[kind="primary"],
+    div.st-key-nav-sub-bar button[data-testid="stBaseButton-primary"] {
+        color: #ff4b4b !important;
+        background: #161b22 !important;
+        border-bottom: 2px solid #ff4b4b !important;
+        font-weight: 700 !important;
+    }
     .reports-sticky-hdr {
         font-size: 1.35rem;
         font-weight: 700;
         color: #f0f6fc;
-        margin: 0;
-        padding: 2px 0 4px 0;
+        margin: 2px 0 2px 0;
+        padding: 0;
         line-height: 1.25;
     }
 
-    /* TRUE FREEZE PANES: Tabs 1 to 4 (Only Main 5 Tabs stay frozen, content below scrolls) */
-    div[data-baseweb="tab-panel"]:not([hidden]):not(:has(div[data-baseweb="tabs"])) {
+    /* TRUE NATIVE FREEZE PANES: ONLY THIS BODY CONTAINER SCROLLS */
+    div.st-key-scroll-body-main {
         height: calc(100vh - 120px) !important;
+        max-height: calc(100vh - 120px) !important;
+        min-height: 300px !important;
         overflow-y: auto !important;
         overflow-x: hidden !important;
         padding-top: 8px !important;
         padding-right: 10px !important;
-        padding-bottom: 48px !important;
+        padding-bottom: 56px !important;
     }
-
-    /* TRUE FREEZE PANES: Tab 5 outer wrapper stays fixed (Main Tabs + Title + 6 Sub-Tabs frozen) */
-    div[data-baseweb="tab-panel"]:not([hidden]):has(div[data-baseweb="tabs"]) {
-        height: auto !important;
-        overflow: visible !important;
-    }
-
-    /* TRUE FREEZE PANES: Tab 5 inner report area scrolls cleanly below the 6 Sub-Tabs */
-    div[data-baseweb="tab-panel"] div[data-baseweb="tab-panel"]:not([hidden]) {
-        height: calc(100vh - 215px) !important;
+    div.st-key-scroll-body-reports {
+        height: calc(100vh - 220px) !important;
+        max-height: calc(100vh - 220px) !important;
+        min-height: 300px !important;
         overflow-y: auto !important;
         overflow-x: hidden !important;
-        padding-top: 10px !important;
+        padding-top: 8px !important;
         padding-right: 10px !important;
-        padding-bottom: 56px !important;
+        padding-bottom: 64px !important;
+    }
+    div.st-key-scroll-body-main > *,
+    div.st-key-scroll-body-reports > * {
+        flex-shrink: 0 !important;
     }
 
     .slicer-hdr {
@@ -1561,7 +1593,6 @@ def generate_multi_month_ledger_excel(ordered_months: list, per_month_dfs: dict,
     ws.freeze_panes(4, 1)
     wb.close()
     return output.getvalue()
-    
 # ==================== END OF PART 1 ====================
 
 # ==============================================================================
@@ -1589,8 +1620,8 @@ def build_gio_section(
     first_month: str,
     days_elapsed: int,
     include_expense: bool = False,
-    filter_handler: str = None,
-    filter_month: str = None,
+    filter_handler=None,
+    filter_month=None,
     hide_empty: bool = False,
 ) -> pd.DataFrame:
     io_sub = df_io.copy()
@@ -1627,6 +1658,7 @@ def build_gio_section(
         io_op = io_sub[(io_sub["Status Type"] == "Opening") & (io_sub["Month"] == first_month)] if dim_type != "Month" else io_sub[io_sub["Status Type"] == "Opening"]
         io_in = io_sub[io_sub["Status Type"] == "Inward"]
         io_out = io_sub[io_sub["Status Type"] == "Outward"]
+
     stk_col_map = {
         "Handler": "Handler", "Shape": "Shape", "Size": "Size Group",
         "Color": "Color", "Clarity": "Clarity", "Cut Group": "Cut Group", "Fluo": "Fluo",
@@ -1683,6 +1715,7 @@ def build_gio_section(
             cl_op = io_sub[(io_sub["Status Type"] == "Opening") & (io_sub["Cl. Month"] == last_sel_month)]
             cs_c_m = _agg_map(cl_op, dim_col, "Cost Amount $")
             cs_s_m = _agg_map(cl_op, dim_col, "Sale/Sold Amount $")
+
     rc = rev_col_map.get(dim_type, dim_type)
     if rc == "Colour" and "Colour" not in rev_sub.columns and "Color" in rev_sub.columns:
         rc = "Color"
@@ -2489,921 +2522,961 @@ else:
     st.sidebar.warning("📑 Pivot Template: Not found (Upload in Tab 5)")
 
 # ==============================================================================
-# MAIN TABS (5 TABS)
+# MAIN TABS — TRUE NATIVE FREEZE PANES (TOP BAR FIXED, ONLY BODY SCROLLS)
 # ==============================================================================
-tab_upload, tab_manual, tab_audit, tab_ledger, tab_reports = st.tabs([
+MAIN_TABS = [
     "📤 Monthly Upload & Auto-Merge",
     "✍️ Expense & Interest (Manual)",
     "🔍 Master Data & Audit",
     "📊 Quick Ledger Preview",
     "📊 Reports & Pivot Export",
-])
+]
+REPORT_SUB_TABS = [
+    "🔄 Goods In-Out Summary",
+    "💎 Stock Summary",
+    "📉 Revaluation Breakup",
+    "💵 Sold",
+    "💰 Total Stock & Revaluation",
+    "📥 Full Pivot Workbook (.xlsx)",
+]
 
-# ------------------------------------------------------------------------------
-# TAB 1: MONTHLY UPLOAD & AUTO-MERGE (AUTO-SYNCS TO CLOUD DB)
-# ------------------------------------------------------------------------------
-with tab_upload:
-    st.subheader(f"Upload Monthly Raw Files — {selected_month}")
-    st.info(
-        "Attached files stay remembered even if you refresh the page. "
-        "Merged datasets automatically sync to your Permanent Cloud DB so data is never lost on app sleep or reboot."
-    )
+if st.session_state.get("active_main_tab") not in MAIN_TABS:
+    st.session_state["active_main_tab"] = MAIN_TABS[0]
+if st.session_state.get("active_sub_tab") not in REPORT_SUB_TABS:
+    st.session_state["active_sub_tab"] = REPORT_SUB_TABS[0]
 
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        w_opening = st.file_uploader("1. Opening Stock", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_1")
-        w_closing = st.file_uploader("2. Closing Stock", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_2")
-        w_inward = st.file_uploader("3. New Inward (Multiple allowed)", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_3")
-
-    with c2:
-        w_sales = st.file_uploader("4. Sales Invoice", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_4")
-        w_trn_plus = st.file_uploader("5. Transfer (+) [Uses Handler To]", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_5")
-        w_trn_minus = st.file_uploader("6. Transfer (-) [Uses Handler From]", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_6")
-
-    with c3:
-        w_purchase = st.file_uploader("7. Purchase", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_7")
-        w_reval = st.file_uploader("8. Stock Revaluation (.csv / .xlsx)", type=["csv", "xlsx", "xls"], accept_multiple_files=True, key="up_8")
-        w_wl = st.file_uploader("9. Weight Loss (.xlsx / .xls)", type=["xlsx", "xls"], accept_multiple_files=True, key="up_9")
-
-    st.divider()
-    w_curr_stock = st.file_uploader(
-        "10. Current Stock (For Stock Summary 11 Pivots & Slicer)",
-        type=["xlsx", "xls", "csv"],
-        accept_multiple_files=True,
-        key="up_10_curr_stock",
-    )
-
-    f_opening = sync_persistent_uploads("opening", w_opening)
-    f_closing = sync_persistent_uploads("closing", w_closing)
-    f_inward = sync_persistent_uploads("inward", w_inward)
-    f_sales = sync_persistent_uploads("sales", w_sales)
-    f_trn_plus = sync_persistent_uploads("trn_plus", w_trn_plus)
-    f_trn_minus = sync_persistent_uploads("trn_minus", w_trn_minus)
-    f_purchase = sync_persistent_uploads("purchase", w_purchase)
-    f_reval = sync_persistent_uploads("reval", w_reval)
-    f_wl = sync_persistent_uploads("wl", w_wl)
-    f_curr_stock = sync_persistent_uploads("curr_stock", w_curr_stock)
-
-    attached_summary = []
-    for lbl, flist in [
-        ("Opening Stock", f_opening), ("Closing Stock", f_closing), ("New Inward", f_inward),
-        ("Sales Invoice", f_sales), ("Transfer (+)", f_trn_plus), ("Transfer (-)", f_trn_minus),
-        ("Purchase", f_purchase), ("Revaluation", f_reval), ("Weight Loss", f_wl), ("Current Stock", f_curr_stock),
-    ]:
-        if flist:
-            attached_summary.append(f"**{lbl}:** {', '.join(x['name'] for x in flist)}")
-
-    if attached_summary:
-        st.caption("📎 **Currently Attached (Survives Page Refresh):** " + " | ".join(attached_summary))
-
-    b_col1, b_col2 = st.columns([4, 1])
-    with b_col1:
-        process_clicked = st.button("🚀 Fast Process, Merge & Sync to Cloud DB", type="primary", use_container_width=True, key="btn_process_merge")
-    with b_col2:
-        if st.button("🗑️ Clear Attached", use_container_width=True, key="btn_clear_attached"):
-            clear_persistent_uploads()
+# FROZEN TOP BAR: Main 5 Tabs (Always Frozen on All Tabs)
+with st.container(key="nav-main-bar"):
+    m_cols = st.columns(len(MAIN_TABS))
+    for i, t_lbl in enumerate(MAIN_TABS):
+        is_act = st.session_state["active_main_tab"] == t_lbl
+        if m_cols[i].button(
+            t_lbl,
+            key=f"nav_main_btn_{i}",
+            type="primary" if is_act else "secondary",
+            use_container_width=True,
+        ):
+            st.session_state["active_main_tab"] = t_lbl
             st.rerun()
 
-    if process_clicked:
-        new_io_frames = []
-        logs = []
-        sync_warnings = []
-        next_idx = MONTHS_LIST.index(selected_month) + 1
-        next_month = MONTHS_LIST[next_idx] if next_idx < len(MONTHS_LIST) else f"Next_{selected_month}"
+active_main = st.session_state["active_main_tab"]
 
-        with st.spinner("Fast parsing, merging & syncing to Permanent Cloud DB..."):
-            try:
-                for f in f_opening:
-                    df_p = parse_opening_closing(f, selected_month, selected_cl_month, status="Opening")
-                    new_io_frames.append(df_p)
-                    logs.append(f"✅ Opening Stock ({f['name']}): {len(df_p):,} rows")
-
-                for f in f_closing:
-                    df_p = parse_opening_closing(f, next_month, selected_month, status="Opening")
-                    new_io_frames.append(df_p)
-                    logs.append(f"✅ Closing Stock ({f['name']}): {len(df_p):,} rows (Linked as {selected_month} Closing & {next_month} Opening)")
-
-                for f in f_inward:
-                    df_p = parse_inward(f, selected_month, selected_cl_month)
-                    new_io_frames.append(df_p)
-                    logs.append(f"✅ New Inward ({f['name']}): {len(df_p):,} rows")
-
-                for f in f_sales:
-                    df_p = parse_sales(f, selected_month, selected_cl_month)
-                    new_io_frames.append(df_p)
-                    logs.append(f"✅ Sales Invoice ({f['name']}): {len(df_p):,} rows")
-
-                for f in f_trn_plus:
-                    df_p = parse_transfer(f, "Transfer (+)", selected_month, selected_cl_month)
-                    new_io_frames.append(df_p)
-                    logs.append(f"✅ Transfer (+) ({f['name']}): {len(df_p):,} rows")
-
-                for f in f_trn_minus:
-                    df_p = parse_transfer(f, "Transfer (-)", selected_month, selected_cl_month)
-                    new_io_frames.append(df_p)
-                    logs.append(f"✅ Transfer (-) ({f['name']}): {len(df_p):,} rows")
-
-                for f in f_purchase:
-                    df_p = parse_purchase(f, selected_month, selected_cl_month)
-                    new_io_frames.append(df_p)
-                    logs.append(f"✅ Purchase ({f['name']}): {len(df_p):,} rows")
-
-                if new_io_frames:
-                    merged_batch = pd.concat(new_io_frames, ignore_index=True)
-                    df_io_master = upsert_master(
-                        df_io_master, merged_batch, keys=["Month", "Status"], replace_matching=replace_mode
-                    )
-                    ok, msg = save_parquet(df_io_master, IO_FILE)
-                    if ok and _CLOUD_TOKEN:
-                        logs.append("☁️ Inward/Outward synced permanently to Cloud DB")
-                    elif not ok:
-                        sync_warnings.append(f"Inward/Outward Cloud Sync: {msg}")
-
-                if f_curr_stock:
-                    stk_frames = [parse_current_stock(f, selected_month) for f in f_curr_stock]
-                    df_stock_master = pd.concat(stk_frames, ignore_index=True)
-                    ok, msg = save_parquet(df_stock_master, STOCK_FILE)
-                    logs.append(f"✅ Current Stock (37-Col Stock Sheet): {len(df_stock_master):,} rows updated")
-                    if ok and _CLOUD_TOKEN:
-                        logs.append("☁️ Current Stock synced permanently to Cloud DB")
-                    elif not ok:
-                        sync_warnings.append(f"Current Stock Cloud Sync: {msg}")
-
-                if f_reval:
-                    reval_frames = [parse_revaluation(f, selected_month) for f in f_reval]
-                    reval_batch = pd.concat(reval_frames, ignore_index=True)
-                    df_reval_master = upsert_master(
-                        df_reval_master, reval_batch, keys=["Month"], replace_matching=replace_mode
-                    )
-                    ok, msg = save_parquet(df_reval_master, REVAL_FILE)
-                    logs.append(f"✅ Revaluation: {len(reval_batch):,} rows merged")
-                    if ok and _CLOUD_TOKEN:
-                        logs.append("☁️ Revaluation synced permanently to Cloud DB")
-                    elif not ok:
-                        sync_warnings.append(f"Revaluation Cloud Sync: {msg}")
-
-                if f_wl:
-                    wl_frames = [parse_weight_loss(f, selected_month, df_io_master) for f in f_wl]
-                    wl_batch = pd.concat(wl_frames, ignore_index=True)
-                    df_wl_master = upsert_master(
-                        df_wl_master, wl_batch, keys=["Month"], replace_matching=replace_mode
-                    )
-                    ok, msg = save_parquet(df_wl_master, WL_FILE)
-                    logs.append(f"✅ Weight Loss: {len(wl_batch):,} rows merged")
-                    if ok and _CLOUD_TOKEN:
-                        logs.append("☁️ Weight Loss synced permanently to Cloud DB")
-                    elif not ok:
-                        sync_warnings.append(f"Weight Loss Cloud Sync: {msg}")
-
-                if logs:
-                    for line in logs:
-                        st.success(line)
-                    for w in sync_warnings:
-                        st.warning(w)
-                else:
-                    st.warning("Please attach at least one file before clicking Process.")
-            except Exception as e:
-                st.error(f"Error while processing files: {e}")
-
-# ------------------------------------------------------------------------------
-# TAB 2: MANUAL EXPENSE & INTEREST ENTRY (AUTO-SYNCS TO CLOUD DB)
-# ------------------------------------------------------------------------------
-with tab_manual:
-    st.subheader(f"Manual Expense & Interest Entry — {selected_month}")
-
-    known_handlers = set(DEFAULT_HANDLERS)
-    if not df_io_master.empty and "Handler" in df_io_master.columns:
-        known_handlers.update(h for h in df_io_master["Handler"].unique() if str(h).strip())
-    handlers_sorted = sorted(known_handlers)
-
-    if not df_manual_master.empty:
-        existing_m = df_manual_master[df_manual_master["Month"] == selected_month]
-    else:
-        existing_m = pd.DataFrame(columns=["Month", "Handler", "Expense ($)", "Interest ($)"])
-
-    edit_df = pd.DataFrame({"Handler": handlers_sorted})
-    edit_df = edit_df.merge(existing_m[["Handler", "Expense ($)", "Interest ($)"]], on="Handler", how="left")
-    edit_df["Expense ($)"] = edit_df["Expense ($)"].fillna(0.0)
-    edit_df["Interest ($)"] = edit_df["Interest ($)"].fillna(0.0)
-
-    edited = st.data_editor(
-        edit_df,
-        use_container_width=True,
-        hide_index=True,
-        disabled=["Handler"],
-        column_config={
-            "Expense ($)": st.column_config.NumberColumn("Expense ($)", format="$%.2f", step=10.0),
-            "Interest ($)": st.column_config.NumberColumn("Interest ($)", format="$%.2f", step=10.0),
-        },
-    )
-
-    if st.button("💾 Save Expense & Interest", type="primary", key="btn_save_manual"):
-        edited["Month"] = selected_month
-        save_batch = edited[["Month", "Handler", "Expense ($)", "Interest ($)"]]
-        df_manual_master = upsert_master(
-            df_manual_master, save_batch, keys=["Month", "Handler"], replace_matching=True
-        )
-        ok, msg = save_parquet(df_manual_master, MANUAL_FILE)
-        if ok:
-            st.success(f"Saved Expense & Interest for {selected_month} ({msg})!")
-        else:
-            st.warning(f"Saved locally, but Cloud DB sync failed: {msg}")
-
-# ------------------------------------------------------------------------------
-# TAB 3: MASTER DATA, AUDIT & 1-CLICK SNAPSHOT BACKUP / RESTORE
-# ------------------------------------------------------------------------------
-with tab_audit:
-    st.subheader("Master Inward & Outward Data Explorer")
-    if df_io_master.empty:
-        st.info("No data uploaded yet. Go to the Upload tab to load your first month (or restore a .zip snapshot below).")
-    else:
-        m1, m2, m3, m4 = st.columns(4)
-        m1.metric("Total Merged Rows", f"{len(df_io_master):,}")
-        m2.metric("Total Carats", f"{df_io_master['Weight'].sum():,.2f}")
-        m3.metric("Total Cost ($)", f"${df_io_master['Cost Amount $'].sum():,.2f}")
-        m4.metric("Total Sale/Sold ($)", f"${df_io_master['Sale/Sold Amount $'].sum():,.2f}")
-
-        missing_h = (df_io_master["Handler"].astype(str).str.strip() == "").sum()
-        zero_rap = (df_io_master["Rap $"] <= 0).sum()
-        dupes = df_io_master.duplicated(subset=["Month", "Status", "Stone ID"]).sum()
-
-        if missing_h > 0 or zero_rap > 0 or dupes > 0:
-            st.warning(
-                f"Data Audit Alerts — Missing Handler: {missing_h:,} | "
-                f"Zero/Blank Rap $: {zero_rap:,} | Duplicate Stone IDs (same Month & Status): {dupes:,}"
-            )
-        else:
-            st.success("All Data Quality Checks Passed (Zero duplicates, zero missing handlers).")
-
-        summary_tbl = (
-            df_io_master.groupby(["Month", "Status", "Status Type"], as_index=False)
-            .agg(
-                Pcs=("Pcs", "sum"),
-                Weight=("Weight", "sum"),
-                Cost_Amt=("Cost Amount $", "sum"),
-                Sold_Amt=("Sale/Sold Amount $", "sum"),
-            )
-        )
-        summary_tbl["__m_ord"] = summary_tbl["Month"].apply(lambda m: MONTHS_LIST.index(m) if m in MONTHS_LIST else 999)
-        summary_tbl["__s_ord"] = summary_tbl["Status"].apply(lambda s: STATUS_ORDER.index(s) if s in STATUS_ORDER else 999)
-        summary_tbl = (
-            summary_tbl.sort_values(["__m_ord", "__s_ord", "Status"])
-            .drop(columns=["__m_ord", "__s_ord"])
-            .reset_index(drop=True)
-        )
-        tot_audit = pd.DataFrame([{
-            "Month": "Grand Total",
-            "Status": "",
-            "Status Type": "",
-            "Pcs": summary_tbl["Pcs"].sum(),
-            "Weight": summary_tbl["Weight"].sum(),
-            "Cost_Amt": summary_tbl["Cost_Amt"].sum(),
-            "Sold_Amt": summary_tbl["Sold_Amt"].sum(),
-        }])
-        summary_tbl_disp = pd.concat([summary_tbl, tot_audit], ignore_index=True)
-        st.markdown(
-            render_styled_report_table(
-                summary_tbl_disp,
-                "Breakdown by Month & Status",
-                {"Pcs": "int", "Weight": "wt", "Cost_Amt": "cur", "Sold_Amt": "cur"},
-            ),
-            unsafe_allow_html=True,
-        )
-
-        csv_bytes = df_io_master.to_csv(index=False).encode("utf-8")
-        st.download_button(
-            "⬇️ Download Merged Inward & Outward Master (CSV)",
-            data=csv_bytes,
-            file_name=f"Master_Inward_Outward_{selected_month.replace(chr(39), '')}.csv",
-            mime="text/csv",
-            key="dl_master_csv",
-        )
-
-    st.divider()
-    st.subheader("💾 Merged Data Snapshot Backup & Restore")
-    st.caption(
-        "Download a local .zip backup of all merged .parquet files anytime, "
-        "or upload a .zip snapshot here to restore locally AND auto-push to Permanent Cloud DB."
-    )
-
-    snap_col1, snap_col2 = st.columns(2)
-    with snap_col1:
-        zip_bytes = build_parquet_snapshot_zip()
-        st.download_button(
-            label="📦 Download All Merged Data Snapshot (.zip)",
-            data=zip_bytes,
-            file_name=f"Merged_Data_Snapshot_{selected_month.replace(chr(39), '')}.zip",
-            mime="application/zip",
-            type="primary",
-            use_container_width=True,
-            key="dl_parquet_snapshot_zip",
-        )
-
-    with snap_col2:
-        snap_up = st.file_uploader("♻️ Restore Merged Data Snapshot (.zip)", type=["zip"], key="up_parquet_snapshot_zip")
-        if snap_up is not None:
-            snap_sig = f"{snap_up.name}:{snap_up.size}"
-            if st.session_state.get("last_restored_snap") != snap_sig:
-                with st.spinner("Restoring snapshot & syncing to Cloud DB..."):
-                    restored_files = restore_parquet_snapshot_zip(snap_up.getvalue())
-                st.session_state["last_restored_snap"] = snap_sig
-                if restored_files:
-                    st.success(f"✅ Restored & synced: {', '.join(restored_files)}")
-                    st.rerun()
-                else:
-                    st.warning("No .parquet files found inside the uploaded .zip.")
-
-# ------------------------------------------------------------------------------
-# TAB 4: DARK MULTI-MONTH LEDGER VIEW & LIVE FORMULA EXPORT
-# ------------------------------------------------------------------------------
-with tab_ledger:
-    if df_io_master.empty:
-        st.info("Upload monthly files to generate the Ledger automatically.")
-    else:
-        present_h = [h for h in df_io_master["Handler"].unique() if str(h).strip()]
-        ordered_h = [h for h in DEFAULT_HANDLERS if h in present_h] + [h for h in sorted(present_h) if h not in DEFAULT_HANDLERS]
-
-        ordered_months, per_month_dfs, df_all_handlers, df_all_months = build_all_months_ledgers(
-            df_io_master, df_reval_master, df_wl_master, df_manual_master,
-            ordered_h, df_stock=df_stock_master
-        )
-
-        for idx, m in enumerate(ordered_months):
-            banner = f"Ledger Updated till {ordered_months[-1]}" if idx == 0 else None
-            st.markdown(render_excel_ledger_html(per_month_dfs[m], m, banner_text=banner), unsafe_allow_html=True)
-
-        if len(ordered_months) > 1:
-            st.markdown(render_excel_ledger_html(df_all_handlers, "All Handlers"), unsafe_allow_html=True)
-            st.markdown(render_excel_ledger_html(df_all_months, "All Months"), unsafe_allow_html=True)
-
-        excel_bytes = generate_multi_month_ledger_excel(ordered_months, per_month_dfs, ordered_h)
-        st.download_button(
-            label=f"⬇️ Download Complete Multi-Month Ledger ({', '.join(ordered_months)}).xlsx (Live Formulas)",
-            data=excel_bytes,
-            file_name=f"Ledger_Updated_till_{ordered_months[-1].replace(chr(39), '')}.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            type="primary",
-            key="dl_ledger_xlsx",
-        )
-
-# ------------------------------------------------------------------------------
-# TAB 5: REPORTS & PIVOT EXPORT (DARK THEME + BLUE PLUS / RED MINUS + 1 PER LINE)
-# ------------------------------------------------------------------------------
-with tab_reports:
+# FROZEN REPORTS HEADER + 6 SUB-TABS (Only on Last Tab)
+if active_main == MAIN_TABS[4]:
     st.markdown('<div class="reports-sticky-hdr">📊 Reports & Pivot Export</div>', unsafe_allow_html=True)
+    with st.container(key="nav-sub-bar"):
+        s_cols = st.columns(len(REPORT_SUB_TABS))
+        for i, s_lbl in enumerate(REPORT_SUB_TABS):
+            is_act = st.session_state["active_sub_tab"] == s_lbl
+            if s_cols[i].button(
+                s_lbl,
+                key=f"nav_sub_btn_{i}",
+                type="primary" if is_act else "secondary",
+                use_container_width=True,
+            ):
+                st.session_state["active_sub_tab"] = s_lbl
+                st.rerun()
+    active_sub = st.session_state["active_sub_tab"]
+    scroll_box = st.container(border=False, key="scroll-body-reports")
+else:
+    active_sub = None
+    scroll_box = st.container(border=False, key="scroll-body-main")
 
-    sub_gio, sub_stk, sub_rev, sub_sold, sub_tot, sub_wb = st.tabs([
-        "🔄 Goods In-Out Summary",
-        "💎 Stock Summary",
-        "📉 Revaluation Breakup",
-        "💵 Sold",
-        "💰 Total Stock & Revaluation",
-        "📥 Full Pivot Workbook (.xlsx)",
-    ])
-
-    present_h = [h for h in df_io_master["Handler"].unique() if str(h).strip()] if (not df_io_master.empty and "Handler" in df_io_master.columns) else []
-    ordered_h = [h for h in DEFAULT_HANDLERS if h in present_h] + [h for h in sorted(present_h) if h not in DEFAULT_HANDLERS]
-    has_io = not df_io_master.empty
-
-    if has_io:
-        ordered_months, per_month_dfs, df_all_handlers, df_all_months = build_all_months_ledgers(
-            df_io_master, df_reval_master, df_wl_master, df_manual_master,
-            ordered_h, df_stock=df_stock_master
+# SCROLLABLE BODY (ONLY THIS CONTAINER SCROLLS)
+with scroll_box:
+    # --------------------------------------------------------------------------
+    # TAB 1: MONTHLY UPLOAD & AUTO-MERGE (AUTO-SYNCS TO CLOUD DB)
+    # --------------------------------------------------------------------------
+    if active_main == MAIN_TABS[0]:
+        st.subheader(f"Upload Monthly Raw Files — {selected_month}")
+        st.info(
+            "Attached files stay remembered even if you refresh the page. "
+            "Merged datasets automatically sync to your Permanent Cloud DB so data is never lost on app sleep or reboot."
         )
-        first_m = ordered_months[0]
-        latest_m = ordered_months[-1]
-        days_elapsed = _calc_sales_days(df_io_master)
 
-    # ==========================================================================
-    # SUB-TAB 1: GOODS IN-OUT SUMMARY (DARK + BLUE PLUS / RED MINUS + SLICERS ABOVE 9TH)
-    # ==========================================================================
-    with sub_gio:
-        if not has_io:
-            st.info("Upload monthly data in Tab 1 to view Goods In-Out Summary.")
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            w_opening = st.file_uploader("1. Opening Stock", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_1")
+            w_closing = st.file_uploader("2. Closing Stock", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_2")
+            w_inward = st.file_uploader("3. New Inward (Multiple allowed)", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_3")
+
+        with c2:
+            w_sales = st.file_uploader("4. Sales Invoice", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_4")
+            w_trn_plus = st.file_uploader("5. Transfer (+) [Uses Handler To]", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_5")
+            w_trn_minus = st.file_uploader("6. Transfer (-) [Uses Handler From]", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_6")
+
+        with c3:
+            w_purchase = st.file_uploader("7. Purchase", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_7")
+            w_reval = st.file_uploader("8. Stock Revaluation (.csv / .xlsx)", type=["csv", "xlsx", "xls"], accept_multiple_files=True, key="up_8")
+            w_wl = st.file_uploader("9. Weight Loss (.xlsx / .xls)", type=["xlsx", "xls"], accept_multiple_files=True, key="up_9")
+
+        st.divider()
+        w_curr_stock = st.file_uploader(
+            "10. Current Stock (For Stock Summary 11 Pivots & Slicer)",
+            type=["xlsx", "xls", "csv"],
+            accept_multiple_files=True,
+            key="up_10_curr_stock",
+        )
+
+        f_opening = sync_persistent_uploads("opening", w_opening)
+        f_closing = sync_persistent_uploads("closing", w_closing)
+        f_inward = sync_persistent_uploads("inward", w_inward)
+        f_sales = sync_persistent_uploads("sales", w_sales)
+        f_trn_plus = sync_persistent_uploads("trn_plus", w_trn_plus)
+        f_trn_minus = sync_persistent_uploads("trn_minus", w_trn_minus)
+        f_purchase = sync_persistent_uploads("purchase", w_purchase)
+        f_reval = sync_persistent_uploads("reval", w_reval)
+        f_wl = sync_persistent_uploads("wl", w_wl)
+        f_curr_stock = sync_persistent_uploads("curr_stock", w_curr_stock)
+
+        attached_summary = []
+        for lbl, flist in [
+            ("Opening Stock", f_opening), ("Closing Stock", f_closing), ("New Inward", f_inward),
+            ("Sales Invoice", f_sales), ("Transfer (+)", f_trn_plus), ("Transfer (-)", f_trn_minus),
+            ("Purchase", f_purchase), ("Revaluation", f_reval), ("Weight Loss", f_wl), ("Current Stock", f_curr_stock),
+        ]:
+            if flist:
+                attached_summary.append(f"**{lbl}:** {', '.join(x['name'] for x in flist)}")
+
+        if attached_summary:
+            st.caption("📎 **Currently Attached (Survives Page Refresh):** " + " | ".join(attached_summary))
+
+        b_col1, b_col2 = st.columns([4, 1])
+        with b_col1:
+            process_clicked = st.button("🚀 Fast Process, Merge & Sync to Cloud DB", type="primary", use_container_width=True, key="btn_process_merge")
+        with b_col2:
+            if st.button("🗑️ Clear Attached", use_container_width=True, key="btn_clear_attached"):
+                clear_persistent_uploads()
+                st.rerun()
+
+        if process_clicked:
+            new_io_frames = []
+            logs = []
+            sync_warnings = []
+            next_idx = MONTHS_LIST.index(selected_month) + 1
+            next_month = MONTHS_LIST[next_idx] if next_idx < len(MONTHS_LIST) else f"Next_{selected_month}"
+
+            with st.spinner("Fast parsing, merging & syncing to Permanent Cloud DB..."):
+                try:
+                    for f in f_opening:
+                        df_p = parse_opening_closing(f, selected_month, selected_cl_month, status="Opening")
+                        new_io_frames.append(df_p)
+                        logs.append(f"✅ Opening Stock ({f['name']}): {len(df_p):,} rows")
+
+                    for f in f_closing:
+                        df_p = parse_opening_closing(f, next_month, selected_month, status="Opening")
+                        new_io_frames.append(df_p)
+                        logs.append(f"✅ Closing Stock ({f['name']}): {len(df_p):,} rows (Linked as {selected_month} Closing & {next_month} Opening)")
+
+                    for f in f_inward:
+                        df_p = parse_inward(f, selected_month, selected_cl_month)
+                        new_io_frames.append(df_p)
+                        logs.append(f"✅ New Inward ({f['name']}): {len(df_p):,} rows")
+
+                    for f in f_sales:
+                        df_p = parse_sales(f, selected_month, selected_cl_month)
+                        new_io_frames.append(df_p)
+                        logs.append(f"✅ Sales Invoice ({f['name']}): {len(df_p):,} rows")
+
+                    for f in f_trn_plus:
+                        df_p = parse_transfer(f, "Transfer (+)", selected_month, selected_cl_month)
+                        new_io_frames.append(df_p)
+                        logs.append(f"✅ Transfer (+) ({f['name']}): {len(df_p):,} rows")
+
+                    for f in f_trn_minus:
+                        df_p = parse_transfer(f, "Transfer (-)", selected_month, selected_cl_month)
+                        new_io_frames.append(df_p)
+                        logs.append(f"✅ Transfer (-) ({f['name']}): {len(df_p):,} rows")
+
+                    for f in f_purchase:
+                        df_p = parse_purchase(f, selected_month, selected_cl_month)
+                        new_io_frames.append(df_p)
+                        logs.append(f"✅ Purchase ({f['name']}): {len(df_p):,} rows")
+
+                    if new_io_frames:
+                        merged_batch = pd.concat(new_io_frames, ignore_index=True)
+                        df_io_master = upsert_master(
+                            df_io_master, merged_batch, keys=["Month", "Status"], replace_matching=replace_mode
+                        )
+                        ok, msg = save_parquet(df_io_master, IO_FILE)
+                        if ok and _CLOUD_TOKEN:
+                            logs.append("☁️ Inward/Outward synced permanently to Cloud DB")
+                        elif not ok:
+                            sync_warnings.append(f"Inward/Outward Cloud Sync: {msg}")
+
+                    if f_curr_stock:
+                        stk_frames = [parse_current_stock(f, selected_month) for f in f_curr_stock]
+                        df_stock_master = pd.concat(stk_frames, ignore_index=True)
+                        ok, msg = save_parquet(df_stock_master, STOCK_FILE)
+                        logs.append(f"✅ Current Stock (37-Col Stock Sheet): {len(df_stock_master):,} rows updated")
+                        if ok and _CLOUD_TOKEN:
+                            logs.append("☁️ Current Stock synced permanently to Cloud DB")
+                        elif not ok:
+                            sync_warnings.append(f"Current Stock Cloud Sync: {msg}")
+
+                    if f_reval:
+                        reval_frames = [parse_revaluation(f, selected_month) for f in f_reval]
+                        reval_batch = pd.concat(reval_frames, ignore_index=True)
+                        df_reval_master = upsert_master(
+                            df_reval_master, reval_batch, keys=["Month"], replace_matching=replace_mode
+                        )
+                        ok, msg = save_parquet(df_reval_master, REVAL_FILE)
+                        logs.append(f"✅ Revaluation: {len(reval_batch):,} rows merged")
+                        if ok and _CLOUD_TOKEN:
+                            logs.append("☁️ Revaluation synced permanently to Cloud DB")
+                        elif not ok:
+                            sync_warnings.append(f"Revaluation Cloud Sync: {msg}")
+
+                    if f_wl:
+                        wl_frames = [parse_weight_loss(f, selected_month, df_io_master) for f in f_wl]
+                        wl_batch = pd.concat(wl_frames, ignore_index=True)
+                        df_wl_master = upsert_master(
+                            df_wl_master, wl_batch, keys=["Month"], replace_matching=replace_mode
+                        )
+                        ok, msg = save_parquet(df_wl_master, WL_FILE)
+                        logs.append(f"✅ Weight Loss: {len(wl_batch):,} rows merged")
+                        if ok and _CLOUD_TOKEN:
+                            logs.append("☁️ Weight Loss synced permanently to Cloud DB")
+                        elif not ok:
+                            sync_warnings.append(f"Weight Loss Cloud Sync: {msg}")
+
+                    if logs:
+                        for line in logs:
+                            st.success(line)
+                        for w in sync_warnings:
+                            st.warning(w)
+                    else:
+                        st.warning("Please attach at least one file before clicking Process.")
+                except Exception as e:
+                    st.error(f"Error while processing files: {e}")
+
+    # --------------------------------------------------------------------------
+    # TAB 2: MANUAL EXPENSE & INTEREST ENTRY (AUTO-SYNCS TO CLOUD DB)
+    # --------------------------------------------------------------------------
+    elif active_main == MAIN_TABS[1]:
+        st.subheader(f"Manual Expense & Interest Entry — {selected_month}")
+
+        known_handlers = set(DEFAULT_HANDLERS)
+        if not df_io_master.empty and "Handler" in df_io_master.columns:
+            known_handlers.update(h for h in df_io_master["Handler"].unique() if str(h).strip())
+        handlers_sorted = sorted(known_handlers)
+
+        if not df_manual_master.empty:
+            existing_m = df_manual_master[df_manual_master["Month"] == selected_month]
         else:
-            dl_placeholder = st.empty()
+            existing_m = pd.DataFrame(columns=["Month", "Handler", "Expense ($)", "Interest ($)"])
 
-            gio_month = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Month", ordered_months, first_m, days_elapsed, include_expense=True)
-            gio_handler = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Handler", ordered_h, first_m, days_elapsed, include_expense=True)
+        edit_df = pd.DataFrame({"Handler": handlers_sorted})
+        edit_df = edit_df.merge(existing_m[["Handler", "Expense ($)", "Interest ($)"]], on="Handler", how="left")
+        edit_df["Expense ($)"] = edit_df["Expense ($)"].fillna(0.0)
+        edit_df["Interest ($)"] = edit_df["Interest ($)"].fillna(0.0)
 
-            shapes_present = [s for s in SHAPE_ORDER if s in df_io_master["Shape"].unique()] + [s for s in sorted(df_io_master["Shape"].unique()) if s not in SHAPE_ORDER and str(s).strip()]
-            gio_shape = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Shape", shapes_present, first_m, days_elapsed)
+        edited = st.data_editor(
+            edit_df,
+            use_container_width=True,
+            hide_index=True,
+            disabled=["Handler"],
+            column_config={
+                "Expense ($)": st.column_config.NumberColumn("Expense ($)", format="$%.2f", step=10.0),
+                "Interest ($)": st.column_config.NumberColumn("Interest ($)", format="$%.2f", step=10.0),
+            },
+        )
 
-            sizes_present = [s for s in SIZE_ORDER_GIO if s in df_io_master["Size"].unique()]
-            gio_size = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Size", sizes_present, first_m, days_elapsed)
-
-            colors_present = [c for c in COLOR_ORDER if c in df_io_master["Color"].unique()] + [c for c in sorted(df_io_master["Color"].unique()) if c not in COLOR_ORDER and str(c).strip()]
-            gio_color = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Color", colors_present, first_m, days_elapsed)
-
-            clar_present = [c for c in CLARITY_ORDER if c in df_io_master["Clarity"].unique()]
-            gio_clarity = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Clarity", clar_present, first_m, days_elapsed)
-
-            cuts_present = [c for c in CUT_GROUP_ORDER if c in df_io_master["Cut Group"].unique()]
-            gio_cut = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Cut Group", cuts_present, first_m, days_elapsed)
-
-            fluos_present = [f for f in FLUO_ORDER if f in df_io_master["Fluo"].unique()]
-            gio_fluo = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Fluo", fluos_present, first_m, days_elapsed)
-
-            st.markdown(render_gio_html(gio_month, "Month", include_expense=True, banner_text=f"Goods In-Out Summary — Updated till {latest_m} (Days: {days_elapsed})"), unsafe_allow_html=True)
-            st.markdown(render_gio_html(gio_handler, "Handler", include_expense=True), unsafe_allow_html=True)
-            st.markdown(render_gio_html(gio_shape, "Shape"), unsafe_allow_html=True)
-            st.markdown(render_gio_html(gio_size, "Size"), unsafe_allow_html=True)
-            st.markdown(render_gio_html(gio_color, "Color"), unsafe_allow_html=True)
-            st.markdown(render_gio_html(gio_clarity, "Clarity"), unsafe_allow_html=True)
-            st.markdown(render_gio_html(gio_cut, "Cut Group"), unsafe_allow_html=True)
-            st.markdown(render_gio_html(gio_fluo, "Fluorescence"), unsafe_allow_html=True)
-
-            st.markdown("#### 🎛️ Handler × Month Slicers (Controls Size Breakdown Below)")
-            sc1, sc2 = st.columns([3, 2])
-            with sc1:
-                sel_gio_h = render_slicer("Handler", ordered_h, "slicer_gio_handler", multi=True, cols_per_row=4)
-            with sc2:
-                sel_gio_m = render_slicer("Month", ordered_months, "slicer_gio_month", multi=True, cols_per_row=3)
-
-            h_lbl = ", ".join(sel_gio_h) if sel_gio_h else "All Handlers"
-            m_lbl = ", ".join(sel_gio_m) if sel_gio_m else "All Months"
-
-            gio_h_size = build_gio_section(
-                df_io_master, df_stock_master, df_reval_master, df_manual_master,
-                "Size", sizes_present, first_m, days_elapsed,
-                filter_handler=sel_gio_h, filter_month=sel_gio_m,
-                hide_empty=True,
+        if st.button("💾 Save Expense & Interest", type="primary", key="btn_save_manual"):
+            edited["Month"] = selected_month
+            save_batch = edited[["Month", "Handler", "Expense ($)", "Interest ($)"]]
+            df_manual_master = upsert_master(
+                df_manual_master, save_batch, keys=["Month", "Handler"], replace_matching=True
             )
-            if gio_h_size.empty:
-                st.info(f"No data available for {h_lbl} in {m_lbl}.")
+            ok, msg = save_parquet(df_manual_master, MANUAL_FILE)
+            if ok:
+                st.success(f"Saved Expense & Interest for {selected_month} ({msg})!")
             else:
-                st.markdown(render_gio_html(gio_h_size, f"Size — {h_lbl} ({m_lbl})"), unsafe_allow_html=True)
+                st.warning(f"Saved locally, but Cloud DB sync failed: {msg}")
 
-            gio_sections_export = [
-                ("Month", gio_month, True, True),
-                ("Handler", gio_handler, True, False),
-                ("Shape", gio_shape, False, False),
-                ("Size", gio_size, False, False),
-                ("Color", gio_color, False, False),
-                ("Clarity", gio_clarity, False, False),
-                ("Cut Group", gio_cut, False, False),
-                ("Fluorescence", gio_fluo, False, False),
-                (f"Size ({h_lbl} | {m_lbl})", gio_h_size, False, False),
-            ]    # ==========================================================================
-    # SUB-TAB 2: STOCK SUMMARY (DARK + HANDLER SLICER + 11 TABLES 1 PER LINE)
-    # ==========================================================================
-    with sub_stk:
-        if df_stock_master.empty:
-            st.info("Upload Current Stock in Tab 1 (Box #10) to view Stock Summary.")
+    # --------------------------------------------------------------------------
+    # TAB 3: MASTER DATA, AUDIT & 1-CLICK SNAPSHOT BACKUP / RESTORE
+    # --------------------------------------------------------------------------
+    elif active_main == MAIN_TABS[2]:
+        st.subheader("Master Inward & Outward Data Explorer")
+        if df_io_master.empty:
+            st.info("No data uploaded yet. Go to the Upload tab to load your first month (or restore a .zip snapshot below).")
         else:
-            stk_df = df_stock_master.copy()
-            stk_handlers = [h for h in DEFAULT_HANDLERS if h in stk_df["Handler"].unique()] + [
-                h for h in sorted(stk_df["Handler"].unique()) if h not in DEFAULT_HANDLERS and str(h).strip()
-            ]
-            sel_stk_h = render_slicer("Handler Slicer (Controls All 11 Stock Summary Tables)", stk_handlers, "slicer_stk_handler", multi=True, cols_per_row=4)
-            if sel_stk_h:
-                stk_df = stk_df[stk_df["Handler"].isin(sel_stk_h)]
+            m1, m2, m3, m4 = st.columns(4)
+            m1.metric("Total Merged Rows", f"{len(df_io_master):,}")
+            m2.metric("Total Carats", f"{df_io_master['Weight'].sum():,.2f}")
+            m3.metric("Total Cost ($)", f"${df_io_master['Cost Amount $'].sum():,.2f}")
+            m4.metric("Total Sale/Sold ($)", f"${df_io_master['Sale/Sold Amount $'].sum():,.2f}")
 
-            pivot_defs = [
-                ("1. Stock Status wise Summary", "Stock Status", None),
-                ("2. Size Group wise Summary", "Size Group", SIZE_LABELS),
-                ("3. Color wise Summary", "Color", COLOR_ORDER),
-                ("4. Clarity wise Summary", "Clarity", CLARITY_ORDER),
-                ("5. Cut Group wise Summary", "Cut Group", CUT_GROUP_ORDER),
-                ("6. Fluorescence wise Summary", "Fluo", FLUO_ORDER),
-                ("7. Age Group wise Summary", "Age Group", AGE_LABELS),
-                ("8. Table Black wise Summary", "Table Black", None),
-                ("9. Side Black wise Summary", "Side Black", None),
-                ("10. Tinge Status wise Summary", "Tinge Status", None),
-                ("11. Milky wise Summary", "Milky", None),
-            ]
-            stk_tables = {title: build_stock_pivot_df(stk_df, col, order) for title, col, order in pivot_defs}
+            missing_h = (df_io_master["Handler"].astype(str).str.strip() == "").sum()
+            zero_rap = (df_io_master["Rap $"] <= 0).sum()
+            dupes = df_io_master.duplicated(subset=["Month", "Status", "Stone ID"]).sum()
 
-            stk_xlsx = generate_stock_summary_excel(stk_tables, f"Stock Summary — {selected_month}")
-            st.download_button(
-                label="⬇️ Download Stock Summary (All 11 Tables — Live Formulas).xlsx",
-                data=stk_xlsx,
-                file_name=f"Stock_Summary_{selected_month.replace(chr(39), '')}.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                type="primary",
-                key="dl_stk_11_xlsx",
-            )
-
-            stk_fmt = {"Stones": "int", "Weight": "wt", "$/Cts": "cur", "Amount $": "cur"}
-            for title, t_df in stk_tables.items():
-                if not t_df.empty:
-                    st.markdown(render_styled_report_table(t_df, title, stk_fmt), unsafe_allow_html=True)
-
-    # ==========================================================================
-    # SUB-TAB 3: REVALUATION BREAKUP (DARK + BLUE PLUS / RED MINUS)
-    # ==========================================================================
-    with sub_rev:
-        if df_reval_master.empty:
-            st.info("Upload Stock Revaluation in Tab 1 (Box #8) to view Revaluation Breakup.")
-        else:
-            rev_df = df_reval_master.copy()
-            r_s1, r_s2 = st.columns([3, 2])
-            with r_s1:
-                rev_handlers = [h for h in DEFAULT_HANDLERS if h in rev_df["Handler"].unique()] + [
-                    h for h in sorted(rev_df["Handler"].unique()) if h not in DEFAULT_HANDLERS and str(h).strip()
-                ]
-                sel_rev_h = render_slicer("Handler Slicer", rev_handlers, "slicer_rev_handler", multi=True, cols_per_row=4)
-            with r_s2:
-                rev_months = [m for m in MONTHS_LIST if m in rev_df["Month"].unique()] if "Month" in rev_df.columns else []
-                sel_rev_m = render_slicer("Month Slicer", rev_months, "slicer_rev_month", multi=True, cols_per_row=3) if rev_months else []
-
-            if sel_rev_h:
-                rev_df = rev_df[rev_df["Handler"].isin(sel_rev_h)]
-            if sel_rev_m and "Month" in rev_df.columns:
-                rev_df = rev_df[rev_df["Month"].isin(sel_rev_m)]
-
-            clr_col = "Colour" if "Colour" in rev_df.columns else ("Color" if "Color" in rev_df.columns else None)
-            if clr_col and "Clarity" in rev_df.columns and "PL Amount$" in rev_df.columns:
-                rev_df["PL Amount$"] = clean_numeric(rev_df["PL Amount$"])
-                mat = rev_df.pivot_table(index=clr_col, columns="Clarity", values="PL Amount$", aggfunc="sum", fill_value=0.0)
-                row_ord = [c for c in COLOR_ORDER if c in mat.index] + [c for c in mat.index if c not in COLOR_ORDER]
-                col_ord = [c for c in CLARITY_ORDER if c in mat.columns] + [c for c in mat.columns if c not in CLARITY_ORDER]
-                mat = mat.reindex(index=row_ord, columns=col_ord, fill_value=0.0)
-                mat["Grand Total"] = mat.sum(axis=1)
-                mat.loc["Grand Total"] = mat.sum(axis=0)
-                mat_disp = mat.reset_index().rename(columns={clr_col: "Colour"})
-
-                rev_xlsx = generate_matrix_excel(mat_disp, "Revaluation Breakup", f"Stock Revaluation Breakup — {selected_month}")
-                st.download_button(
-                    label="⬇️ Download Revaluation Breakup (Colour × Clarity — Live Formulas).xlsx",
-                    data=rev_xlsx,
-                    file_name=f"Revaluation_Breakup_{selected_month.replace(chr(39), '')}.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    type="primary",
-                    key="dl_rev_mat_xlsx",
-                )
-                num_cols_mat = [c for c in mat_disp.columns if c != "Colour"]
-                st.markdown(
-                    render_styled_report_table(
-                        mat_disp,
-                        f"Stock Revaluation Analysis — Colour × Clarity ({selected_month})",
-                        fmt_map={c: "cur" for c in num_cols_mat},
-                        signed_cols=set(num_cols_mat),
-                        highlight_total_col=True,
-                    ),
-                    unsafe_allow_html=True,
+            if missing_h > 0 or zero_rap > 0 or dupes > 0:
+                st.warning(
+                    f"Data Audit Alerts — Missing Handler: {missing_h:,} | "
+                    f"Zero/Blank Rap $: {zero_rap:,} | Duplicate Stone IDs (same Month & Status): {dupes:,}"
                 )
             else:
-                st.dataframe(rev_df.head(100), use_container_width=True, hide_index=True)
+                st.success("All Data Quality Checks Passed (Zero duplicates, zero missing handlers).")
 
-    # ==========================================================================
-    # SUB-TAB 4: SOLD (DARK + SEARCH RESULT + HANDLER SLICER + 5 TABLES 1 PER LINE)
-    # ==========================================================================
-    with sub_sold:
-        if not has_io:
-            st.info("Upload Sales Invoice data in Tab 1 to view Sold Analysis.")
-        else:
-            sales_df = df_io_master[df_io_master["Status"] == "Sales Invoice"].copy()
-            if sales_df.empty:
-                st.info("No Sales Invoice rows found yet.")
-            else:
-                if "Rap Total" not in sales_df.columns:
-                    sales_df["Rap Total"] = np.round(clean_numeric(sales_df["Weight"]) * clean_numeric(sales_df["Rap $"]), 2)
-                else:
-                    sales_df["Rap Total"] = clean_numeric(sales_df["Rap Total"])
-
-                st.markdown("#### 🔍 Search Result wise Monthly Sold Goods (Fancy-Shape Bug Fixed)")
-                sr1, sr2, sr3 = st.columns([2, 1, 2])
-                with sr1:
-                    sr_shape = render_slicer("Shape", [s for s in SHAPE_ORDER if s in sales_df["Shape"].unique()], "sr_shape", multi=True, cols_per_row=4)
-                with sr2:
-                    sr_cts = st.number_input("Cts *", min_value=0.01, max_value=30.0, value=0.30, step=0.05, key="sr_cts_in")
-                    sr_size = assign_size_group(pd.Series([sr_cts])).iloc[0]
-                    st.metric("Auto Size Group", sr_size)
-                with sr3:
-                    sr_color = render_slicer("Color", [c for c in COLOR_ORDER if c in sales_df["Color"].unique()], "sr_color", multi=True, cols_per_row=5)
-
-                sr4, sr5, sr6 = st.columns(3)
-                with sr4:
-                    sr_clarity = render_slicer("Clarity", [c for c in CLARITY_ORDER if c in sales_df["Clarity"].unique()], "sr_clarity", multi=True, cols_per_row=4)
-                with sr5:
-                    sr_cut = render_slicer("Cut Group (RBC only)", [c for c in CUT_GROUP_ORDER if c in sales_df["Cut Group"].unique()], "sr_cut", multi=True, cols_per_row=3)
-                with sr6:
-                    sr_fluo = render_slicer("Fluo", [f for f in FLUO_ORDER if f in sales_df["Fluo"].unique()], "sr_fluo", multi=True, cols_per_row=3)
-
-                q = sales_df[sales_df["Size"] == sr_size]
-                if sr_shape:
-                    q = q[q["Shape"].isin(sr_shape)]
-                if sr_color:
-                    q = q[q["Color"].isin(sr_color)]
-                if sr_clarity:
-                    q = q[q["Clarity"].isin(sr_clarity)]
-                if sr_fluo:
-                    q = q[q["Fluo"].isin(sr_fluo)]
-                if sr_cut and (not sr_shape or "RBC" in sr_shape):
-                    q = q[q["Cut Group"].isin(sr_cut)]
-
-                sr_rows = {"Metric": ["PCS", "CTS", "$/CTS", "AMOUNT $", "SALES DISC %"]}
-                for m in ordered_months:
-                    qm = q[q["Month"] == m]
-                    pcs = float(qm["Pcs"].sum())
-                    cts = float(qm["Weight"].sum())
-                    amt = float(qm["Sale/Sold Amount $"].sum())
-                    rap_t = float(qm["Rap Total"].sum())
-                    rate = amt / cts if cts > 0 else 0.0
-                    disc = ((amt / rap_t) * 100.0 - 100.0) if rap_t > 0 else 0.0
-                    sr_rows[m] = [f"{pcs:,.0f}", f"{cts:,.2f}", f"$ {rate:,.2f}" if rate else "", f"$ {amt:,.2f}", f"{disc:,.2f}%" if rap_t else ""]
-
-                st.markdown(
-                    render_styled_report_table(pd.DataFrame(sr_rows), "Search Result wise Monthly Sold Goods"),
-                    unsafe_allow_html=True,
-                )
-
-                if not q.empty:
-                    per_stone_rate = q["Sale/Sold Amount $"] / q["Weight"].replace(0, np.nan)
-                    k1, k2 = st.columns(2)
-                    k1.metric("🔵 Highest Price $/Cts", f"$ {per_stone_rate.max():,.2f}")
-                    k2.metric("🔴 Lowest Price $/Cts", f"$ {per_stone_rate.min():,.2f}")
-
-                st.divider()
-                sold_handlers = [h for h in DEFAULT_HANDLERS if h in sales_df["Handler"].unique()]
-                sel_sold_h = render_slicer("Handler Slicer (Controls All Sold Breakdown Tables Below)", sold_handlers, "slicer_sold_handler", multi=True, cols_per_row=4)
-                s_filt = sales_df[sales_df["Handler"].isin(sel_sold_h)] if sel_sold_h else sales_df
-
-                m_sum = s_filt.groupby("Month", as_index=False).agg(
+            summary_tbl = (
+                df_io_master.groupby(["Month", "Status", "Status Type"], as_index=False)
+                .agg(
                     Pcs=("Pcs", "sum"),
                     Weight=("Weight", "sum"),
-                    Sold_Amt=("Sale/Sold Amount $", "sum"),
                     Cost_Amt=("Cost Amount $", "sum"),
-                    Rap_Total=("Rap Total", "sum"),
+                    Sold_Amt=("Sale/Sold Amount $", "sum"),
                 )
-                m_sum["__mo"] = m_sum["Month"].apply(lambda x: MONTHS_LIST.index(x) if x in MONTHS_LIST else 999)
-                m_sum = m_sum.sort_values("__mo").drop(columns="__mo").reset_index(drop=True)
-                m_sum["Avg. Size"] = np.where(m_sum["Pcs"] > 0, m_sum["Weight"] / m_sum["Pcs"], 0.0)
-                m_sum["Avg. Disc."] = np.where(m_sum["Rap_Total"] > 0, (m_sum["Sold_Amt"] / m_sum["Rap_Total"] - 1.0) * 100.0, 0.0)
-                m_sum["Sold Price $/Cts"] = np.where(m_sum["Weight"] > 0, m_sum["Sold_Amt"] / m_sum["Weight"], 0.0)
-                m_sum["Cost to Sold Amt. $ Diff."] = np.where(m_sum["Cost_Amt"] > 0, ((m_sum["Sold_Amt"] - m_sum["Cost_Amt"]) / m_sum["Cost_Amt"]) * 100.0, 0.0)
+            )
+            summary_tbl["__m_ord"] = summary_tbl["Month"].apply(lambda m: MONTHS_LIST.index(m) if m in MONTHS_LIST else 999)
+            summary_tbl["__s_ord"] = summary_tbl["Status"].apply(lambda s: STATUS_ORDER.index(s) if s in STATUS_ORDER else 999)
+            summary_tbl = (
+                summary_tbl.sort_values(["__m_ord", "__s_ord", "Status"])
+                .drop(columns=["__m_ord", "__s_ord"])
+                .reset_index(drop=True)
+            )
+            tot_audit = pd.DataFrame([{
+                "Month": "Grand Total",
+                "Status": "",
+                "Status Type": "",
+                "Pcs": summary_tbl["Pcs"].sum(),
+                "Weight": summary_tbl["Weight"].sum(),
+                "Cost_Amt": summary_tbl["Cost_Amt"].sum(),
+                "Sold_Amt": summary_tbl["Sold_Amt"].sum(),
+            }])
+            summary_tbl_disp = pd.concat([summary_tbl, tot_audit], ignore_index=True)
+            st.markdown(
+                render_styled_report_table(
+                    summary_tbl_disp,
+                    "Breakdown by Month & Status",
+                    {"Pcs": "int", "Weight": "wt", "Cost_Amt": "cur", "Sold_Amt": "cur"},
+                ),
+                unsafe_allow_html=True,
+            )
 
-                tot_pcs = m_sum["Pcs"].sum()
-                tot_wt = m_sum["Weight"].sum()
-                tot_sold = m_sum["Sold_Amt"].sum()
-                tot_cost = m_sum["Cost_Amt"].sum()
-                tot_rap = m_sum["Rap_Total"].sum()
+            csv_bytes = df_io_master.to_csv(index=False).encode("utf-8")
+            st.download_button(
+                "⬇️ Download Merged Inward & Outward Master (CSV)",
+                data=csv_bytes,
+                file_name=f"Master_Inward_Outward_{selected_month.replace(chr(39), '')}.csv",
+                mime="text/csv",
+                key="dl_master_csv",
+            )
 
-                tot_m = pd.DataFrame([{
-                    "Month": "Grand Total",
-                    "Pcs": tot_pcs,
-                    "Weight": tot_wt,
-                    "Avg. Size": (tot_wt / tot_pcs) if tot_pcs > 0 else 0.0,
-                    "Avg. Disc.": ((tot_sold / tot_rap - 1.0) * 100.0) if tot_rap > 0 else 0.0,
-                    "Sold Price $/Cts": (tot_sold / tot_wt) if tot_wt > 0 else 0.0,
-                    "Sold_Amt": tot_sold,
-                    "Cost_Amt": tot_cost,
-                    "Cost to Sold Amt. $ Diff.": (((tot_sold - tot_cost) / tot_cost) * 100.0) if tot_cost > 0 else 0.0,
-                }])
-                m_sum = pd.concat(
-                    [
-                        m_sum[["Month", "Pcs", "Weight", "Avg. Size", "Avg. Disc.", "Sold Price $/Cts", "Sold_Amt", "Cost_Amt", "Cost to Sold Amt. $ Diff."]],
-                        tot_m,
-                    ],
-                    ignore_index=True,
-                ).rename(columns={"Sold_Amt": "Sold Amount $", "Cost_Amt": "Cost Amount $"})
-                st.markdown(
-                    render_styled_report_table(
-                        m_sum,
-                        "1. Monthly Selling Summary",
-                        {
-                            "Pcs": "int",
-                            "Weight": "wt",
-                            "Avg. Size": "wt",
-                            "Avg. Disc.": "pct",
-                            "Sold Price $/Cts": "cur",
-                            "Sold Amount $": "cur",
-                            "Cost Amount $": "cur",
-                            "Cost to Sold Amt. $ Diff.": "pct",
-                        },
-                        signed_cols={"Avg. Disc.", "Cost to Sold Amt. $ Diff."},
-                    ),
-                    unsafe_allow_html=True,
+        st.divider()
+        st.subheader("💾 Merged Data Snapshot Backup & Restore")
+        st.caption(
+            "Download a local .zip backup of all merged .parquet files anytime, "
+            "or upload a .zip snapshot here to restore locally AND auto-push to Permanent Cloud DB."
+        )
+
+        snap_col1, snap_col2 = st.columns(2)
+        with snap_col1:
+            zip_bytes = build_parquet_snapshot_zip()
+            st.download_button(
+                label="📦 Download All Merged Data Snapshot (.zip)",
+                data=zip_bytes,
+                file_name=f"Merged_Data_Snapshot_{selected_month.replace(chr(39), '')}.zip",
+                mime="application/zip",
+                type="primary",
+                use_container_width=True,
+                key="dl_parquet_snapshot_zip",
+            )
+
+        with snap_col2:
+            snap_up = st.file_uploader("♻️ Restore Merged Data Snapshot (.zip)", type=["zip"], key="up_parquet_snapshot_zip")
+            if snap_up is not None:
+                snap_sig = f"{snap_up.name}:{snap_up.size}"
+                if st.session_state.get("last_restored_snap") != snap_sig:
+                    with st.spinner("Restoring snapshot & syncing to Cloud DB..."):
+                        restored_files = restore_parquet_snapshot_zip(snap_up.getvalue())
+                    st.session_state["last_restored_snap"] = snap_sig
+                    if restored_files:
+                        st.success(f"✅ Restored & synced: {', '.join(restored_files)}")
+                        st.rerun()
+                    else:
+                        st.warning("No .parquet files found inside the uploaded .zip.")
+
+    # --------------------------------------------------------------------------
+    # TAB 4: DARK MULTI-MONTH LEDGER VIEW & LIVE FORMULA EXPORT
+    # --------------------------------------------------------------------------
+    elif active_main == MAIN_TABS[3]:
+        if df_io_master.empty:
+            st.info("Upload monthly files to generate the Ledger automatically.")
+        else:
+            present_h = [h for h in df_io_master["Handler"].unique() if str(h).strip()]
+            ordered_h = [h for h in DEFAULT_HANDLERS if h in present_h] + [h for h in sorted(present_h) if h not in DEFAULT_HANDLERS]
+
+            ordered_months, per_month_dfs, df_all_handlers, df_all_months = build_all_months_ledgers(
+                df_io_master, df_reval_master, df_wl_master, df_manual_master,
+                ordered_h, df_stock=df_stock_master
+            )
+
+            for idx, m in enumerate(ordered_months):
+                banner = f"Ledger Updated till {ordered_months[-1]}" if idx == 0 else None
+                st.markdown(render_excel_ledger_html(per_month_dfs[m], m, banner_text=banner), unsafe_allow_html=True)
+
+            if len(ordered_months) > 1:
+                st.markdown(render_excel_ledger_html(df_all_handlers, "All Handlers"), unsafe_allow_html=True)
+                st.markdown(render_excel_ledger_html(df_all_months, "All Months"), unsafe_allow_html=True)
+
+            excel_bytes = generate_multi_month_ledger_excel(ordered_months, per_month_dfs, ordered_h)
+            st.download_button(
+                label=f"⬇️ Download Complete Multi-Month Ledger ({', '.join(ordered_months)}).xlsx (Live Formulas)",
+                data=excel_bytes,
+                file_name=f"Ledger_Updated_till_{ordered_months[-1].replace(chr(39), '')}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                type="primary",
+                key="dl_ledger_xlsx",
+            )
+
+    # --------------------------------------------------------------------------
+    # TAB 5: REPORTS & PIVOT EXPORT (ONLY ACTIVE SUB-TAB RUNS -> 5x FASTER)
+    # --------------------------------------------------------------------------
+    elif active_main == MAIN_TABS[4]:
+        present_h = [h for h in df_io_master["Handler"].unique() if str(h).strip()] if (not df_io_master.empty and "Handler" in df_io_master.columns) else []
+        ordered_h = [h for h in DEFAULT_HANDLERS if h in present_h] + [h for h in sorted(present_h) if h not in DEFAULT_HANDLERS]
+        has_io = not df_io_master.empty
+
+        if has_io:
+            ordered_months, per_month_dfs, df_all_handlers, df_all_months = build_all_months_ledgers(
+                df_io_master, df_reval_master, df_wl_master, df_manual_master,
+                ordered_h, df_stock=df_stock_master
+            )
+            first_m = ordered_months[0]
+            latest_m = ordered_months[-1]
+            days_elapsed = _calc_sales_days(df_io_master)
+
+        # SUB-TAB 1: GOODS IN-OUT SUMMARY
+        if active_sub == REPORT_SUB_TABS[0]:
+            if not has_io:
+                st.info("Upload monthly data in Tab 1 to view Goods In-Out Summary.")
+            else:
+                dl_placeholder = st.empty()
+
+                gio_month = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Month", ordered_months, first_m, days_elapsed, include_expense=True)
+                gio_handler = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Handler", ordered_h, first_m, days_elapsed, include_expense=True)
+
+                shapes_present = [s for s in SHAPE_ORDER if s in df_io_master["Shape"].unique()] + [s for s in sorted(df_io_master["Shape"].unique()) if s not in SHAPE_ORDER and str(s).strip()]
+                gio_shape = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Shape", shapes_present, first_m, days_elapsed)
+
+                sizes_present = [s for s in SIZE_ORDER_GIO if s in df_io_master["Size"].unique()]
+                gio_size = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Size", sizes_present, first_m, days_elapsed)
+
+                colors_present = [c for c in COLOR_ORDER if c in df_io_master["Color"].unique()] + [c for c in sorted(df_io_master["Color"].unique()) if c not in COLOR_ORDER and str(c).strip()]
+                gio_color = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Color", colors_present, first_m, days_elapsed)
+
+                clar_present = [c for c in CLARITY_ORDER if c in df_io_master["Clarity"].unique()]
+                gio_clarity = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Clarity", clar_present, first_m, days_elapsed)
+
+                cuts_present = [c for c in CUT_GROUP_ORDER if c in df_io_master["Cut Group"].unique()]
+                gio_cut = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Cut Group", cuts_present, first_m, days_elapsed)
+
+                fluos_present = [f for f in FLUO_ORDER if f in df_io_master["Fluo"].unique()]
+                gio_fluo = build_gio_section(df_io_master, df_stock_master, df_reval_master, df_manual_master, "Fluo", fluos_present, first_m, days_elapsed)
+
+                st.markdown(render_gio_html(gio_month, "Month", include_expense=True, banner_text=f"Goods In-Out Summary — Updated till {latest_m} (Days: {days_elapsed})"), unsafe_allow_html=True)
+                st.markdown(render_gio_html(gio_handler, "Handler", include_expense=True), unsafe_allow_html=True)
+                st.markdown(render_gio_html(gio_shape, "Shape"), unsafe_allow_html=True)
+                st.markdown(render_gio_html(gio_size, "Size"), unsafe_allow_html=True)
+                st.markdown(render_gio_html(gio_color, "Color"), unsafe_allow_html=True)
+                st.markdown(render_gio_html(gio_clarity, "Clarity"), unsafe_allow_html=True)
+                st.markdown(render_gio_html(gio_cut, "Cut Group"), unsafe_allow_html=True)
+                st.markdown(render_gio_html(gio_fluo, "Fluorescence"), unsafe_allow_html=True)
+
+                st.markdown("#### 🎛️ Handler × Month Slicers (Controls Size Breakdown Below)")
+                sc1, sc2 = st.columns([3, 2])
+                with sc1:
+                    sel_gio_h = render_slicer("Handler", ordered_h, "slicer_gio_handler", multi=True, cols_per_row=4)
+                with sc2:
+                    sel_gio_m = render_slicer("Month", ordered_months, "slicer_gio_month", multi=True, cols_per_row=3)
+
+                h_lbl = ", ".join(sel_gio_h) if sel_gio_h else "All Handlers"
+                m_lbl = ", ".join(sel_gio_m) if sel_gio_m else "All Months"
+
+                gio_h_size = build_gio_section(
+                    df_io_master, df_stock_master, df_reval_master, df_manual_master,
+                    "Size", sizes_present, first_m, days_elapsed,
+                    filter_handler=sel_gio_h, filter_month=sel_gio_m,
+                    hide_empty=True,
+                )
+                if gio_h_size.empty:
+                    st.info(f"No data available for {h_lbl} in {m_lbl}.")
+                else:
+                    st.markdown(render_gio_html(gio_h_size, f"Size — {h_lbl} ({m_lbl})"), unsafe_allow_html=True)
+
+                gio_sections_export = [
+                    ("Month", gio_month, True, True),
+                    ("Handler", gio_handler, True, False),
+                    ("Shape", gio_shape, False, False),
+                    ("Size", gio_size, False, False),
+                    ("Color", gio_color, False, False),
+                    ("Clarity", gio_clarity, False, False),
+                    ("Cut Group", gio_cut, False, False),
+                    ("Fluorescence", gio_fluo, False, False),
+                    (f"Size ({h_lbl} | {m_lbl})", gio_h_size, False, False),
+                ]
+                gio_xlsx_bytes = generate_gio_excel_bytes(gio_sections_export, days_elapsed, latest_m)
+                dl_placeholder.download_button(
+                    label="⬇️ Download Full Goods In-Out Summary (All 9 Tables — Live Formulas).xlsx",
+                    data=gio_xlsx_bytes,
+                    file_name=f"Goods_In_Out_Summary_{latest_m.replace(chr(39), '')}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    type="primary",
+                    key="dl_gio_all_9_xlsx",
                 )
 
-                sold_fmt = {
-                    "Pcs": "int",
-                    "Weight": "wt",
-                    "Avg. Size": "wt",
-                    "Sold Disc %": "pct",
-                    "$/Cts": "cur",
-                    "Sold Amount $": "cur",
-                    "Cost Amount $": "cur",
-                    "Cost to Sale Diff %": "pct",
-                }
-                for dim_lbl, dim_c, ord_list in [
-                    ("2. Shape wise Sold", "Shape", SHAPE_ORDER),
-                    ("3. Size wise Sold", "Size", SIZE_ORDER_GIO),
-                    ("4. Color wise Sold", "Color", COLOR_ORDER),
-                    ("5. Clarity wise Sold", "Clarity", CLARITY_ORDER),
-                ]:
-                    g_s = s_filt.groupby(dim_c, as_index=False).agg(
+        # SUB-TAB 2: STOCK SUMMARY
+        elif active_sub == REPORT_SUB_TABS[1]:
+            if df_stock_master.empty:
+                st.info("Upload Current Stock in Tab 1 (Box #10) to view Stock Summary.")
+            else:
+                stk_df = df_stock_master.copy()
+                stk_handlers = [h for h in DEFAULT_HANDLERS if h in stk_df["Handler"].unique()] + [
+                    h for h in sorted(stk_df["Handler"].unique()) if h not in DEFAULT_HANDLERS and str(h).strip()
+                ]
+                sel_stk_h = render_slicer("Handler Slicer (Controls All 11 Stock Summary Tables)", stk_handlers, "slicer_stk_handler", multi=True, cols_per_row=4)
+                if sel_stk_h:
+                    stk_df = stk_df[stk_df["Handler"].isin(sel_stk_h)]
+
+                pivot_defs = [
+                    ("1. Stock Status wise Summary", "Stock Status", None),
+                    ("2. Size Group wise Summary", "Size Group", SIZE_LABELS),
+                    ("3. Color wise Summary", "Color", COLOR_ORDER),
+                    ("4. Clarity wise Summary", "Clarity", CLARITY_ORDER),
+                    ("5. Cut Group wise Summary", "Cut Group", CUT_GROUP_ORDER),
+                    ("6. Fluorescence wise Summary", "Fluo", FLUO_ORDER),
+                    ("7. Age Group wise Summary", "Age Group", AGE_LABELS),
+                    ("8. Table Black wise Summary", "Table Black", None),
+                    ("9. Side Black wise Summary", "Side Black", None),
+                    ("10. Tinge Status wise Summary", "Tinge Status", None),
+                    ("11. Milky wise Summary", "Milky", None),
+                ]
+                stk_tables = {title: build_stock_pivot_df(stk_df, col, order) for title, col, order in pivot_defs}
+
+                stk_xlsx = generate_stock_summary_excel(stk_tables, f"Stock Summary — {selected_month}")
+                st.download_button(
+                    label="⬇️ Download Stock Summary (All 11 Tables — Live Formulas).xlsx",
+                    data=stk_xlsx,
+                    file_name=f"Stock_Summary_{selected_month.replace(chr(39), '')}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    type="primary",
+                    key="dl_stk_11_xlsx",
+                )
+
+                stk_fmt = {"Stones": "int", "Weight": "wt", "$/Cts": "cur", "Amount $": "cur"}
+                for title, t_df in stk_tables.items():
+                    if not t_df.empty:
+                        st.markdown(render_styled_report_table(t_df, title, stk_fmt), unsafe_allow_html=True)
+
+        # SUB-TAB 3: REVALUATION BREAKUP
+        elif active_sub == REPORT_SUB_TABS[2]:
+            if df_reval_master.empty:
+                st.info("Upload Stock Revaluation in Tab 1 (Box #8) to view Revaluation Breakup.")
+            else:
+                rev_df = df_reval_master.copy()
+                r_s1, r_s2 = st.columns([3, 2])
+                with r_s1:
+                    rev_handlers = [h for h in DEFAULT_HANDLERS if h in rev_df["Handler"].unique()] + [
+                        h for h in sorted(rev_df["Handler"].unique()) if h not in DEFAULT_HANDLERS and str(h).strip()
+                    ]
+                    sel_rev_h = render_slicer("Handler Slicer", rev_handlers, "slicer_rev_handler", multi=True, cols_per_row=4)
+                with r_s2:
+                    rev_months = [m for m in MONTHS_LIST if m in rev_df["Month"].unique()] if "Month" in rev_df.columns else []
+                    sel_rev_m = render_slicer("Month Slicer", rev_months, "slicer_rev_month", multi=True, cols_per_row=3) if rev_months else []
+
+                if sel_rev_h:
+                    rev_df = rev_df[rev_df["Handler"].isin(sel_rev_h)]
+                if sel_rev_m and "Month" in rev_df.columns:
+                    rev_df = rev_df[rev_df["Month"].isin(sel_rev_m)]
+
+                clr_col = "Colour" if "Colour" in rev_df.columns else ("Color" if "Color" in rev_df.columns else None)
+                if clr_col and "Clarity" in rev_df.columns and "PL Amount$" in rev_df.columns:
+                    rev_df["PL Amount$"] = clean_numeric(rev_df["PL Amount$"])
+                    mat = rev_df.pivot_table(index=clr_col, columns="Clarity", values="PL Amount$", aggfunc="sum", fill_value=0.0)
+                    row_ord = [c for c in COLOR_ORDER if c in mat.index] + [c for c in mat.index if c not in COLOR_ORDER]
+                    col_ord = [c for c in CLARITY_ORDER if c in mat.columns] + [c for c in mat.columns if c not in CLARITY_ORDER]
+                    mat = mat.reindex(index=row_ord, columns=col_ord, fill_value=0.0)
+                    mat["Grand Total"] = mat.sum(axis=1)
+                    mat.loc["Grand Total"] = mat.sum(axis=0)
+                    mat_disp = mat.reset_index().rename(columns={clr_col: "Colour"})
+
+                    rev_xlsx = generate_matrix_excel(mat_disp, "Revaluation Breakup", f"Stock Revaluation Breakup — {selected_month}")
+                    st.download_button(
+                        label="⬇️ Download Revaluation Breakup (Colour × Clarity — Live Formulas).xlsx",
+                        data=rev_xlsx,
+                        file_name=f"Revaluation_Breakup_{selected_month.replace(chr(39), '')}.xlsx",
+                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        type="primary",
+                        key="dl_rev_mat_xlsx",
+                    )
+                    num_cols_mat = [c for c in mat_disp.columns if c != "Colour"]
+                    st.markdown(
+                        render_styled_report_table(
+                            mat_disp,
+                            f"Stock Revaluation Analysis — Colour × Clarity ({selected_month})",
+                            fmt_map={c: "cur" for c in num_cols_mat},
+                            signed_cols=set(num_cols_mat),
+                            highlight_total_col=True,
+                        ),
+                        unsafe_allow_html=True,
+                    )
+                else:
+                    st.dataframe(rev_df.head(100), use_container_width=True, hide_index=True)
+
+        # SUB-TAB 4: SOLD
+        elif active_sub == REPORT_SUB_TABS[3]:
+            if not has_io:
+                st.info("Upload Sales Invoice data in Tab 1 to view Sold Analysis.")
+            else:
+                sales_df = df_io_master[df_io_master["Status"] == "Sales Invoice"].copy()
+                if sales_df.empty:
+                    st.info("No Sales Invoice rows found yet.")
+                else:
+                    if "Rap Total" not in sales_df.columns:
+                        sales_df["Rap Total"] = np.round(clean_numeric(sales_df["Weight"]) * clean_numeric(sales_df["Rap $"]), 2)
+                    else:
+                        sales_df["Rap Total"] = clean_numeric(sales_df["Rap Total"])
+
+                    st.markdown("#### 🔍 Search Result wise Monthly Sold Goods (Fancy-Shape Bug Fixed)")
+                    sr1, sr2, sr3 = st.columns([2, 1, 2])
+                    with sr1:
+                        sr_shape = render_slicer("Shape", [s for s in SHAPE_ORDER if s in sales_df["Shape"].unique()], "sr_shape", multi=True, cols_per_row=4)
+                    with sr2:
+                        sr_cts = st.number_input("Cts *", min_value=0.01, max_value=30.0, value=0.30, step=0.05, key="sr_cts_in")
+                        sr_size = assign_size_group(pd.Series([sr_cts])).iloc[0]
+                        st.metric("Auto Size Group", sr_size)
+                    with sr3:
+                        sr_color = render_slicer("Color", [c for c in COLOR_ORDER if c in sales_df["Color"].unique()], "sr_color", multi=True, cols_per_row=5)
+
+                    sr4, sr5, sr6 = st.columns(3)
+                    with sr4:
+                        sr_clarity = render_slicer("Clarity", [c for c in CLARITY_ORDER if c in sales_df["Clarity"].unique()], "sr_clarity", multi=True, cols_per_row=4)
+                    with sr5:
+                        sr_cut = render_slicer("Cut Group (RBC only)", [c for c in CUT_GROUP_ORDER if c in sales_df["Cut Group"].unique()], "sr_cut", multi=True, cols_per_row=3)
+                    with sr6:
+                        sr_fluo = render_slicer("Fluo", [f for f in FLUO_ORDER if f in sales_df["Fluo"].unique()], "sr_fluo", multi=True, cols_per_row=3)
+
+                    q = sales_df[sales_df["Size"] == sr_size]
+                    if sr_shape:
+                        q = q[q["Shape"].isin(sr_shape)]
+                    if sr_color:
+                        q = q[q["Color"].isin(sr_color)]
+                    if sr_clarity:
+                        q = q[q["Clarity"].isin(sr_clarity)]
+                    if sr_fluo:
+                        q = q[q["Fluo"].isin(sr_fluo)]
+                    if sr_cut and (not sr_shape or "RBC" in sr_shape):
+                        q = q[q["Cut Group"].isin(sr_cut)]
+
+                    sr_rows = {"Metric": ["PCS", "CTS", "$/CTS", "AMOUNT $", "SALES DISC %"]}
+                    for m in ordered_months:
+                        qm = q[q["Month"] == m]
+                        pcs = float(qm["Pcs"].sum())
+                        cts = float(qm["Weight"].sum())
+                        amt = float(qm["Sale/Sold Amount $"].sum())
+                        rap_t = float(qm["Rap Total"].sum())
+                        rate = amt / cts if cts > 0 else 0.0
+                        disc = ((amt / rap_t) * 100.0 - 100.0) if rap_t > 0 else 0.0
+                        sr_rows[m] = [f"{pcs:,.0f}", f"{cts:,.2f}", f"$ {rate:,.2f}" if rate else "", f"$ {amt:,.2f}", f"{disc:,.2f}%" if rap_t else ""]
+
+                    st.markdown(
+                        render_styled_report_table(pd.DataFrame(sr_rows), "Search Result wise Monthly Sold Goods"),
+                        unsafe_allow_html=True,
+                    )
+
+                    if not q.empty:
+                        per_stone_rate = q["Sale/Sold Amount $"] / q["Weight"].replace(0, np.nan)
+                        k1, k2 = st.columns(2)
+                        k1.metric("🔵 Highest Price $/Cts", f"$ {per_stone_rate.max():,.2f}")
+                        k2.metric("🔴 Lowest Price $/Cts", f"$ {per_stone_rate.min():,.2f}")
+
+                    st.divider()
+                    sold_handlers = [h for h in DEFAULT_HANDLERS if h in sales_df["Handler"].unique()]
+                    sel_sold_h = render_slicer("Handler Slicer (Controls All Sold Breakdown Tables Below)", sold_handlers, "slicer_sold_handler", multi=True, cols_per_row=4)
+                    s_filt = sales_df[sales_df["Handler"].isin(sel_sold_h)] if sel_sold_h else sales_df
+
+                    m_sum = s_filt.groupby("Month", as_index=False).agg(
                         Pcs=("Pcs", "sum"),
                         Weight=("Weight", "sum"),
                         Sold_Amt=("Sale/Sold Amount $", "sum"),
                         Cost_Amt=("Cost Amount $", "sum"),
                         Rap_Total=("Rap Total", "sum"),
                     )
-                    g_s["Avg. Size"] = np.where(g_s["Pcs"] > 0, g_s["Weight"] / g_s["Pcs"], 0.0)
-                    g_s["Sold Disc %"] = np.where(g_s["Rap_Total"] > 0, (g_s["Sold_Amt"] / g_s["Rap_Total"] - 1.0) * 100.0, 0.0)
-                    g_s["$/Cts"] = np.where(g_s["Weight"] > 0, g_s["Sold_Amt"] / g_s["Weight"], 0.0)
-                    g_s["Cost to Sale Diff %"] = np.where(g_s["Cost_Amt"] > 0, ((g_s["Sold_Amt"] - g_s["Cost_Amt"]) / g_s["Cost_Amt"]) * 100.0, 0.0)
-                    g_s["__o"] = g_s[dim_c].apply(lambda x: ord_list.index(x) if x in ord_list else 999)
-                    g_s = g_s.sort_values("__o").drop(columns="__o").reset_index(drop=True)
+                    m_sum["__mo"] = m_sum["Month"].apply(lambda x: MONTHS_LIST.index(x) if x in MONTHS_LIST else 999)
+                    m_sum = m_sum.sort_values("__mo").drop(columns="__mo").reset_index(drop=True)
+                    m_sum["Avg. Size"] = np.where(m_sum["Pcs"] > 0, m_sum["Weight"] / m_sum["Pcs"], 0.0)
+                    m_sum["Avg. Disc."] = np.where(m_sum["Rap_Total"] > 0, (m_sum["Sold_Amt"] / m_sum["Rap_Total"] - 1.0) * 100.0, 0.0)
+                    m_sum["Sold Price $/Cts"] = np.where(m_sum["Weight"] > 0, m_sum["Sold_Amt"] / m_sum["Weight"], 0.0)
+                    m_sum["Cost to Sold Amt. $ Diff."] = np.where(m_sum["Cost_Amt"] > 0, ((m_sum["Sold_Amt"] - m_sum["Cost_Amt"]) / m_sum["Cost_Amt"]) * 100.0, 0.0)
 
-                    t_pcs = g_s["Pcs"].sum()
-                    t_wt = g_s["Weight"].sum()
-                    t_sold = g_s["Sold_Amt"].sum()
-                    t_cost = g_s["Cost_Amt"].sum()
-                    t_rap = g_s["Rap_Total"].sum()
+                    tot_pcs = m_sum["Pcs"].sum()
+                    tot_wt = m_sum["Weight"].sum()
+                    tot_sold = m_sum["Sold_Amt"].sum()
+                    tot_cost = m_sum["Cost_Amt"].sum()
+                    tot_rap = m_sum["Rap_Total"].sum()
 
-                    tot_s = pd.DataFrame([{
-                        dim_c: "Grand Total",
-                        "Pcs": t_pcs,
-                        "Weight": t_wt,
-                        "Avg. Size": (t_wt / t_pcs) if t_pcs > 0 else 0.0,
-                        "Sold Disc %": ((t_sold / t_rap - 1.0) * 100.0) if t_rap > 0 else 0.0,
-                        "$/Cts": (t_sold / t_wt) if t_wt > 0 else 0.0,
-                        "Sold_Amt": t_sold,
-                        "Cost_Amt": t_cost,
-                        "Cost to Sale Diff %": (((t_sold - t_cost) / t_cost) * 100.0) if t_cost > 0 else 0.0,
+                    tot_m = pd.DataFrame([{
+                        "Month": "Grand Total",
+                        "Pcs": tot_pcs,
+                        "Weight": tot_wt,
+                        "Avg. Size": (tot_wt / tot_pcs) if tot_pcs > 0 else 0.0,
+                        "Avg. Disc.": ((tot_sold / tot_rap - 1.0) * 100.0) if tot_rap > 0 else 0.0,
+                        "Sold Price $/Cts": (tot_sold / tot_wt) if tot_wt > 0 else 0.0,
+                        "Sold_Amt": tot_sold,
+                        "Cost_Amt": tot_cost,
+                        "Cost to Sold Amt. $ Diff.": (((tot_sold - tot_cost) / tot_cost) * 100.0) if tot_cost > 0 else 0.0,
                     }])
-                    g_s = pd.concat(
+                    m_sum = pd.concat(
                         [
-                            g_s[[dim_c, "Pcs", "Weight", "Avg. Size", "Sold Disc %", "$/Cts", "Sold_Amt", "Cost_Amt", "Cost to Sale Diff %"]],
-                            tot_s,
+                            m_sum[["Month", "Pcs", "Weight", "Avg. Size", "Avg. Disc.", "Sold Price $/Cts", "Sold_Amt", "Cost_Amt", "Cost to Sold Amt. $ Diff."]],
+                            tot_m,
                         ],
                         ignore_index=True,
                     ).rename(columns={"Sold_Amt": "Sold Amount $", "Cost_Amt": "Cost Amount $"})
                     st.markdown(
                         render_styled_report_table(
-                            g_s,
-                            dim_lbl,
-                            sold_fmt,
-                            signed_cols={"Sold Disc %", "Cost to Sale Diff %"},
+                            m_sum,
+                            "1. Monthly Selling Summary",
+                            {
+                                "Pcs": "int",
+                                "Weight": "wt",
+                                "Avg. Size": "wt",
+                                "Avg. Disc.": "pct",
+                                "Sold Price $/Cts": "cur",
+                                "Sold Amount $": "cur",
+                                "Cost Amount $": "cur",
+                                "Cost to Sold Amt. $ Diff.": "pct",
+                            },
+                            signed_cols={"Avg. Disc.", "Cost to Sold Amt. $ Diff."},
                         ),
                         unsafe_allow_html=True,
                     )
 
-    # ==========================================================================
-    # SUB-TAB 5: TOTAL STOCK & REVALUATION (DARK + BLUE PLUS / RED MINUS)
-    # ==========================================================================
-    with sub_tot:
-        if not has_io:
-            st.info("Upload monthly data in Tab 1 to view Total Stock & Revaluation P/L.")
-        else:
-            out_all = df_io_master[df_io_master["Status Type"] == "Outward"].copy()
-            rev_map_all = df_reval_master.groupby("Handler")["PL Amount$"].sum().to_dict() if (not df_reval_master.empty and "PL Amount$" in df_reval_master.columns) else {}
-            exp_total_all = float(df_manual_master["Expense ($)"].sum()) if (not df_manual_master.empty and "Expense ($)" in df_manual_master.columns) else 0.0
+                    sold_fmt = {
+                        "Pcs": "int",
+                        "Weight": "wt",
+                        "Avg. Size": "wt",
+                        "Sold Disc %": "pct",
+                        "$/Cts": "cur",
+                        "Sold Amount $": "cur",
+                        "Cost Amount $": "cur",
+                        "Cost to Sale Diff %": "pct",
+                    }
+                    for dim_lbl, dim_c, ord_list in [
+                        ("2. Shape wise Sold", "Shape", SHAPE_ORDER),
+                        ("3. Size wise Sold", "Size", SIZE_ORDER_GIO),
+                        ("4. Color wise Sold", "Color", COLOR_ORDER),
+                        ("5. Clarity wise Sold", "Clarity", CLARITY_ORDER),
+                    ]:
+                        g_s = s_filt.groupby(dim_c, as_index=False).agg(
+                            Pcs=("Pcs", "sum"),
+                            Weight=("Weight", "sum"),
+                            Sold_Amt=("Sale/Sold Amount $", "sum"),
+                            Cost_Amt=("Cost Amount $", "sum"),
+                            Rap_Total=("Rap Total", "sum"),
+                        )
+                        g_s["Avg. Size"] = np.where(g_s["Pcs"] > 0, g_s["Weight"] / g_s["Pcs"], 0.0)
+                        g_s["Sold Disc %"] = np.where(g_s["Rap_Total"] > 0, (g_s["Sold_Amt"] / g_s["Rap_Total"] - 1.0) * 100.0, 0.0)
+                        g_s["$/Cts"] = np.where(g_s["Weight"] > 0, g_s["Sold_Amt"] / g_s["Weight"], 0.0)
+                        g_s["Cost to Sale Diff %"] = np.where(g_s["Cost_Amt"] > 0, ((g_s["Sold_Amt"] - g_s["Cost_Amt"]) / g_s["Cost_Amt"]) * 100.0, 0.0)
+                        g_s["__o"] = g_s[dim_c].apply(lambda x: ord_list.index(x) if x in ord_list else 999)
+                        g_s = g_s.sort_values("__o").drop(columns="__o").reset_index(drop=True)
 
-            pl_rows = []
-            for h in ordered_h:
-                oh = out_all[out_all["Handler"] == h]
-                pcs = float(oh["Pcs"].sum())
-                wt = float(oh["Weight"].sum())
-                cost = float(oh["Cost Amount $"].sum())
-                sold = float(oh["Sale/Sold Amount $"].sum())
-                pl = sold - cost
-                pl_pct = (pl / cost * 100.0) if cost > 0 else 0.0
-                s_rev = float(rev_map_all.get(h, 0.0))
-                imp_pct = (s_rev / sold * 100.0) if sold > 0 else 0.0
-                pl_comp = pl + s_rev
-                per_pct = (pl_comp / sold * 100.0) if sold > 0 else 0.0
-                if pcs > 0 or abs(s_rev) > 0:
-                    pl_rows.append({
-                        "Handler": h, "Pcs": pcs, "Weight": wt, "Cost Amount $": cost,
-                        "Sold Amount $": sold, "P/L Amount": pl, "P/L %": pl_pct,
-                        "Stock Revaluation $(+/-)": s_rev, "Profit Margin Impact %": imp_pct,
-                        "P/L Comp With S.REV $": pl_comp, "Per(%)": per_pct,
-                    })
+                        t_pcs = g_s["Pcs"].sum()
+                        t_wt = g_s["Weight"].sum()
+                        t_sold = g_s["Sold_Amt"].sum()
+                        t_cost = g_s["Cost_Amt"].sum()
+                        t_rap = g_s["Rap_Total"].sum()
 
-            df_tot_pl = pd.DataFrame(pl_rows)
-            if df_tot_pl.empty:
-                st.info("No Outward / Revaluation entries found yet.")
+                        tot_s = pd.DataFrame([{
+                            dim_c: "Grand Total",
+                            "Pcs": t_pcs,
+                            "Weight": t_wt,
+                            "Avg. Size": (t_wt / t_pcs) if t_pcs > 0 else 0.0,
+                            "Sold Disc %": ((t_sold / t_rap - 1.0) * 100.0) if t_rap > 0 else 0.0,
+                            "$/Cts": (t_sold / t_wt) if t_wt > 0 else 0.0,
+                            "Sold_Amt": t_sold,
+                            "Cost_Amt": t_cost,
+                            "Cost to Sale Diff %": (((t_sold - t_cost) / t_cost) * 100.0) if t_cost > 0 else 0.0,
+                        }])
+                        g_s = pd.concat(
+                            [
+                                g_s[[dim_c, "Pcs", "Weight", "Avg. Size", "Sold Disc %", "$/Cts", "Sold_Amt", "Cost_Amt", "Cost to Sale Diff %"]],
+                                tot_s,
+                            ],
+                            ignore_index=True,
+                        ).rename(columns={"Sold_Amt": "Sold Amount $", "Cost_Amt": "Cost Amount $"})
+                        st.markdown(
+                            render_styled_report_table(
+                                g_s,
+                                dim_lbl,
+                                sold_fmt,
+                                signed_cols={"Sold Disc %", "Cost to Sale Diff %"},
+                            ),
+                            unsafe_allow_html=True,
+                        )
+
+        # SUB-TAB 5: TOTAL STOCK & REVALUATION
+        elif active_sub == REPORT_SUB_TABS[4]:
+            if not has_io:
+                st.info("Upload monthly data in Tab 1 to view Total Stock & Revaluation P/L.")
             else:
-                gt_cost = df_tot_pl["Cost Amount $"].sum()
-                gt_sold = df_tot_pl["Sold Amount $"].sum()
-                gt_pl = gt_sold - gt_cost
-                gt_rev = df_tot_pl["Stock Revaluation $(+/-)"].sum()
-                gt_comp = gt_pl + gt_rev
-                gt_row = pd.DataFrame([{
-                    "Handler": "Grand Total",
-                    "Pcs": df_tot_pl["Pcs"].sum(),
-                    "Weight": df_tot_pl["Weight"].sum(),
-                    "Cost Amount $": gt_cost,
-                    "Sold Amount $": gt_sold,
-                    "P/L Amount": gt_pl,
-                    "P/L %": (gt_pl / gt_cost * 100.0) if gt_cost > 0 else 0.0,
-                    "Stock Revaluation $(+/-)": gt_rev,
-                    "Profit Margin Impact %": (gt_rev / gt_sold * 100.0) if gt_sold > 0 else 0.0,
-                    "P/L Comp With S.REV $": gt_comp,
-                    "Per(%)": (gt_comp / gt_sold * 100.0) if gt_sold > 0 else 0.0,
-                }])
-                df_tot_pl = pd.concat([df_tot_pl, gt_row], ignore_index=True)
+                out_all = df_io_master[df_io_master["Status Type"] == "Outward"].copy()
+                rev_map_all = df_reval_master.groupby("Handler")["PL Amount$"].sum().to_dict() if (not df_reval_master.empty and "PL Amount$" in df_reval_master.columns) else {}
+                exp_total_all = float(df_manual_master["Expense ($)"].sum()) if (not df_manual_master.empty and "Expense ($)" in df_manual_master.columns) else 0.0
 
-                st.markdown(
-                    render_styled_report_table(
-                        df_tot_pl,
-                        f"LAXMI DIAMOND PVT. LTD. — Total Stock & Revaluation P/L (Updated till {latest_m})",
-                        fmt_map={
-                            "Pcs": "int", "Weight": "wt", "Cost Amount $": "cur",
-                            "Sold Amount $": "cur", "P/L Amount": "cur", "P/L %": "pct",
-                            "Stock Revaluation $(+/-)": "cur", "Profit Margin Impact %": "pct",
-                            "P/L Comp With S.REV $": "cur", "Per(%)": "pct",
-                        },
-                        signed_cols={"P/L Amount", "P/L %", "Stock Revaluation $(+/-)", "Profit Margin Impact %", "P/L Comp With S.REV $", "Per(%)"},
-                    ),
-                    unsafe_allow_html=True,
-                )
+                pl_rows = []
+                for h in ordered_h:
+                    oh = out_all[out_all["Handler"] == h]
+                    pcs = float(oh["Pcs"].sum())
+                    wt = float(oh["Weight"].sum())
+                    cost = float(oh["Cost Amount $"].sum())
+                    sold = float(oh["Sale/Sold Amount $"].sum())
+                    pl = sold - cost
+                    pl_pct = (pl / cost * 100.0) if cost > 0 else 0.0
+                    s_rev = float(rev_map_all.get(h, 0.0))
+                    imp_pct = (s_rev / sold * 100.0) if sold > 0 else 0.0
+                    pl_comp = pl + s_rev
+                    per_pct = (pl_comp / sold * 100.0) if sold > 0 else 0.0
+                    if pcs > 0 or abs(s_rev) > 0:
+                        pl_rows.append({
+                            "Handler": h, "Pcs": pcs, "Weight": wt, "Cost Amount $": cost,
+                            "Sold Amount $": sold, "P/L Amount": pl, "P/L %": pl_pct,
+                            "Stock Revaluation $(+/-)": s_rev, "Profit Margin Impact %": imp_pct,
+                            "P/L Comp With S.REV $": pl_comp, "Per(%)": per_pct,
+                        })
 
-                net_final = gt_comp - exp_total_all
-                k1, k2, k3 = st.columns(3)
-                k1.metric("P/L Comp With S.REV $", f"$ {gt_comp:,.2f}")
-                k2.metric("Total Expenses", f"$ {exp_total_all:,.2f}")
-                k3.metric("Net Profit / Loss Amount", f"$ {net_final:,.2f}")
-
-                tot_pl_xlsx = generate_total_rev_pl_excel(df_tot_pl, exp_total_all, f"Updated till {latest_m}")
-                st.download_button(
-                    label="⬇️ Download TOTAL STOCK.REVALUATION (.xlsx with Live Formulas)",
-                    data=tot_pl_xlsx,
-                    file_name=f"Total_Stock_Revaluation_{latest_m.replace(chr(39), '')}.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    type="primary",
-                    key="dl_tot_rev_pl_xlsx",
-                )
-
-    # ==========================================================================
-    # SUB-TAB 6: FULL PIVOT WORKBOOK (.XLSX) + FORMULA LEDGER EXPORT (LOOP-FREE & FAST)
-    # ==========================================================================
-    with sub_wb:
-        st.caption(
-            "Injects exact 37-col Stock, 23-col Movement, 26-col Revaluation & 25-col Weight Loss into Master Template, "
-            "auto-fixes Sold Fancy-shape formulas, and sets Refresh-On-Load for all 18 Pivots & 3 Slicers."
-        )
-
-        if has_io:
-            formula_xlsx = generate_multi_month_ledger_excel(ordered_months, per_month_dfs, ordered_h)
-            st.download_button(
-                label=f"📐 Download Formula Ledger Excel ({', '.join(ordered_months)}).xlsx (Live Formulas)",
-                data=formula_xlsx,
-                file_name=f"Ledger_Formulas_Updated_till_{latest_m.replace(chr(39), '')}.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                use_container_width=True,
-                key="dl_formula_ledger_reports_tab",
-            )
-
-        st.divider()
-        active_template = find_master_template()
-
-        if active_template:
-            st.success(
-                f"✅ **Template Ready:** `{active_template}` ({file_mb(active_template)})\n\n"
-                f"✅ **App Merged Data Auto-Fetched:** `{len(df_io_master):,}` Inward/Outward rows | "
-                f"`{len(df_stock_master):,}` Current Stock rows | "
-                f"`{len(df_reval_master):,}` Revaluation rows | `{len(df_wl_master):,}` Weight Loss rows"
-            )
-
-            if st.button("⚡ Generate Full Pivot Workbook (.xlsx)", type="primary", use_container_width=True, key="btn_gen_pivot_wb"):
-                if df_io_master.empty and df_stock_master.empty:
-                    st.warning("Please upload and merge data in Tab 1 first.")
+                df_tot_pl = pd.DataFrame(pl_rows)
+                if df_tot_pl.empty:
+                    st.info("No Outward / Revaluation entries found yet.")
                 else:
-                    with st.spinner("Fast vectorized injection into Master Pivot Template..."):
-                        try:
-                            full_xlsx = inject_into_master_template(
-                                active_template, df_io_master, df_stock_master, df_reval_master, df_wl_master
-                            )
-                            st.session_state["pivot_workbook_bytes"] = full_xlsx
-                            st.success("✅ Done! Click Download below and press Ctrl+Alt+F5 in Excel to refresh all 18 Pivots & 3 Slicers.")
-                        except Exception as e:
-                            st.error(f"Export error: {e}")
+                    gt_cost = df_tot_pl["Cost Amount $"].sum()
+                    gt_sold = df_tot_pl["Sold Amount $"].sum()
+                    gt_pl = gt_sold - gt_cost
+                    gt_rev = df_tot_pl["Stock Revaluation $(+/-)"].sum()
+                    gt_comp = gt_pl + gt_rev
+                    gt_row = pd.DataFrame([{
+                        "Handler": "Grand Total",
+                        "Pcs": df_tot_pl["Pcs"].sum(),
+                        "Weight": df_tot_pl["Weight"].sum(),
+                        "Cost Amount $": gt_cost,
+                        "Sold Amount $": gt_sold,
+                        "P/L Amount": gt_pl,
+                        "P/L %": (gt_pl / gt_cost * 100.0) if gt_cost > 0 else 0.0,
+                        "Stock Revaluation $(+/-)": gt_rev,
+                        "Profit Margin Impact %": (gt_rev / gt_sold * 100.0) if gt_sold > 0 else 0.0,
+                        "P/L Comp With S.REV $": gt_comp,
+                        "Per(%)": (gt_comp / gt_sold * 100.0) if gt_sold > 0 else 0.0,
+                    }])
+                    df_tot_pl = pd.concat([df_tot_pl, gt_row], ignore_index=True)
 
-            if "pivot_workbook_bytes" in st.session_state:
-                st.download_button(
-                    label=f"⬇️ Download Full Pivot Workbook — Surat Handlers ({selected_month}).xlsx",
-                    data=st.session_state["pivot_workbook_bytes"],
-                    file_name=f"Surat_Handlers_Pivot_Analysis_{selected_month.replace(chr(39), '')}.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    type="primary",
-                    use_container_width=True,
-                    key="dl_pivot_workbook",
-                )
-        else:
-            st.warning(
-                "Master Template not found yet. Upload your `.xlsx` file ONCE below — it will auto-sync to your Permanent Cloud DB!"
+                    st.markdown(
+                        render_styled_report_table(
+                            df_tot_pl,
+                            f"LAXMI DIAMOND PVT. LTD. — Total Stock & Revaluation P/L (Updated till {latest_m})",
+                            fmt_map={
+                                "Pcs": "int", "Weight": "wt", "Cost Amount $": "cur",
+                                "Sold Amount $": "cur", "P/L Amount": "cur", "P/L %": "pct",
+                                "Stock Revaluation $(+/-)": "cur", "Profit Margin Impact %": "pct",
+                                "P/L Comp With S.REV $": "cur", "Per(%)": "pct",
+                            },
+                            signed_cols={"P/L Amount", "P/L %", "Stock Revaluation $(+/-)", "Profit Margin Impact %", "P/L Comp With S.REV $", "Per(%)"},
+                        ),
+                        unsafe_allow_html=True,
+                    )
+
+                    net_final = gt_comp - exp_total_all
+                    k1, k2, k3 = st.columns(3)
+                    k1.metric("P/L Comp With S.REV $", f"$ {gt_comp:,.2f}")
+                    k2.metric("Total Expenses", f"$ {exp_total_all:,.2f}")
+                    k3.metric("Net Profit / Loss Amount", f"$ {net_final:,.2f}")
+
+                    tot_pl_xlsx = generate_total_rev_pl_excel(df_tot_pl, exp_total_all, f"Updated till {latest_m}")
+                    st.download_button(
+                        label="⬇️ Download TOTAL STOCK.REVALUATION (.xlsx with Live Formulas)",
+                        data=tot_pl_xlsx,
+                        file_name=f"Total_Stock_Revaluation_{latest_m.replace(chr(39), '')}.xlsx",
+                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        type="primary",
+                        key="dl_tot_rev_pl_xlsx",
+                    )
+
+        # SUB-TAB 6: FULL PIVOT WORKBOOK (.XLSX) + FORMULA LEDGER EXPORT
+        elif active_sub == REPORT_SUB_TABS[5]:
+            st.caption(
+                "Injects exact 37-col Stock, 23-col Movement, 26-col Revaluation & 25-col Weight Loss into Master Template, "
+                "auto-fixes Sold Fancy-shape formulas, and sets Refresh-On-Load for all 18 Pivots & 3 Slicers."
             )
 
-        with st.expander("🔄 Upload / Replace Master Pivot Template (.xlsx)", expanded=(active_template is None)):
-            tpl_upload = st.file_uploader("Upload Master Excel Template (.xlsx only)", type=["xlsx"], key="tpl_uploader")
-            if tpl_upload is not None:
-                tpl_sig = f"{tpl_upload.name}:{tpl_upload.size}"
-                if st.session_state.get("last_saved_tpl_sig") != tpl_sig:
-                    with st.spinner("Saving Master Template & syncing to Permanent Cloud DB..."):
-                        with open(TEMPLATE_FILE, "wb") as fp:
-                            fp.write(tpl_upload.getvalue())
-                        st.session_state["last_saved_tpl_sig"] = tpl_sig
-                        if _CLOUD_TOKEN and _CLOUD_REPO:
-                            ok, msg = cloud_db_push_file(TEMPLATE_FILE)
-                            if ok:
-                                st.success(f"✅ Master Template saved ({file_mb(TEMPLATE_FILE)}) & synced to Cloud DB!")
+            if has_io:
+                formula_xlsx = generate_multi_month_ledger_excel(ordered_months, per_month_dfs, ordered_h)
+                st.download_button(
+                    label=f"📐 Download Formula Ledger Excel ({', '.join(ordered_months)}).xlsx (Live Formulas)",
+                    data=formula_xlsx,
+                    file_name=f"Ledger_Formulas_Updated_till_{latest_m.replace(chr(39), '')}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    use_container_width=True,
+                    key="dl_formula_ledger_reports_tab",
+                )
+
+            st.divider()
+            active_template = find_master_template()
+
+            if active_template:
+                st.success(
+                    f"✅ **Template Ready:** `{active_template}` ({file_mb(active_template)})\n\n"
+                    f"✅ **App Merged Data Auto-Fetched:** `{len(df_io_master):,}` Inward/Outward rows | "
+                    f"`{len(df_stock_master):,}` Current Stock rows | "
+                    f"`{len(df_reval_master):,}` Revaluation rows | `{len(df_wl_master):,}` Weight Loss rows"
+                )
+
+                if st.button("⚡ Generate Full Pivot Workbook (.xlsx)", type="primary", use_container_width=True, key="btn_gen_pivot_wb"):
+                    if df_io_master.empty and df_stock_master.empty:
+                        st.warning("Please upload and merge data in Tab 1 first.")
+                    else:
+                        with st.spinner("Fast vectorized injection into Master Pivot Template..."):
+                            try:
+                                full_xlsx = inject_into_master_template(
+                                    active_template, df_io_master, df_stock_master, df_reval_master, df_wl_master
+                                )
+                                st.session_state["pivot_workbook_bytes"] = full_xlsx
+                                st.success("✅ Done! Click Download below and press Ctrl+Alt+F5 in Excel to refresh all 18 Pivots & 3 Slicers.")
+                            except Exception as e:
+                                st.error(f"Export error: {e}")
+
+                if "pivot_workbook_bytes" in st.session_state:
+                    st.download_button(
+                        label=f"⬇️ Download Full Pivot Workbook — Surat Handlers ({selected_month}).xlsx",
+                        data=st.session_state["pivot_workbook_bytes"],
+                        file_name=f"Surat_Handlers_Pivot_Analysis_{selected_month.replace(chr(39), '')}.xlsx",
+                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        type="primary",
+                        use_container_width=True,
+                        key="dl_pivot_workbook",
+                    )
+            else:
+                st.warning(
+                    "Master Template not found yet. Upload your `.xlsx` file ONCE below — it will auto-sync to your Permanent Cloud DB!"
+                )
+
+            with st.expander("🔄 Upload / Replace Master Pivot Template (.xlsx)", expanded=(active_template is None)):
+                tpl_upload = st.file_uploader("Upload Master Excel Template (.xlsx only)", type=["xlsx"], key="tpl_uploader")
+                if tpl_upload is not None:
+                    tpl_sig = f"{tpl_upload.name}:{tpl_upload.size}"
+                    if st.session_state.get("last_saved_tpl_sig") != tpl_sig:
+                        with st.spinner("Saving Master Template & syncing to Permanent Cloud DB..."):
+                            with open(TEMPLATE_FILE, "wb") as fp:
+                                fp.write(tpl_upload.getvalue())
+                            st.session_state["last_saved_tpl_sig"] = tpl_sig
+                            if _CLOUD_TOKEN and _CLOUD_REPO:
+                                ok, msg = cloud_db_push_file(TEMPLATE_FILE)
+                                if ok:
+                                    st.success(f"✅ Master Template saved ({file_mb(TEMPLATE_FILE)}) & synced to Cloud DB!")
+                                else:
+                                    st.warning(f"Saved locally ({file_mb(TEMPLATE_FILE)}), Cloud DB sync note: {msg}")
                             else:
-                                st.warning(f"Saved locally ({file_mb(TEMPLATE_FILE)}), Cloud DB sync note: {msg}")
-                        else:
-                            st.success(f"✅ Master Template saved ({file_mb(TEMPLATE_FILE)})!")
-                    st.rerun()
+                                st.success(f"✅ Master Template saved ({file_mb(TEMPLATE_FILE)})!")
+                        st.rerun()
 # ==================== END OF PART 2 ====================
