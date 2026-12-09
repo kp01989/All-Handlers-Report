@@ -1521,6 +1521,7 @@ def build_gio_section(
     include_expense: bool = False,
     filter_handler: str = None,
     filter_month: str = None,
+    hide_empty: bool = False,
 ) -> pd.DataFrame:
     io_sub = df_io.copy()
     stk_sub = df_stock.copy() if df_stock is not None else pd.DataFrame()
@@ -1636,6 +1637,14 @@ def build_gio_section(
         pl_comp = (cs_c - ((op_a + in_a) - out_s)) if cs_c > 0 else 0.0
         exp_a = float(exp_m.get(k, 0)) if include_expense else 0.0
         net_pl = pl_comp - exp_a
+
+        if hide_empty and not any([
+            abs(op_p) > 0, abs(op_w) > 0, abs(op_a) > 0,
+            abs(in_p) > 0, abs(in_w) > 0, abs(in_a) > 0,
+            abs(out_p) > 0, abs(out_w) > 0, abs(out_c) > 0, abs(out_s) > 0,
+            abs(cs_c) > 0, abs(cs_s) > 0, abs(s_rev) > 0, abs(exp_a) > 0,
+        ]):
+            continue
 
         rows.append({
             "Label": k,
@@ -2834,8 +2843,12 @@ with tab_reports:
                 df_io_master, df_stock_master, df_reval_master, df_manual_master,
                 "Size", sizes_present, first_m, days_elapsed,
                 filter_handler=sel_gio_h, filter_month=sel_gio_m,
+                hide_empty=True,
             )
-            st.markdown(render_gio_html(gio_h_size, f"Size — {sel_gio_h} ({sel_gio_m})"), unsafe_allow_html=True)
+            if gio_h_size.empty:
+                st.info(f"No data available for {sel_gio_h} in {sel_gio_m}.")
+            else:
+                st.markdown(render_gio_html(gio_h_size, f"Size — {sel_gio_h} ({sel_gio_m})"), unsafe_allow_html=True)
 
             gio_sections_export = [
                 ("Month", gio_month, True, True),
