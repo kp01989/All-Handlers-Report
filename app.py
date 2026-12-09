@@ -1639,10 +1639,9 @@ def build_gio_section(
             cs_c_m = _agg_map(stk_sub, sc, "Cost Amount $")
             cs_s_m = _agg_map(stk_sub, sc, "Amount $")
         else:
-           cl_op = io_sub[(io_sub["Status Type"] == "Opening") & (io_sub["Cl. Month"] == last_sel_month)]
+            cl_op = io_sub[(io_sub["Status Type"] == "Opening") & (io_sub["Cl. Month"] == last_sel_month)]
             cs_c_m = _agg_map(cl_op, dim_col, "Cost Amount $")
             cs_s_m = _agg_map(cl_op, dim_col, "Sale/Sold Amount $")
-
     rc = rev_col_map.get(dim_type, dim_type)
     if rc == "Colour" and "Colour" not in rev_sub.columns and "Color" in rev_sub.columns:
         rc = "Color"
