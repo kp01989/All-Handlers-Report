@@ -3190,4 +3190,53 @@ with tab_reports:
                 f"✅ **Template Ready:** `{active_template}` ({file_mb(active_template)})\n\n"
                 f"✅ **App Merged Data Auto-Fetched:** `{len(df_io_master):,}` Inward/Outward rows | "
                 f"`{len(df_stock_master):,}` Current Stock rows | "
-                f"`{len(df_reval_master):,}` Revaluation rows | `{len(df_wl_master):,}` Weight Loss
+                f"`{len(df_reval_master):,}` Revaluation rows | `{len(df_wl_master):,}` Weight Loss rows"
+            )
+
+            if st.button("⚡ Generate Full Pivot Workbook (.xlsx)", type="primary", use_container_width=True, key="btn_gen_pivot_wb"):
+                if df_io_master.empty and df_stock_master.empty:
+                    st.warning("Please upload and merge data in Tab 1 first.")
+                else:
+                    with st.spinner("Fast vectorized injection into Master Pivot Template..."):
+                        try:
+                            full_xlsx = inject_into_master_template(
+                                active_template, df_io_master, df_stock_master, df_reval_master, df_wl_master
+                            )
+                            st.session_state["pivot_workbook_bytes"] = full_xlsx
+                            st.success("✅ Done! Click Download below and press Ctrl+Alt+F5 in Excel to refresh all 18 Pivots & 3 Slicers.")
+                        except Exception as e:
+                            st.error(f"Export error: {e}")
+
+            if "pivot_workbook_bytes" in st.session_state:
+                st.download_button(
+                    label=f"⬇️ Download Full Pivot Workbook — Surat Handlers ({selected_month}).xlsx",
+                    data=st.session_state["pivot_workbook_bytes"],
+                    file_name=f"Surat_Handlers_Pivot_Analysis_{selected_month.replace(chr(39), '')}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    type="primary",
+                    use_container_width=True,
+                    key="dl_pivot_workbook",
+                )
+        else:
+            st.warning(
+                "Master Template not found yet. Upload your `.xlsx` file ONCE below — it will auto-sync to your Permanent Cloud DB!"
+            )
+
+        with st.expander("🔄 Upload / Replace Master Pivot Template (.xlsx)", expanded=(active_template is None)):
+            tpl_upload = st.file_uploader("Upload Master Excel Template (.xlsx only)", type=["xlsx"], key="tpl_uploader")
+            if tpl_upload is not None:
+                tpl_sig = f"{tpl_upload.name}:{tpl_upload.size}"
+                if st.session_state.get("last_saved_tpl_sig") != tpl_sig:
+                    with st.spinner("Saving Master Template & syncing to Permanent Cloud DB..."):
+                        with open(TEMPLATE_FILE, "wb") as fp:
+                            fp.write(tpl_upload.getvalue())
+                        st.session_state["last_saved_tpl_sig"] = tpl_sig
+                        if _CLOUD_TOKEN and _CLOUD_REPO:
+                            ok, msg = cloud_db_push_file(TEMPLATE_FILE)
+                            if ok:
+                                st.success(f"✅ Master Template saved ({file_mb(TEMPLATE_FILE)}) & synced to Cloud DB!")
+                            else:
+                                st.warning(f"Saved locally ({file_mb(TEMPLATE_FILE)}), Cloud DB sync note: {msg}")
+                        else:
+                            st.success(f"✅ Master Template saved ({file_mb(TEMPLATE_FILE)})!")
+                    st.rerun()
