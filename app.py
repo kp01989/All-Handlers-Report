@@ -1259,7 +1259,23 @@ def _append_total_row(df_res: pd.DataFrame, total_label: str = "Total") -> pd.Da
 
 def build_all_months_ledgers(df_io, df_reval, df_wl, df_manual, handlers_order, df_stock=None):
     present_months = df_io["Month"].dropna().astype(str).unique().tolist()
-    ordered_months = [m for m in MONTHS_LIST if m in present_months] + [m for m in present_months if m not in MONTHS_LIST]
+    ordered_all = [m for m in MONTHS_LIST if m in present_months] + [m for m in present_months if m not in MONTHS_LIST]
+
+    active_set = set()
+    if not df_io.empty and "Status" in df_io.columns:
+        non_op = df_io[df_io["Status"].astype(str).str.strip() != "Opening"]
+        active_set.update(non_op["Month"].dropna().astype(str).unique().tolist())
+    if df_reval is not None and not df_reval.empty and "Month" in df_reval.columns:
+        active_set.update(df_reval["Month"].dropna().astype(str).unique().tolist())
+    if df_wl is not None and not df_wl.empty and "Month" in df_wl.columns:
+        active_set.update(df_wl["Month"].dropna().astype(str).unique().tolist())
+    if df_manual is not None and not df_manual.empty and "Month" in df_manual.columns:
+        man_nz = df_manual[(clean_numeric(df_manual["Expense ($)"]).abs() > 0) | (clean_numeric(df_manual["Interest ($)"]).abs() > 0)]
+        active_set.update(man_nz["Month"].dropna().astype(str).unique().tolist())
+
+    ordered_months = [m for m in ordered_all if m in active_set]
+    if not ordered_months:
+        ordered_months = ordered_all
 
     per_month_dfs = {}
     for m in ordered_months:
