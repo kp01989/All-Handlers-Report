@@ -205,7 +205,19 @@ STOCK_FILE = os.path.join(DATA_DIR, "stock.parquet")
 REVAL_FILE = os.path.join(DATA_DIR, "revaluation.parquet")
 WL_FILE = os.path.join(DATA_DIR, "weight_loss.parquet")
 MANUAL_FILE = os.path.join(DATA_DIR, "manual_expense_interest.parquet")
+LOG_FILE = os.path.join(DATA_DIR, "upload_logs.parquet")
 TEMPLATE_FILE = os.path.join(DATA_DIR, "master_template.xlsx")
+
+UPLOAD_LOG_COLS = [
+    "Upload Date & Time",
+    "Month",
+    "Category",
+    "File Name",
+    "Rows",
+    "Weight (Cts)",
+    "Amount ($)",
+    "Mode",
+]
 
 PARQUET_SNAPSHOT_FILES = [
     "inward_outward.parquet",
@@ -213,7 +225,30 @@ PARQUET_SNAPSHOT_FILES = [
     "revaluation.parquet",
     "weight_loss.parquet",
     "manual_expense_interest.parquet",
+    "upload_logs.parquet",
 ]
+
+
+def _now_ist_str() -> str:
+    from datetime import datetime, timezone, timedelta
+    return datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime("%d-%b-%Y %I:%M %p")
+
+
+def append_upload_logs(df_logs: pd.DataFrame, entries: list) -> pd.DataFrame:
+    if not entries:
+        return df_logs
+    new_df = pd.DataFrame(entries)
+    for col in UPLOAD_LOG_COLS:
+        if col not in new_df.columns:
+            new_df[col] = 0 if col in ("Rows", "Weight (Cts)", "Amount ($)") else ""
+    new_df = new_df[UPLOAD_LOG_COLS]
+    if df_logs is None or df_logs.empty:
+        return new_df.reset_index(drop=True)
+    base = df_logs.copy()
+    for col in UPLOAD_LOG_COLS:
+        if col not in base.columns:
+            base[col] = 0 if col in ("Rows", "Weight (Cts)", "Amount ($)") else ""
+    return pd.concat([base[UPLOAD_LOG_COLS], new_df], ignore_index=True)
 CLOUD_SYNC_FILES = PARQUET_SNAPSHOT_FILES + ["master_template.xlsx"]
 
 GITHUB_REPO_RAW_BASE = "https://raw.githubusercontent.com/kp01989/All-Handlers-Report/main"
@@ -2554,6 +2589,7 @@ df_io_master = load_parquet(IO_FILE)
 df_stock_master = load_parquet(STOCK_FILE)
 df_reval_master = load_parquet(REVAL_FILE)
 df_wl_master = load_parquet(WL_FILE)
+df_upload_logs = load_parquet(LOG_FILE)
 df_manual_master = load_parquet(MANUAL_FILE)
 
 df_io_master = normalize_master_colors(df_io_master, "Color")
@@ -2707,8 +2743,11 @@ with scroll_box:
 
         if process_clicked:
             new_io_frames = []
+            new_log_entries = []
             logs = []
             sync_warnings = []
+            mode_lbl = "Replace" if replace_mode else "Append"
+            upload_ts = _now_ist_str()
             next_idx = MONTHS_LIST.index(selected_month) + 1
             next_month = MONTHS_LIST[next_idx] if next_idx < len(MONTHS_LIST) else f"Next_{selected_month}"
 
@@ -2717,36 +2756,78 @@ with scroll_box:
                     for f in f_opening:
                         df_p = parse_opening_closing(f, selected_month, selected_cl_month, status="Opening")
                         new_io_frames.append(df_p)
+                        new_log_entries.append({
+                            "Upload Date & Time": upload_ts, "Month": selected_month, "Category": "Opening Stock",
+                            "File Name": f["name"], "Rows": int(len(df_p)),
+                            "Weight (Cts)": round(float(df_p["Weight"].sum()), 2),
+                            "Amount ($)": round(float(df_p["Cost Amount $"].sum()), 2), "Mode": mode_lbl,
+                        })
                         logs.append(f"✅ Opening Stock ({f['name']}): {len(df_p):,} rows")
 
                     for f in f_closing:
                         df_p = parse_opening_closing(f, next_month, selected_month, status="Opening")
                         new_io_frames.append(df_p)
+                        new_log_entries.append({
+                            "Upload Date & Time": upload_ts, "Month": selected_month, "Category": "Closing Stock",
+                            "File Name": f["name"], "Rows": int(len(df_p)),
+                            "Weight (Cts)": round(float(df_p["Weight"].sum()), 2),
+                            "Amount ($)": round(float(df_p["Cost Amount $"].sum()), 2), "Mode": mode_lbl,
+                        })
                         logs.append(f"✅ Closing Stock ({f['name']}): {len(df_p):,} rows (Linked as {selected_month} Closing & {next_month} Opening)")
 
                     for f in f_inward:
                         df_p = parse_inward(f, selected_month, selected_cl_month)
                         new_io_frames.append(df_p)
+                        new_log_entries.append({
+                            "Upload Date & Time": upload_ts, "Month": selected_month, "Category": "New Inward",
+                            "File Name": f["name"], "Rows": int(len(df_p)),
+                            "Weight (Cts)": round(float(df_p["Weight"].sum()), 2),
+                            "Amount ($)": round(float(df_p["Cost Amount $"].sum()), 2), "Mode": mode_lbl,
+                        })
                         logs.append(f"✅ New Inward ({f['name']}): {len(df_p):,} rows")
 
                     for f in f_sales:
                         df_p = parse_sales(f, selected_month, selected_cl_month)
                         new_io_frames.append(df_p)
+                        new_log_entries.append({
+                            "Upload Date & Time": upload_ts, "Month": selected_month, "Category": "Sales Invoice",
+                            "File Name": f["name"], "Rows": int(len(df_p)),
+                            "Weight (Cts)": round(float(df_p["Weight"].sum()), 2),
+                            "Amount ($)": round(float(df_p["Sale/Sold Amount $"].sum()), 2), "Mode": mode_lbl,
+                        })
                         logs.append(f"✅ Sales Invoice ({f['name']}): {len(df_p):,} rows")
 
                     for f in f_trn_plus:
                         df_p = parse_transfer(f, "Transfer (+)", selected_month, selected_cl_month)
                         new_io_frames.append(df_p)
+                        new_log_entries.append({
+                            "Upload Date & Time": upload_ts, "Month": selected_month, "Category": "Transfer (+)",
+                            "File Name": f["name"], "Rows": int(len(df_p)),
+                            "Weight (Cts)": round(float(df_p["Weight"].sum()), 2),
+                            "Amount ($)": round(float(df_p["Cost Amount $"].sum()), 2), "Mode": mode_lbl,
+                        })
                         logs.append(f"✅ Transfer (+) ({f['name']}): {len(df_p):,} rows")
 
                     for f in f_trn_minus:
                         df_p = parse_transfer(f, "Transfer (-)", selected_month, selected_cl_month)
                         new_io_frames.append(df_p)
+                        new_log_entries.append({
+                            "Upload Date & Time": upload_ts, "Month": selected_month, "Category": "Transfer (-)",
+                            "File Name": f["name"], "Rows": int(len(df_p)),
+                            "Weight (Cts)": round(float(df_p["Weight"].sum()), 2),
+                            "Amount ($)": round(float(df_p["Sale/Sold Amount $"].sum()), 2), "Mode": mode_lbl,
+                        })
                         logs.append(f"✅ Transfer (-) ({f['name']}): {len(df_p):,} rows")
 
                     for f in f_purchase:
                         df_p = parse_purchase(f, selected_month, selected_cl_month)
                         new_io_frames.append(df_p)
+                        new_log_entries.append({
+                            "Upload Date & Time": upload_ts, "Month": selected_month, "Category": "Purchase",
+                            "File Name": f["name"], "Rows": int(len(df_p)),
+                            "Weight (Cts)": round(float(df_p["Weight"].sum()), 2),
+                            "Amount ($)": round(float(df_p["Cost Amount $"].sum()), 2), "Mode": mode_lbl,
+                        })
                         logs.append(f"✅ Purchase ({f['name']}): {len(df_p):,} rows")
 
                     if new_io_frames:
@@ -2761,7 +2842,16 @@ with scroll_box:
                             sync_warnings.append(f"Inward/Outward Cloud Sync: {msg}")
 
                     if f_curr_stock:
-                        stk_frames = [parse_current_stock(f, selected_month) for f in f_curr_stock]
+                        stk_frames = []
+                        for f in f_curr_stock:
+                            df_p = parse_current_stock(f, selected_month)
+                            stk_frames.append(df_p)
+                            new_log_entries.append({
+                                "Upload Date & Time": upload_ts, "Month": selected_month, "Category": "Current Stock",
+                                "File Name": f["name"], "Rows": int(len(df_p)),
+                                "Weight (Cts)": round(float(df_p["Weight"].sum()), 2),
+                                "Amount ($)": round(float(df_p["Cost Amount $"].sum()), 2), "Mode": "Replace",
+                            })
                         df_stock_master = pd.concat(stk_frames, ignore_index=True)
                         ok, msg = save_parquet(df_stock_master, STOCK_FILE)
                         logs.append(f"✅ Current Stock (37-Col Stock Sheet): {len(df_stock_master):,} rows updated")
@@ -2771,7 +2861,17 @@ with scroll_box:
                             sync_warnings.append(f"Current Stock Cloud Sync: {msg}")
 
                     if f_reval:
-                        reval_frames = [parse_revaluation(f, selected_month) for f in f_reval]
+                        reval_frames = []
+                        for f in f_reval:
+                            df_p = parse_revaluation(f, selected_month)
+                            reval_frames.append(df_p)
+                            new_log_entries.append({
+                                "Upload Date & Time": upload_ts, "Month": selected_month, "Category": "Stock Revaluation",
+                                "File Name": f["name"], "Rows": int(len(df_p)),
+                                "Weight (Cts)": round(float(df_p["Dia. Cts"].sum()), 2) if "Dia. Cts" in df_p.columns else 0.0,
+                                "Amount ($)": round(float(df_p["PL Amount$"].sum()), 2) if "PL Amount$" in df_p.columns else 0.0,
+                                "Mode": mode_lbl,
+                            })
                         reval_batch = pd.concat(reval_frames, ignore_index=True)
                         df_reval_master = upsert_master(
                             df_reval_master, reval_batch, keys=["Month"], replace_matching=replace_mode
@@ -2784,7 +2884,17 @@ with scroll_box:
                             sync_warnings.append(f"Revaluation Cloud Sync: {msg}")
 
                     if f_wl:
-                        wl_frames = [parse_weight_loss(f, selected_month, df_io_master) for f in f_wl]
+                        wl_frames = []
+                        for f in f_wl:
+                            df_p = parse_weight_loss(f, selected_month, df_io_master)
+                            wl_frames.append(df_p)
+                            new_log_entries.append({
+                                "Upload Date & Time": upload_ts, "Month": selected_month, "Category": "Weight Loss",
+                                "File Name": f["name"], "Rows": int(len(df_p)),
+                                "Weight (Cts)": round(float(df_p["Loss Cts."].sum()), 2) if "Loss Cts." in df_p.columns else 0.0,
+                                "Amount ($)": round(float(df_p["New Amt $"].sum()), 2) if "New Amt $" in df_p.columns else 0.0,
+                                "Mode": mode_lbl,
+                            })
                         wl_batch = pd.concat(wl_frames, ignore_index=True)
                         df_wl_master = upsert_master(
                             df_wl_master, wl_batch, keys=["Month"], replace_matching=replace_mode
@@ -2796,6 +2906,10 @@ with scroll_box:
                         elif not ok:
                             sync_warnings.append(f"Weight Loss Cloud Sync: {msg}")
 
+                    if new_log_entries:
+                        df_upload_logs = append_upload_logs(df_upload_logs, new_log_entries)
+                        save_parquet(df_upload_logs, LOG_FILE)
+
                     if logs:
                         for line in logs:
                             st.success(line)
@@ -2805,6 +2919,71 @@ with scroll_box:
                         st.warning("Please attach at least one file before clicking Process.")
                 except Exception as e:
                     st.error(f"Error while processing files: {e}")
+
+        st.divider()
+        st.subheader("📋 Uploaded Files Log (Sr. No. & Date Wise)")
+        if df_upload_logs.empty:
+            st.info("No files logged yet. Upload & process files above — every file will be recorded here automatically.")
+        else:
+            lg_f1, lg_f2, lg_f3 = st.columns([2, 2, 1])
+            with lg_f1:
+                log_months = ["All Months"] + [m for m in MONTHS_LIST if m in df_upload_logs["Month"].unique()] + [
+                    m for m in df_upload_logs["Month"].unique() if m not in MONTHS_LIST
+                ]
+                sel_log_m = st.selectbox("Filter by Month", log_months, index=0, key="log_filter_month")
+            with lg_f2:
+                log_search = st.text_input("Search File Name / Category", value="", placeholder="e.g. Inward, Sales...", key="log_search_txt")
+            with lg_f3:
+                st.write("")
+                st.write("")
+                log_sort_name = st.checkbox("Sort Name Wise", value=False, key="log_sort_name")
+
+            log_view = df_upload_logs.copy()
+            if sel_log_m != "All Months":
+                log_view = log_view[log_view["Month"] == sel_log_m]
+            if log_search.strip():
+                q_s = log_search.strip().lower()
+                log_view = log_view[
+                    log_view["File Name"].astype(str).str.lower().str.contains(q_s, regex=False)
+                    | log_view["Category"].astype(str).str.lower().str.contains(q_s, regex=False)
+                ]
+            if log_sort_name:
+                log_view = log_view.sort_values(["File Name", "Upload Date & Time"], ascending=[True, True])
+
+            log_view = log_view.reset_index(drop=True)
+            log_view.insert(0, "Sr. No.", range(1, len(log_view) + 1))
+
+            st.dataframe(
+                log_view,
+                use_container_width=True,
+                hide_index=True,
+                column_config={
+                    "Sr. No.": st.column_config.NumberColumn("Sr. No.", format="%d", width="small"),
+                    "Upload Date & Time": st.column_config.TextColumn("Upload Date & Time"),
+                    "Month": st.column_config.TextColumn("Month"),
+                    "Category": st.column_config.TextColumn("Category"),
+                    "File Name": st.column_config.TextColumn("File Name", width="large"),
+                    "Rows": st.column_config.NumberColumn("Rows", format="%d"),
+                    "Weight (Cts)": st.column_config.NumberColumn("Weight (Cts)", format="%.2f"),
+                    "Amount ($)": st.column_config.NumberColumn("Amount ($)", format="$ %.2f"),
+                    "Mode": st.column_config.TextColumn("Mode", width="small"),
+                },
+            )
+
+            lc1, lc2 = st.columns([3, 1])
+            with lc1:
+                st.download_button(
+                    "⬇️ Download Upload Log (CSV)",
+                    data=log_view.to_csv(index=False).encode("utf-8"),
+                    file_name=f"Upload_Log_{selected_month.replace(chr(39), '')}.csv",
+                    mime="text/csv",
+                    key="dl_upload_log_csv",
+                )
+            with lc2:
+                if st.button("🗑️ Clear Upload Log", use_container_width=True, key="btn_clear_upload_log"):
+                    df_upload_logs = pd.DataFrame(columns=UPLOAD_LOG_COLS)
+                    save_parquet(df_upload_logs, LOG_FILE)
+                    st.rerun()
 
     # --------------------------------------------------------------------------
     # TAB 2: MANUAL EXPENSE & INTEREST ENTRY (AUTO-SYNCS TO CLOUD DB)
