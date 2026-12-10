@@ -185,9 +185,9 @@ st.markdown(
         background: #25374f !important;
         color: #ffffff !important;
     }
-    .val-pos { color: #89aecb !important; font-weight: 500; }
+    .val-pos { color: #3fa35b !important; font-weight: 600; }
     .val-neg { color: #d48484 !important; font-weight: 500; }
-    table.xl-rpt tr.gt-row td.val-pos { color: #a5c4dd !important; }
+    table.xl-rpt tr.gt-row td.val-pos { color: #5eb876 !important; }
     table.xl-rpt tr.gt-row td.val-neg { color: #e2a0a0 !important; }
     </style>
     """,
@@ -1549,7 +1549,7 @@ def render_excel_ledger_html(df_led: pd.DataFrame, block_title: str, banner_text
     def f_cur(v): return f"$ {v:,.2f}" if abs(v) > 0.004 else "$ -"
     def f_rate(v): return f"$ {v:,.2f}" if abs(v) > 0.004 else ""
     def f_pct(v): return f"{v:,.2f}%"
-    def s_cls(v): return "c-plus" if v > 0.004 else ("c-minus" if v < -0.004 else "c-neu")
+    def s_cls(v): return "c-profit" if v > 0.004 else ("c-minus" if v < -0.004 else "c-neu")
 
     css = """
     <style>
@@ -1600,6 +1600,8 @@ def render_excel_ledger_html(df_led: pd.DataFrame, block_title: str, banner_text
     tr.tot-row td.col-h { background: #25374f !important; color: #f0f4f8 !important; }
     tr.tot-row td.c-plus { color: #a5c4dd !important; }
     tr.tot-row td.c-minus { color: #e2a0a0 !important; }
+    .c-profit { color: #3fa35b !important; font-weight: 600; }
+    tr.tot-row td.c-profit { color: #5eb876 !important; }
     tr.tot-row td.c-neu { color: #ffffff !important; }
     </style>
     """
@@ -2089,7 +2091,7 @@ def render_gio_html(df_gio: pd.DataFrame, dim_title: str, include_expense: bool 
     def f_wt(v): return f"{v:,.2f}"
     def f_cur(v): return f"$ {v:,.2f}" if abs(v) > 0.004 else "$ -"
     def f_num(v): return f"{v:,.2f}" if abs(v) > 0.004 else ""
-    def s_cls(v): return "c-plus" if v > 0.004 else ("c-minus" if v < -0.004 else "c-neu")
+    def s_cls(v): return "c-profit" if v > 0.004 else ("c-minus" if v < -0.004 else "c-neu")
 
     css = """
     <style>
@@ -2123,6 +2125,8 @@ def render_gio_html(df_gio: pd.DataFrame, dim_title: str, include_expense: bool 
     tr.gtot td.col-l { background: #25374f !important; color: #f0f4f8 !important; }
     tr.gtot td.c-plus { color: #a5c4dd !important; }
     tr.gtot td.c-minus { color: #e2a0a0 !important; }
+    table.xl-gio .c-profit { color: #3fa35b !important; font-weight: 600; }
+    table.xl-gio tr.gtot td.c-profit { color: #5eb876 !important; }
     tr.gtot td.c-neu { color: #ffffff !important; }
     </style>
     """
