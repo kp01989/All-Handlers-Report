@@ -2090,7 +2090,7 @@ def render_gio_html(df_gio: pd.DataFrame, dim_title: str, include_expense: bool 
     def f_int(v): return f"{v:,.0f}"
     def f_wt(v): return f"{v:,.2f}"
     def f_cur(v): return f"$ {v:,.2f}" if abs(v) > 0.004 else "$ -"
-    def f_num(v): return f"{v:,.2f}" if abs(v) > 0.004 else ""
+    def f_num(v): return f"{v:,.0f}" if abs(v) > 0.004 else ""
     def s_cls(v): return "c-profit" if v > 0.004 else ("c-minus" if v < -0.004 else "c-neu")
 
     css = """
