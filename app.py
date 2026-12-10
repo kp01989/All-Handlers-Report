@@ -260,7 +260,7 @@ SIZE_ORDER_GIO = [
     "2.00 UP", "2.50 UP", "3.00 UP", "3.50 UP", "4.00 UP", "5.00 UP", "6.00 UP",
     "7.00 UP", "8.00 UP", "9.00 UP", "10.00 UP",
 ]
-COLOR_ORDER = ["D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "Y", "FANCY COLOR"]
+COLOR_ORDER = ["D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "Y", "Fancy Color"]
 CLARITY_ORDER = ["FL", "IF", "VVS1", "VVS2", "VS1", "VS2", "SI1", "SI2", "I1", "I2", "I3"]
 CUT_GROUP_ORDER = ["3EX", "EX", "VG", "GD", "-"]
 FLUO_ORDER = ["NON", "FNT", "MED", "STG", "VST", "-"]
@@ -824,7 +824,39 @@ def finalize_io_dataframe(
     )
     out["Rap Total"] = np.round(out["Weight"] * out["Rap $"], 2)
 
-    return out[MASTER_IO_COLS]
+    return normalize_master_colors(out[MASTER_IO_COLS], "Color")
+
+
+def normalize_master_colors(df: pd.DataFrame, color_col: str = "Color") -> pd.DataFrame:
+    if df.empty or color_col not in df.columns:
+        return df
+    out = df.copy()
+    c = out[color_col].fillna("").astype(str).str.strip()
+    c_up = c.str.upper()
+
+    # Standardize casing ("FANCY COLOR" / "FANCY" -> "Fancy Color")
+    c = pd.Series(
+        np.where(c_up.isin(["FANCY COLOR", "FANCY"]), "Fancy Color", c),
+        index=out.index,
+    ).astype(str).str.strip()
+
+    # 1. If Color is blank/- -> inherit from same Stone ID (Opening/Inward)
+    is_blank = c.str.upper().isin(["", "-", "NAN", "NONE"])
+    if "Stone ID" in out.columns and is_blank.any():
+        known = out.loc[~is_blank, ["Stone ID"]].copy()
+        known["__c"] = c[~is_blank]
+        known_map = known.drop_duplicates(subset=["Stone ID"], keep="last").set_index("Stone ID")["__c"]
+        filled = out.loc[is_blank, "Stone ID"].map(known_map)
+        c.loc[is_blank] = filled.fillna(c.loc[is_blank])
+        is_blank = c.str.upper().isin(["", "-", "NAN", "NONE"])
+
+    # 2. Remaining blank Color under Handler "FANCY COLOR" -> "Fancy Color"
+    if "Handler" in out.columns and is_blank.any():
+        h_fancy = out["Handler"].fillna("").astype(str).str.strip().str.upper().str.contains("FANCY COLOR", regex=False)
+        c = c.mask(is_blank & h_fancy, "Fancy Color")
+
+    out[color_col] = c
+    return out
 
 
 def parse_opening_closing(file, month_label, cl_month_label, status="Opening") -> pd.DataFrame:
@@ -2507,6 +2539,14 @@ df_stock_master = load_parquet(STOCK_FILE)
 df_reval_master = load_parquet(REVAL_FILE)
 df_wl_master = load_parquet(WL_FILE)
 df_manual_master = load_parquet(MANUAL_FILE)
+
+df_io_master = normalize_master_colors(df_io_master, "Color")
+df_stock_master = normalize_master_colors(df_stock_master, "Color")
+if not df_reval_master.empty:
+    if "Colour" in df_reval_master.columns:
+        df_reval_master = normalize_master_colors(df_reval_master, "Colour")
+    elif "Color" in df_reval_master.columns:
+        df_reval_master = normalize_master_colors(df_reval_master, "Color")
 
 st.sidebar.write(f"**Inward/Outward:** {len(df_io_master):,} rows ({file_mb(IO_FILE)})")
 st.sidebar.write(f"**Current Stock:** {len(df_stock_master):,} rows ({file_mb(STOCK_FILE)})")
