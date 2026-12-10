@@ -2817,10 +2817,19 @@ MAIN_TABS = [
     "📤 Monthly Upload & Auto-Merge",
     "✍️ Expense & Interest (Manual)",
     "🔍 Master Data & Audit",
-    "📊 Quick Ledger Preview",
     "📊 Reports & Pivot Export",
 ]
 REPORT_SUB_TABS = [
+    "🔄 Goods In-Out Summary",
+    "💎 Stock Summary",
+    "📉 Revaluation Breakup",
+    "💵 Sold",
+    "💰 Total Stock & Revaluation",
+    "📥 Full Pivot Workbook (.xlsx)",
+    "📒 Ledger",
+]
+REPORT_SUB_DISPLAY_ORDER = [
+    "📒 Ledger",
     "🔄 Goods In-Out Summary",
     "💎 Stock Summary",
     "📉 Revaluation Breakup",
@@ -2832,9 +2841,9 @@ REPORT_SUB_TABS = [
 if st.session_state.get("active_main_tab") not in MAIN_TABS:
     st.session_state["active_main_tab"] = MAIN_TABS[0]
 if st.session_state.get("active_sub_tab") not in REPORT_SUB_TABS:
-    st.session_state["active_sub_tab"] = REPORT_SUB_TABS[0]
+    st.session_state["active_sub_tab"] = REPORT_SUB_DISPLAY_ORDER[0]
 
-# FROZEN TOP BAR: Main 5 Tabs (Always Frozen on All Tabs)
+# FROZEN TOP BAR: Main 4 Tabs (Always Frozen on All Tabs)
 with st.container(key="nav-main-bar"):
     m_cols = st.columns(len(MAIN_TABS))
     for i, t_lbl in enumerate(MAIN_TABS):
@@ -2850,12 +2859,12 @@ with st.container(key="nav-main-bar"):
 
 active_main = st.session_state["active_main_tab"]
 
-# FROZEN REPORTS HEADER + 6 SUB-TABS (Only on Last Tab)
-if active_main == MAIN_TABS[4]:
+# FROZEN REPORTS HEADER + 7 SUB-TABS (Only on Reports Tab)
+if active_main == MAIN_TABS[3]:
     st.markdown('<div class="reports-sticky-hdr">📊 Reports & Pivot Export</div>', unsafe_allow_html=True)
     with st.container(key="nav-sub-bar"):
-        s_cols = st.columns(len(REPORT_SUB_TABS))
-        for i, s_lbl in enumerate(REPORT_SUB_TABS):
+        s_cols = st.columns([0.75, 1.35, 1.0, 1.25, 0.65, 1.5, 1.5])
+        for i, s_lbl in enumerate(REPORT_SUB_DISPLAY_ORDER):
             is_act = st.session_state["active_sub_tab"] == s_lbl
             if s_cols[i].button(
                 s_lbl,
@@ -3438,42 +3447,9 @@ with scroll_box:
                         st.warning("No .parquet files found inside the uploaded .zip.")
 
     # --------------------------------------------------------------------------
-    # TAB 4: DARK MULTI-MONTH LEDGER VIEW & LIVE FORMULA EXPORT
+    # TAB 4: REPORTS & PIVOT EXPORT (LEDGER + ALL 6 REPORT SUB-TABS)
     # --------------------------------------------------------------------------
     elif active_main == MAIN_TABS[3]:
-        if df_io_master.empty:
-            st.info("Upload monthly files to generate the Ledger automatically.")
-        else:
-            present_h = [h for h in df_io_master["Handler"].unique() if str(h).strip()]
-            ordered_h = [h for h in DEFAULT_HANDLERS if h in present_h] + [h for h in sorted(present_h) if h not in DEFAULT_HANDLERS]
-
-            ordered_months, per_month_dfs, df_all_handlers, df_all_months = build_all_months_ledgers(
-                df_io_master, df_reval_master, df_wl_master, df_manual_master,
-                ordered_h, df_stock=df_stock_master
-            )
-
-            for idx, m in enumerate(ordered_months):
-                banner = f"Ledger Updated till {ordered_months[-1]}" if idx == 0 else None
-                st.markdown(render_excel_ledger_html(per_month_dfs[m], m, banner_text=banner), unsafe_allow_html=True)
-
-            if len(ordered_months) > 1:
-                st.markdown(render_excel_ledger_html(df_all_handlers, "All Handlers"), unsafe_allow_html=True)
-                st.markdown(render_excel_ledger_html(df_all_months, "All Months"), unsafe_allow_html=True)
-
-            excel_bytes = generate_multi_month_ledger_excel(ordered_months, per_month_dfs, ordered_h)
-            st.download_button(
-                label=f"⬇️ Download Complete Multi-Month Ledger ({', '.join(ordered_months)}).xlsx (Live Formulas)",
-                data=excel_bytes,
-                file_name=f"Ledger_Updated_till_{ordered_months[-1].replace(chr(39), '')}.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                type="primary",
-                key="dl_ledger_xlsx",
-            )
-
-    # --------------------------------------------------------------------------
-    # TAB 5: REPORTS & PIVOT EXPORT (ONLY ACTIVE SUB-TAB RUNS -> 5x FASTER)
-    # --------------------------------------------------------------------------
-    elif active_main == MAIN_TABS[4]:
         present_h = [h for h in df_io_master["Handler"].unique() if str(h).strip()] if (not df_io_master.empty and "Handler" in df_io_master.columns) else []
         ordered_h = [h for h in DEFAULT_HANDLERS if h in present_h] + [h for h in sorted(present_h) if h not in DEFAULT_HANDLERS]
         has_io = not df_io_master.empty
@@ -3487,8 +3463,31 @@ with scroll_box:
             latest_m = ordered_months[-1]
             days_elapsed = _calc_sales_days(df_io_master)
 
+        # SUB-TAB 0: LEDGER
+        if active_sub == REPORT_SUB_TABS[6]:
+            if not has_io:
+                st.info("Upload monthly files in Tab 1 to generate the Ledger automatically.")
+            else:
+                for idx, m in enumerate(ordered_months):
+                    banner = f"Ledger Updated till {ordered_months[-1]}" if idx == 0 else None
+                    st.markdown(render_excel_ledger_html(per_month_dfs[m], m, banner_text=banner), unsafe_allow_html=True)
+
+                if len(ordered_months) > 1:
+                    st.markdown(render_excel_ledger_html(df_all_handlers, "All Handlers"), unsafe_allow_html=True)
+                    st.markdown(render_excel_ledger_html(df_all_months, "All Months"), unsafe_allow_html=True)
+
+                excel_bytes = generate_multi_month_ledger_excel(ordered_months, per_month_dfs, ordered_h)
+                st.download_button(
+                    label=f"⬇️ Download Complete Multi-Month Ledger ({', '.join(ordered_months)}).xlsx (Live Formulas)",
+                    data=excel_bytes,
+                    file_name=f"Ledger_Updated_till_{ordered_months[-1].replace(chr(39), '')}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    type="primary",
+                    key="dl_ledger_xlsx",
+                )
+
         # SUB-TAB 1: GOODS IN-OUT SUMMARY
-        if active_sub == REPORT_SUB_TABS[0]:
+        elif active_sub == REPORT_SUB_TABS[0]:
             if not has_io:
                 st.info("Upload monthly data in Tab 1 to view Goods In-Out Summary.")
             else:
