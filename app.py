@@ -3968,18 +3968,6 @@ with scroll_box:
                 "auto-fixes Sold Fancy-shape formulas, and sets Refresh-On-Load for all 18 Pivots & 3 Slicers."
             )
 
-            if has_io:
-                formula_xlsx = generate_multi_month_ledger_excel(ordered_months, per_month_dfs, ordered_h)
-                st.download_button(
-                    label=f"📐 Download Formula Ledger Excel ({', '.join(ordered_months)}).xlsx (Live Formulas)",
-                    data=formula_xlsx,
-                    file_name=f"Ledger_Formulas_Updated_till_{latest_m.replace(chr(39), '')}.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    use_container_width=True,
-                    key="dl_formula_ledger_reports_tab",
-                )
-
-            st.divider()
             active_template = find_master_template()
 
             if active_template:
