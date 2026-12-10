@@ -2202,7 +2202,7 @@ def generate_gio_excel_bytes(sections_list: list, days_elapsed: int, latest_mont
         if nf: d["num_format"] = nf
         return wb.add_format(d)
 
-    NI, NW, NN = "#,##0", "#,##0.00", "#,##0.00"
+    NI, NW, NN = "#,##0", "#,##0.00", "#,##0"
     NC = '_($* #,##0.00_);_($* (#,##0.00);_($* "-"??_);_(@_)'
 
     f_ban = wb.add_format({**bf, "font_size": 14, "bold": True, "font_color": "#FFFFFF", "bg_color": "#1F4E78", "align": "center", "valign": "vcenter"})
