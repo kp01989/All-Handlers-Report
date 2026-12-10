@@ -1301,29 +1301,29 @@ def render_excel_ledger_html(df_led: pd.DataFrame, block_title: str, banner_text
         font-size: 15px; font-weight: 700; text-align: center; padding: 7px;
         border-bottom: 1px solid #30363d;
     }
-    .h-plus   { background: #161b22; color: #58a6ff; }
-    .h-plus2  { background: #1c2128; color: #79c0ff; }
-    .h-minus  { background: #161b22; color: #ff6b6b; }
-    .h-minus2 { background: #1c2128; color: #ff8a8a; }
-    .h-neu    { background: #161b22; color: #e6edf3; }
-    .h-neu2   { background: #1c2128; color: #c9d1d9; }
+    .h-plus   { background: #161b22; color: #9ab9d4; }
+    .h-plus2  { background: #1c2128; color: #a7c2d9; }
+    .h-minus  { background: #161b22; color: #d69494; }
+    .h-minus2 { background: #1c2128; color: #dea5a5; }
+    .h-neu    { background: #161b22; color: #d8dee6; }
+    .h-neu2   { background: #1c2128; color: #b8c2ce; }
     table.xl-ledger tbody tr:nth-child(odd) td { background: #0e1117; }
     table.xl-ledger tbody tr:nth-child(even) td { background: #131720; }
     table.xl-ledger tbody tr:hover td { background: #1c2431; }
     table.xl-ledger tbody tr td.col-h { background: #161b22; }
-    .c-plus  { color: #58a6ff !important; font-weight: 600; }
-    .c-minus { color: #ff6b6b !important; font-weight: 600; }
-    .c-neu   { color: #e6edf3 !important; }
+    .c-plus  { color: #89aecb !important; font-weight: 500; }
+    .c-minus { color: #d48484 !important; font-weight: 500; }
+    .c-neu   { color: #d8dee6 !important; }
     tr.tot-row td {
         background: #1f2d40 !important;
-        font-weight: 800 !important;
+        font-weight: 700 !important;
         font-size: 12.5px;
-        border-top: 2px solid #58a6ff !important;
-        border-bottom: 2px solid #58a6ff !important;
+        border-top: 2px solid #4a6b8a !important;
+        border-bottom: 2px solid #4a6b8a !important;
     }
-    tr.tot-row td.col-h { background: #25374f !important; color: #ffffff !important; }
-    tr.tot-row td.c-plus { color: #79c0ff !important; }
-    tr.tot-row td.c-minus { color: #ff7b72 !important; }
+    tr.tot-row td.col-h { background: #25374f !important; color: #f0f4f8 !important; }
+    tr.tot-row td.c-plus { color: #a5c4dd !important; }
+    tr.tot-row td.c-minus { color: #e2a0a0 !important; }
     tr.tot-row td.c-neu { color: #ffffff !important; }
     </style>
     """
@@ -1829,24 +1829,24 @@ def render_gio_html(df_gio: pd.DataFrame, dim_title: str, include_expense: bool 
     table.xl-gio td.col-l, table.xl-gio th.col-l { position: sticky; left: 0; z-index: 3; text-align: left; font-weight: 700; background: #161b22; color: #f0f6fc; border-right: 2px solid #30363d; }
     table.xl-gio th.col-l { background: #1c2431; color: #f0f6fc; z-index: 4; }
     .gio-banner { background: linear-gradient(90deg, #161b22, #1f2937); color: #f0f6fc; font-size: 15px; font-weight: 700; text-align: center; padding: 7px; border-bottom: 1px solid #30363d; }
-    .gh-plus  { background: #161b22; color: #58a6ff; } .gh-plus2  { background: #1c2128; color: #79c0ff; }
-    .gh-minus { background: #161b22; color: #ff6b6b; } .gh-minus2 { background: #1c2128; color: #ff8a8a; }
-    .gh-neu   { background: #161b22; color: #e6edf3; } .gh-neu2   { background: #1c2128; color: #c9d1d9; }
+    .gh-plus  { background: #161b22; color: #9ab9d4; } .gh-plus2  { background: #1c2128; color: #a7c2d9; }
+    .gh-minus { background: #161b22; color: #d69494; } .gh-minus2 { background: #1c2128; color: #dea5a5; }
+    .gh-neu   { background: #161b22; color: #d8dee6; } .gh-neu2   { background: #1c2128; color: #b8c2ce; }
     table.xl-gio tbody tr:nth-child(odd) td { background: #0e1117; }
     table.xl-gio tbody tr:nth-child(even) td { background: #131720; }
     table.xl-gio tbody tr:hover td { background: #1c2431; }
     table.xl-gio tbody tr td.col-l { background: #161b22; }
-    table.xl-gio .c-plus  { color: #58a6ff !important; font-weight: 600; }
-    table.xl-gio .c-minus { color: #ff6b6b !important; font-weight: 600; }
-    table.xl-gio .c-neu   { color: #e6edf3 !important; }
+    table.xl-gio .c-plus  { color: #89aecb !important; font-weight: 500; }
+    table.xl-gio .c-minus { color: #d48484 !important; font-weight: 500; }
+    table.xl-gio .c-neu   { color: #d8dee6 !important; }
     tr.gtot td {
-        font-weight: 800 !important; font-size: 12.5px;
-        border-top: 2px solid #58a6ff !important; border-bottom: 2px solid #58a6ff !important;
+        font-weight: 700 !important; font-size: 12.5px;
+        border-top: 2px solid #4a6b8a !important; border-bottom: 2px solid #4a6b8a !important;
         background: #1f2d40 !important;
     }
-    tr.gtot td.col-l { background: #25374f !important; color: #ffffff !important; }
-    tr.gtot td.c-plus { color: #79c0ff !important; }
-    tr.gtot td.c-minus { color: #ff7b72 !important; }
+    tr.gtot td.col-l { background: #25374f !important; color: #f0f4f8 !important; }
+    tr.gtot td.c-plus { color: #a5c4dd !important; }
+    tr.gtot td.c-minus { color: #e2a0a0 !important; }
     tr.gtot td.c-neu { color: #ffffff !important; }
     </style>
     """
