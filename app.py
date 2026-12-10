@@ -185,10 +185,10 @@ st.markdown(
         background: #25374f !important;
         color: #ffffff !important;
     }
-    .val-pos { color: #58a6ff !important; font-weight: 700; }
-    .val-neg { color: #ff6b6b !important; font-weight: 700; }
-    table.xl-rpt tr.gt-row td.val-pos { color: #79c0ff !important; }
-    table.xl-rpt tr.gt-row td.val-neg { color: #ff7b72 !important; }
+    .val-pos { color: #89aecb !important; font-weight: 500; }
+    .val-neg { color: #d48484 !important; font-weight: 500; }
+    table.xl-rpt tr.gt-row td.val-pos { color: #a5c4dd !important; }
+    table.xl-rpt tr.gt-row td.val-neg { color: #e2a0a0 !important; }
     </style>
     """,
     unsafe_allow_html=True,
