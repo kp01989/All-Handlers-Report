@@ -208,6 +208,9 @@ MANUAL_FILE = os.path.join(DATA_DIR, "manual_expense_interest.parquet")
 LOG_FILE = os.path.join(DATA_DIR, "upload_logs.parquet")
 TEMPLATE_FILE = os.path.join(DATA_DIR, "master_template.xlsx")
 
+RAW_DIR = os.path.join(DATA_DIR, "raw_uploads")
+os.makedirs(RAW_DIR, exist_ok=True)
+
 UPLOAD_LOG_COLS = [
     "Upload Date & Time",
     "Month",
@@ -217,7 +220,122 @@ UPLOAD_LOG_COLS = [
     "Weight (Cts)",
     "Amount ($)",
     "Mode",
+    "Stored File",
 ]
+
+
+def _make_raw_storage_name(month_label: str, category: str, orig_filename: str) -> str:
+    safe_m = re.sub(r"[^A-Za-z0-9_-]+", "", str(month_label))
+    safe_c = str(category).replace("(+)", "Plus").replace("(-)", "Minus")
+    safe_c = re.sub(r"[^A-Za-z0-9_-]+", "_", safe_c).strip("_")
+    safe_f = re.sub(r"[^A-Za-z0-9._-]+", "_", str(orig_filename)).strip("_")
+    return f"{safe_m}__{safe_c}__{safe_f}"
+
+
+def cloud_db_push_raw_file(storage_name: str, raw_bytes: bytes) -> tuple:
+    """Saves original uploaded file locally & backs up to private GitHub Cloud DB (data_store/raw_uploads/)."""
+    local_path = os.path.join(RAW_DIR, storage_name)
+    with open(local_path, "wb") as fp:
+        fp.write(raw_bytes)
+
+    token, repo = _get_cloud_db_config()
+    if not token or not repo:
+        return True, "Saved locally"
+
+    encoded = urllib.parse.quote(f"{DATA_DIR}/raw_uploads/{storage_name}", safe="/")
+    url = f"https://api.github.com/repos/{repo}/contents/{encoded}"
+    headers_base = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "SuratHandlersApp",
+    }
+
+    existing_sha = None
+    try:
+        req_get = urllib.request.Request(url, headers=headers_base)
+        with urllib.request.urlopen(req_get, timeout=15) as resp:
+            meta = json.loads(resp.read().decode("utf-8"))
+            if isinstance(meta, dict):
+                existing_sha = meta.get("sha")
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            return False, f"GitHub API {e.code}"
+    except Exception:
+        pass
+
+    payload = {
+        "message": f"Backup raw upload {storage_name}",
+        "content": base64.b64encode(raw_bytes).decode("ascii"),
+    }
+    if existing_sha:
+        payload["sha"] = existing_sha
+
+    try:
+        req_put = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            method="PUT",
+            headers={**headers_base, "Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req_put, timeout=60) as resp:
+            if resp.status in (200, 201):
+                return True, f"Backed up {storage_name}"
+            return False, f"HTTP {resp.status}"
+    except Exception as e:
+        return False, str(e)
+
+
+def cloud_db_fetch_raw_file(storage_name: str):
+    """Returns original raw file bytes from local cache or fetches on-demand from private GitHub Cloud DB."""
+    if not storage_name or str(storage_name).strip() in ("", "nan", "None"):
+        return None
+    local_path = os.path.join(RAW_DIR, storage_name)
+    if os.path.exists(local_path):
+        with open(local_path, "rb") as fp:
+            return fp.read()
+
+    token, repo = _get_cloud_db_config()
+    if not token or not repo:
+        return None
+
+    encoded = urllib.parse.quote(f"{DATA_DIR}/raw_uploads/{storage_name}", safe="/")
+    url = f"https://api.github.com/repos/{repo}/contents/{encoded}"
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github.raw+json",
+            "User-Agent": "SuratHandlersApp",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=45) as resp:
+            raw = resp.read()
+            if raw:
+                with open(local_path, "wb") as fp:
+                    fp.write(raw)
+                return raw
+    except Exception:
+        return None
+    return None
+
+
+def _log_and_store_raw(f_obj, upload_ts, month_lbl, category, rows, wt, amt, mode_lbl, sync_warnings):
+    storage_name = _make_raw_storage_name(month_lbl, category, f_obj["name"])
+    ok_raw, msg_raw = cloud_db_push_raw_file(storage_name, f_obj["bytes"])
+    if not ok_raw:
+        sync_warnings.append(f"Raw backup ({f_obj['name']}): {msg_raw}")
+    return {
+        "Upload Date & Time": upload_ts,
+        "Month": month_lbl,
+        "Category": category,
+        "File Name": f_obj["name"],
+        "Rows": int(rows),
+        "Weight (Cts)": round(float(wt), 2),
+        "Amount ($)": round(float(amt), 2),
+        "Mode": mode_lbl,
+        "Stored File": storage_name,
+    }
 
 PARQUET_SNAPSHOT_FILES = [
     "inward_outward.parquet",
@@ -2826,83 +2944,69 @@ with scroll_box:
             next_idx = MONTHS_LIST.index(selected_month) + 1
             next_month = MONTHS_LIST[next_idx] if next_idx < len(MONTHS_LIST) else f"Next_{selected_month}"
 
-            with st.spinner("Fast parsing, merging & syncing to Permanent Cloud DB..."):
+            with st.spinner("Fast parsing, merging, backing up originals & syncing to Cloud DB..."):
                 try:
                     for f in f_opening:
                         df_p = parse_opening_closing(f, selected_month, selected_cl_month, status="Opening")
                         new_io_frames.append(df_p)
-                        new_log_entries.append({
-                            "Upload Date & Time": upload_ts, "Month": selected_month, "Category": "Opening Stock",
-                            "File Name": f["name"], "Rows": int(len(df_p)),
-                            "Weight (Cts)": round(float(df_p["Weight"].sum()), 2),
-                            "Amount ($)": round(float(df_p["Cost Amount $"].sum()), 2), "Mode": mode_lbl,
-                        })
+                        new_log_entries.append(_log_and_store_raw(
+                            f, upload_ts, selected_month, "Opening Stock",
+                            len(df_p), df_p["Weight"].sum(), df_p["Cost Amount $"].sum(), mode_lbl, sync_warnings,
+                        ))
                         logs.append(f"✅ Opening Stock ({f['name']}): {len(df_p):,} rows")
 
                     for f in f_closing:
                         df_p = parse_opening_closing(f, next_month, selected_month, status="Opening")
                         new_io_frames.append(df_p)
-                        new_log_entries.append({
-                            "Upload Date & Time": upload_ts, "Month": selected_month, "Category": "Closing Stock",
-                            "File Name": f["name"], "Rows": int(len(df_p)),
-                            "Weight (Cts)": round(float(df_p["Weight"].sum()), 2),
-                            "Amount ($)": round(float(df_p["Cost Amount $"].sum()), 2), "Mode": mode_lbl,
-                        })
+                        new_log_entries.append(_log_and_store_raw(
+                            f, upload_ts, selected_month, "Closing Stock",
+                            len(df_p), df_p["Weight"].sum(), df_p["Cost Amount $"].sum(), mode_lbl, sync_warnings,
+                        ))
                         logs.append(f"✅ Closing Stock ({f['name']}): {len(df_p):,} rows (Linked as {selected_month} Closing & {next_month} Opening)")
 
                     for f in f_inward:
                         df_p = parse_inward(f, selected_month, selected_cl_month)
                         new_io_frames.append(df_p)
-                        new_log_entries.append({
-                            "Upload Date & Time": upload_ts, "Month": selected_month, "Category": "New Inward",
-                            "File Name": f["name"], "Rows": int(len(df_p)),
-                            "Weight (Cts)": round(float(df_p["Weight"].sum()), 2),
-                            "Amount ($)": round(float(df_p["Cost Amount $"].sum()), 2), "Mode": mode_lbl,
-                        })
+                        new_log_entries.append(_log_and_store_raw(
+                            f, upload_ts, selected_month, "New Inward",
+                            len(df_p), df_p["Weight"].sum(), df_p["Cost Amount $"].sum(), mode_lbl, sync_warnings,
+                        ))
                         logs.append(f"✅ New Inward ({f['name']}): {len(df_p):,} rows")
 
                     for f in f_sales:
                         df_p = parse_sales(f, selected_month, selected_cl_month)
                         new_io_frames.append(df_p)
-                        new_log_entries.append({
-                            "Upload Date & Time": upload_ts, "Month": selected_month, "Category": "Sales Invoice",
-                            "File Name": f["name"], "Rows": int(len(df_p)),
-                            "Weight (Cts)": round(float(df_p["Weight"].sum()), 2),
-                            "Amount ($)": round(float(df_p["Sale/Sold Amount $"].sum()), 2), "Mode": mode_lbl,
-                        })
+                        new_log_entries.append(_log_and_store_raw(
+                            f, upload_ts, selected_month, "Sales Invoice",
+                            len(df_p), df_p["Weight"].sum(), df_p["Sale/Sold Amount $"].sum(), mode_lbl, sync_warnings,
+                        ))
                         logs.append(f"✅ Sales Invoice ({f['name']}): {len(df_p):,} rows")
 
                     for f in f_trn_plus:
                         df_p = parse_transfer(f, "Transfer (+)", selected_month, selected_cl_month)
                         new_io_frames.append(df_p)
-                        new_log_entries.append({
-                            "Upload Date & Time": upload_ts, "Month": selected_month, "Category": "Transfer (+)",
-                            "File Name": f["name"], "Rows": int(len(df_p)),
-                            "Weight (Cts)": round(float(df_p["Weight"].sum()), 2),
-                            "Amount ($)": round(float(df_p["Cost Amount $"].sum()), 2), "Mode": mode_lbl,
-                        })
+                        new_log_entries.append(_log_and_store_raw(
+                            f, upload_ts, selected_month, "Transfer (+)",
+                            len(df_p), df_p["Weight"].sum(), df_p["Cost Amount $"].sum(), mode_lbl, sync_warnings,
+                        ))
                         logs.append(f"✅ Transfer (+) ({f['name']}): {len(df_p):,} rows")
 
                     for f in f_trn_minus:
                         df_p = parse_transfer(f, "Transfer (-)", selected_month, selected_cl_month)
                         new_io_frames.append(df_p)
-                        new_log_entries.append({
-                            "Upload Date & Time": upload_ts, "Month": selected_month, "Category": "Transfer (-)",
-                            "File Name": f["name"], "Rows": int(len(df_p)),
-                            "Weight (Cts)": round(float(df_p["Weight"].sum()), 2),
-                            "Amount ($)": round(float(df_p["Sale/Sold Amount $"].sum()), 2), "Mode": mode_lbl,
-                        })
+                        new_log_entries.append(_log_and_store_raw(
+                            f, upload_ts, selected_month, "Transfer (-)",
+                            len(df_p), df_p["Weight"].sum(), df_p["Sale/Sold Amount $"].sum(), mode_lbl, sync_warnings,
+                        ))
                         logs.append(f"✅ Transfer (-) ({f['name']}): {len(df_p):,} rows")
 
                     for f in f_purchase:
                         df_p = parse_purchase(f, selected_month, selected_cl_month)
                         new_io_frames.append(df_p)
-                        new_log_entries.append({
-                            "Upload Date & Time": upload_ts, "Month": selected_month, "Category": "Purchase",
-                            "File Name": f["name"], "Rows": int(len(df_p)),
-                            "Weight (Cts)": round(float(df_p["Weight"].sum()), 2),
-                            "Amount ($)": round(float(df_p["Cost Amount $"].sum()), 2), "Mode": mode_lbl,
-                        })
+                        new_log_entries.append(_log_and_store_raw(
+                            f, upload_ts, selected_month, "Purchase",
+                            len(df_p), df_p["Weight"].sum(), df_p["Cost Amount $"].sum(), mode_lbl, sync_warnings,
+                        ))
                         logs.append(f"✅ Purchase ({f['name']}): {len(df_p):,} rows")
 
                     if new_io_frames:
@@ -2921,12 +3025,10 @@ with scroll_box:
                         for f in f_curr_stock:
                             df_p = parse_current_stock(f, selected_month)
                             stk_frames.append(df_p)
-                            new_log_entries.append({
-                                "Upload Date & Time": upload_ts, "Month": selected_month, "Category": "Current Stock",
-                                "File Name": f["name"], "Rows": int(len(df_p)),
-                                "Weight (Cts)": round(float(df_p["Weight"].sum()), 2),
-                                "Amount ($)": round(float(df_p["Cost Amount $"].sum()), 2), "Mode": "Replace",
-                            })
+                            new_log_entries.append(_log_and_store_raw(
+                                f, upload_ts, selected_month, "Current Stock",
+                                len(df_p), df_p["Weight"].sum(), df_p["Cost Amount $"].sum(), "Replace", sync_warnings,
+                            ))
                         df_stock_master = pd.concat(stk_frames, ignore_index=True)
                         ok, msg = save_parquet(df_stock_master, STOCK_FILE)
                         logs.append(f"✅ Current Stock (37-Col Stock Sheet): {len(df_stock_master):,} rows updated")
@@ -2940,13 +3042,13 @@ with scroll_box:
                         for f in f_reval:
                             df_p = parse_revaluation(f, selected_month)
                             reval_frames.append(df_p)
-                            new_log_entries.append({
-                                "Upload Date & Time": upload_ts, "Month": selected_month, "Category": "Stock Revaluation",
-                                "File Name": f["name"], "Rows": int(len(df_p)),
-                                "Weight (Cts)": round(float(df_p["Dia. Cts"].sum()), 2) if "Dia. Cts" in df_p.columns else 0.0,
-                                "Amount ($)": round(float(df_p["PL Amount$"].sum()), 2) if "PL Amount$" in df_p.columns else 0.0,
-                                "Mode": mode_lbl,
-                            })
+                            new_log_entries.append(_log_and_store_raw(
+                                f, upload_ts, selected_month, "Stock Revaluation",
+                                len(df_p),
+                                df_p["Dia. Cts"].sum() if "Dia. Cts" in df_p.columns else 0.0,
+                                df_p["PL Amount$"].sum() if "PL Amount$" in df_p.columns else 0.0,
+                                mode_lbl, sync_warnings,
+                            ))
                         reval_batch = pd.concat(reval_frames, ignore_index=True)
                         df_reval_master = upsert_master(
                             df_reval_master, reval_batch, keys=["Month"], replace_matching=replace_mode
@@ -2963,13 +3065,13 @@ with scroll_box:
                         for f in f_wl:
                             df_p = parse_weight_loss(f, selected_month, df_io_master)
                             wl_frames.append(df_p)
-                            new_log_entries.append({
-                                "Upload Date & Time": upload_ts, "Month": selected_month, "Category": "Weight Loss",
-                                "File Name": f["name"], "Rows": int(len(df_p)),
-                                "Weight (Cts)": round(float(df_p["Loss Cts."].sum()), 2) if "Loss Cts." in df_p.columns else 0.0,
-                                "Amount ($)": round(float(df_p["New Amt $"].sum()), 2) if "New Amt $" in df_p.columns else 0.0,
-                                "Mode": mode_lbl,
-                            })
+                            new_log_entries.append(_log_and_store_raw(
+                                f, upload_ts, selected_month, "Weight Loss",
+                                len(df_p),
+                                df_p["Loss Cts."].sum() if "Loss Cts." in df_p.columns else 0.0,
+                                df_p["New Amt $"].sum() if "New Amt $" in df_p.columns else 0.0,
+                                mode_lbl, sync_warnings,
+                            ))
                         wl_batch = pd.concat(wl_frames, ignore_index=True)
                         df_wl_master = upsert_master(
                             df_wl_master, wl_batch, keys=["Month"], replace_matching=replace_mode
@@ -3062,6 +3164,87 @@ with scroll_box:
                 matched_months_for_export = log_view["Month"].dropna().astype(str).unique().tolist()
             else:
                 matched_months_for_export = [selected_month]
+
+            if not log_view.empty:
+                st.markdown("##### 📥 Download Original Uploaded File(s)")
+                dl_orig_col1, dl_orig_col2 = st.columns([3, 2])
+                with dl_orig_col1:
+                    file_opts = []
+                    for _, r_lg in log_view.iterrows():
+                        s_key = str(r_lg.get("Stored File", "")).strip()
+                        lbl_opt = f"#{int(r_lg['Sr. No.'])} — {r_lg['File Name']} ({r_lg['Category']} | {r_lg['Month']})"
+                        file_opts.append((lbl_opt, str(r_lg["File Name"]), s_key))
+
+                    sel_idx = st.selectbox(
+                        "Select Original File to Download",
+                        range(len(file_opts)),
+                        format_func=lambda idx: file_opts[idx][0],
+                        key="sel_orig_file_dl",
+                    )
+                    _, sel_orig_fname, sel_store_key = file_opts[sel_idx]
+
+                    if not sel_store_key or sel_store_key in ("nan", "None"):
+                        st.caption("⚠️ Uploaded before Raw File Backup was enabled. Re-upload once to save original file.")
+                    else:
+                        local_raw_path = os.path.join(RAW_DIR, sel_store_key)
+                        if os.path.exists(local_raw_path):
+                            with open(local_raw_path, "rb") as _fp_raw:
+                                _raw_b = _fp_raw.read()
+                            st.download_button(
+                                label=f"⬇️ Download {sel_orig_fname}",
+                                data=_raw_b,
+                                file_name=sel_orig_fname,
+                                mime="application/octet-stream",
+                                type="primary",
+                                use_container_width=True,
+                                key=f"dl_raw_single_{sel_store_key}",
+                            )
+                        else:
+                            if st.button(f"☁️ Fetch {sel_orig_fname} from Cloud DB", use_container_width=True, key=f"fetch_raw_{sel_store_key}"):
+                                with st.spinner(f"Fetching {sel_orig_fname} from Cloud DB..."):
+                                    fetched = cloud_db_fetch_raw_file(sel_store_key)
+                                if fetched:
+                                    st.rerun()
+                                else:
+                                    st.error("Original file not found in Cloud DB.")
+
+                with dl_orig_col2:
+                    st.write("")
+                    st.write("")
+                    if st.button("📦 Prepare All Filtered Original Files (.zip)", use_container_width=True, key="btn_prep_orig_zip"):
+                        z_buf = io.BytesIO()
+                        added_cnt = 0
+                        seen_names = set()
+                        with st.spinner("Collecting original files from Cloud DB..."):
+                            with zipfile.ZipFile(z_buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                                for _, orig_fn, skey in file_opts:
+                                    if not skey or skey in ("nan", "None"):
+                                        continue
+                                    raw_b = cloud_db_fetch_raw_file(skey)
+                                    if raw_b:
+                                        arc_name = orig_fn
+                                        if arc_name in seen_names:
+                                            arc_name = skey
+                                        seen_names.add(arc_name)
+                                        zf.writestr(arc_name, raw_b)
+                                        added_cnt += 1
+                        if added_cnt > 0:
+                            st.session_state["orig_zip_bytes"] = z_buf.getvalue()
+                            st.session_state["orig_zip_name"] = f"Original_Files_{'_'.join(matched_months_for_export).replace(chr(39), '')}.zip"
+                            st.success(f"✅ {added_cnt} original file(s) ready in ZIP!")
+                        else:
+                            st.warning("No raw backups found for these rows yet. Re-upload once to enable original downloads.")
+
+                    if "orig_zip_bytes" in st.session_state:
+                        st.download_button(
+                            label=f"⬇️ Download {st.session_state['orig_zip_name']}",
+                            data=st.session_state["orig_zip_bytes"],
+                            file_name=st.session_state["orig_zip_name"],
+                            mime="application/zip",
+                            type="primary",
+                            use_container_width=True,
+                            key="dl_orig_zip_btn",
+                        )
 
             lc1, lc2 = st.columns([3, 1])
             with lc1:
