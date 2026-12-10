@@ -3743,7 +3743,7 @@ with scroll_box:
                     if not q.empty:
                         per_stone_rate = q["Sale/Sold Amount $"] / q["Weight"].replace(0, np.nan)
                         k1, k2 = st.columns(2)
-                        k1.metric("🔵 Highest Price $/Cts", f"$ {per_stone_rate.max():,.2f}")
+                        k1.metric("🟢 Highest Price $/Cts", f"$ {per_stone_rate.max():,.2f}")
                         k2.metric("🔴 Lowest Price $/Cts", f"$ {per_stone_rate.min():,.2f}")
 
                     st.divider()
