@@ -249,6 +249,81 @@ def append_upload_logs(df_logs: pd.DataFrame, entries: list) -> pd.DataFrame:
         if col not in base.columns:
             base[col] = 0 if col in ("Rows", "Weight (Cts)", "Amount ($)") else ""
     return pd.concat([base[UPLOAD_LOG_COLS], new_df], ignore_index=True)
+
+
+def build_monthly_merged_excel(
+    months_filter: list,
+    df_io: pd.DataFrame,
+    df_stock: pd.DataFrame,
+    df_reval: pd.DataFrame,
+    df_wl: pd.DataFrame,
+    df_manual: pd.DataFrame,
+    df_logs: pd.DataFrame,
+) -> bytes:
+    """Builds a single merged multi-sheet .xlsx workbook for the selected/searched month(s)."""
+    output = io.BytesIO()
+    wb = xlsxwriter.Workbook(output, {"in_memory": True, "nan_inf_to_errors": True})
+
+    hdr_fmt = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 10, "bold": True,
+        "bg_color": "#1F4E78", "font_color": "#FFFFFF", "border": 1, "align": "center",
+    })
+    txt_fmt = wb.add_format({"font_name": "Century Gothic", "font_size": 10, "border": 1})
+    num_fmt = wb.add_format({"font_name": "Century Gothic", "font_size": 10, "border": 1, "num_format": "#,##0.00"})
+    int_fmt = wb.add_format({"font_name": "Century Gothic", "font_size": 10, "border": 1, "num_format": "#,##0"})
+    dt_fmt = wb.add_format({"font_name": "Century Gothic", "font_size": 10, "border": 1, "num_format": "dd-mmm-yyyy"})
+
+    def _filter_by_months(frame):
+        if frame is None or frame.empty:
+            return pd.DataFrame()
+        if not months_filter or "Month" not in frame.columns:
+            return frame.copy()
+        return frame[frame["Month"].astype(str).isin(months_filter)].copy()
+
+    def _write_df_sheet(sheet_name: str, frame: pd.DataFrame):
+        if frame is None or frame.empty:
+            return
+        ws = wb.add_worksheet(sheet_name[:31])
+        ws.freeze_panes(1, 0)
+        work = frame.copy()
+        for ci, col in enumerate(work.columns):
+            ws.write(0, ci, str(col), hdr_fmt)
+            ws.set_column(ci, ci, max(12, min(28, len(str(col)) + 4)))
+
+        int_cols = {"Pcs", "Rows", "Sr. No.", "Age", "Stone Age", "Interest Free Days"}
+        for ri, row in enumerate(work.itertuples(index=False, name=None), start=1):
+            for ci, val in enumerate(row):
+                col_name = str(work.columns[ci])
+                if pd.isna(val):
+                    ws.write(ri, ci, "", txt_fmt)
+                elif isinstance(val, (pd.Timestamp,)):
+                    ws.write_datetime(ri, ci, val.to_pydatetime().replace(tzinfo=None), dt_fmt)
+                elif isinstance(val, (int, np.integer)) or (col_name in int_cols and isinstance(val, (float, np.floating))):
+                    ws.write_number(ri, ci, float(val), int_fmt)
+                elif isinstance(val, (float, np.floating)):
+                    ws.write_number(ri, ci, float(val), num_fmt)
+                else:
+                    s = str(val)
+                    ws.write(ri, ci, "" if s in ("nan", "None", "NaT") else s, txt_fmt)
+
+    m_log = _filter_by_months(df_logs)
+    if not m_log.empty:
+        m_log_disp = m_log.reset_index(drop=True)
+        m_log_disp.insert(0, "Sr. No.", range(1, len(m_log_disp) + 1))
+        _write_df_sheet("Upload Log", m_log_disp)
+
+    _write_df_sheet("Inward & Outward", _filter_by_months(df_io))
+    _write_df_sheet("Current Stock", _filter_by_months(df_stock))
+    _write_df_sheet("Revaluation", _filter_by_months(df_reval))
+    _write_df_sheet("Weight Loss", _filter_by_months(df_wl))
+    _write_df_sheet("Expense & Interest", _filter_by_months(df_manual))
+
+    if not wb.worksheets():
+        ws = wb.add_worksheet("Summary")
+        ws.write(0, 0, "No merged records found for selected month.", txt_fmt)
+
+    wb.close()
+    return output.getvalue()
 CLOUD_SYNC_FILES = PARQUET_SNAPSHOT_FILES + ["master_template.xlsx"]
 
 GITHUB_REPO_RAW_BASE = "https://raw.githubusercontent.com/kp01989/All-Handlers-Report/main"
@@ -2924,15 +2999,21 @@ with scroll_box:
         st.subheader("📋 Uploaded Files Log (Sr. No. & Date Wise)")
         if df_upload_logs.empty:
             st.info("No files logged yet. Upload & process files above — every file will be recorded here automatically.")
+            matched_months_for_export = [selected_month]
         else:
-            lg_f1, lg_f2, lg_f3 = st.columns([2, 2, 1])
+            lg_f1, lg_f2, lg_f3 = st.columns([2, 3, 1])
             with lg_f1:
                 log_months = ["All Months"] + [m for m in MONTHS_LIST if m in df_upload_logs["Month"].unique()] + [
                     m for m in df_upload_logs["Month"].unique() if m not in MONTHS_LIST
                 ]
-                sel_log_m = st.selectbox("Filter by Month", log_months, index=0, key="log_filter_month")
+                sel_log_m = st.selectbox("Month Filter", log_months, index=0, key="log_filter_month")
             with lg_f2:
-                log_search = st.text_input("Search File Name / Category", value="", placeholder="e.g. Inward, Sales...", key="log_search_txt")
+                log_search = st.text_input(
+                    "Search Month / File Name / Category",
+                    value="",
+                    placeholder="e.g. Nov, Nov'2026-27, Sales, Inward...",
+                    key="log_search_txt",
+                )
             with lg_f3:
                 st.write("")
                 st.write("")
@@ -2940,12 +3021,14 @@ with scroll_box:
 
             log_view = df_upload_logs.copy()
             if sel_log_m != "All Months":
-                log_view = log_view[log_view["Month"] == sel_log_m]
+                log_view = log_view[log_view["Month"].astype(str) == sel_log_m]
             if log_search.strip():
                 q_s = log_search.strip().lower()
                 log_view = log_view[
-                    log_view["File Name"].astype(str).str.lower().str.contains(q_s, regex=False)
+                    log_view["Month"].astype(str).str.lower().str.contains(q_s, regex=False)
+                    | log_view["File Name"].astype(str).str.lower().str.contains(q_s, regex=False)
                     | log_view["Category"].astype(str).str.lower().str.contains(q_s, regex=False)
+                    | log_view["Upload Date & Time"].astype(str).str.lower().str.contains(q_s, regex=False)
                 ]
             if log_sort_name:
                 log_view = log_view.sort_values(["File Name", "Upload Date & Time"], ascending=[True, True])
@@ -2953,29 +3036,39 @@ with scroll_box:
             log_view = log_view.reset_index(drop=True)
             log_view.insert(0, "Sr. No.", range(1, len(log_view) + 1))
 
-            st.dataframe(
-                log_view,
-                use_container_width=True,
-                hide_index=True,
-                column_config={
-                    "Sr. No.": st.column_config.NumberColumn("Sr. No.", format="%d", width="small"),
-                    "Upload Date & Time": st.column_config.TextColumn("Upload Date & Time"),
-                    "Month": st.column_config.TextColumn("Month"),
-                    "Category": st.column_config.TextColumn("Category"),
-                    "File Name": st.column_config.TextColumn("File Name", width="large"),
-                    "Rows": st.column_config.NumberColumn("Rows", format="%d"),
-                    "Weight (Cts)": st.column_config.NumberColumn("Weight (Cts)", format="%.2f"),
-                    "Amount ($)": st.column_config.NumberColumn("Amount ($)", format="$ %.2f"),
-                    "Mode": st.column_config.TextColumn("Mode", width="small"),
-                },
-            )
+            if log_view.empty:
+                st.warning("No uploaded files match your search.")
+            else:
+                st.dataframe(
+                    log_view,
+                    use_container_width=True,
+                    hide_index=True,
+                    column_config={
+                        "Sr. No.": st.column_config.NumberColumn("Sr. No.", format="%d", width="small"),
+                        "Upload Date & Time": st.column_config.TextColumn("Upload Date & Time"),
+                        "Month": st.column_config.TextColumn("Month"),
+                        "Category": st.column_config.TextColumn("Category"),
+                        "File Name": st.column_config.TextColumn("File Name", width="large"),
+                        "Rows": st.column_config.NumberColumn("Rows", format="%d"),
+                        "Weight (Cts)": st.column_config.NumberColumn("Weight (Cts)", format="%.2f"),
+                        "Amount ($)": st.column_config.NumberColumn("Amount ($)", format="$ %.2f"),
+                        "Mode": st.column_config.TextColumn("Mode", width="small"),
+                    },
+                )
+
+            if sel_log_m != "All Months":
+                matched_months_for_export = [sel_log_m]
+            elif log_search.strip() and not log_view.empty:
+                matched_months_for_export = log_view["Month"].dropna().astype(str).unique().tolist()
+            else:
+                matched_months_for_export = [selected_month]
 
             lc1, lc2 = st.columns([3, 1])
             with lc1:
                 st.download_button(
-                    "⬇️ Download Upload Log (CSV)",
+                    "⬇️ Download Filtered Upload Log (CSV)",
                     data=log_view.to_csv(index=False).encode("utf-8"),
-                    file_name=f"Upload_Log_{selected_month.replace(chr(39), '')}.csv",
+                    file_name=f"Upload_Log_{'_'.join(matched_months_for_export).replace(chr(39), '')}.csv",
                     mime="text/csv",
                     key="dl_upload_log_csv",
                 )
@@ -2984,6 +3077,34 @@ with scroll_box:
                     df_upload_logs = pd.DataFrame(columns=UPLOAD_LOG_COLS)
                     save_parquet(df_upload_logs, LOG_FILE)
                     st.rerun()
+
+        # Monthly Merged Excel File Download (Auto-linked to Searched/Selected Month)
+        m_tag = ", ".join(matched_months_for_export)
+        m_fname = "_".join(matched_months_for_export).replace("'", "")
+        mc1, mc2 = st.columns([2, 2])
+        with mc1:
+            if st.button(f"📦 Prepare Monthly Merged Excel ({m_tag})", type="primary", use_container_width=True, key="btn_gen_monthly_merge"):
+                with st.spinner(f"Building merged multi-sheet Excel for {m_tag}..."):
+                    st.session_state["monthly_merge_bytes"] = build_monthly_merged_excel(
+                        matched_months_for_export,
+                        df_io_master,
+                        df_stock_master,
+                        df_reval_master,
+                        df_wl_master,
+                        df_manual_master,
+                        df_upload_logs,
+                    )
+                    st.session_state["monthly_merge_fname"] = f"Merged_Master_{m_fname}.xlsx"
+        with mc2:
+            if "monthly_merge_bytes" in st.session_state:
+                st.download_button(
+                    label=f"⬇️ Download {st.session_state['monthly_merge_fname']}",
+                    data=st.session_state["monthly_merge_bytes"],
+                    file_name=st.session_state["monthly_merge_fname"],
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    use_container_width=True,
+                    key="dl_monthly_merge_xlsx",
+                )
 
     # --------------------------------------------------------------------------
     # TAB 2: MANUAL EXPENSE & INTEREST ENTRY (AUTO-SYNCS TO CLOUD DB)
