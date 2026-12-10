@@ -3138,26 +3138,6 @@ with scroll_box:
             log_view = log_view.reset_index(drop=True)
             log_view.insert(0, "Sr. No.", range(1, len(log_view) + 1))
 
-            if log_view.empty:
-                st.warning("No uploaded files match your search.")
-            else:
-                st.dataframe(
-                    log_view,
-                    use_container_width=True,
-                    hide_index=True,
-                    column_config={
-                        "Sr. No.": st.column_config.NumberColumn("Sr. No.", format="%d", width="small"),
-                        "Upload Date & Time": st.column_config.TextColumn("Upload Date & Time"),
-                        "Month": st.column_config.TextColumn("Month"),
-                        "Category": st.column_config.TextColumn("Category"),
-                        "File Name": st.column_config.TextColumn("File Name", width="large"),
-                        "Rows": st.column_config.NumberColumn("Rows", format="%d"),
-                        "Weight (Cts)": st.column_config.NumberColumn("Weight (Cts)", format="%.2f"),
-                        "Amount ($)": st.column_config.NumberColumn("Amount ($)", format="$ %.2f"),
-                        "Mode": st.column_config.TextColumn("Mode", width="small"),
-                    },
-                )
-
             if sel_log_m != "All Months":
                 matched_months_for_export = [sel_log_m]
             elif log_search.strip() and not log_view.empty:
@@ -3165,102 +3145,118 @@ with scroll_box:
             else:
                 matched_months_for_export = [selected_month]
 
-            if not log_view.empty:
-                st.markdown("##### 📥 Download Original Uploaded File(s)")
-                dl_orig_col1, dl_orig_col2 = st.columns([3, 2])
-                with dl_orig_col1:
-                    file_opts = []
-                    for _, r_lg in log_view.iterrows():
-                        s_key = str(r_lg.get("Stored File", "")).strip()
-                        lbl_opt = f"#{int(r_lg['Sr. No.'])} — {r_lg['File Name']} ({r_lg['Category']} | {r_lg['Month']})"
-                        file_opts.append((lbl_opt, str(r_lg["File Name"]), s_key))
-
-                    sel_idx = st.selectbox(
-                        "Select Original File to Download",
-                        range(len(file_opts)),
-                        format_func=lambda idx: file_opts[idx][0],
-                        key="sel_orig_file_dl",
-                    )
-                    _, sel_orig_fname, sel_store_key = file_opts[sel_idx]
-
-                    if not sel_store_key or sel_store_key in ("nan", "None"):
-                        st.caption("⚠️ Uploaded before Raw File Backup was enabled. Re-upload once to save original file.")
-                    else:
-                        local_raw_path = os.path.join(RAW_DIR, sel_store_key)
-                        if os.path.exists(local_raw_path):
-                            with open(local_raw_path, "rb") as _fp_raw:
-                                _raw_b = _fp_raw.read()
-                            st.download_button(
-                                label=f"⬇️ Download {sel_orig_fname}",
-                                data=_raw_b,
-                                file_name=sel_orig_fname,
-                                mime="application/octet-stream",
-                                type="primary",
-                                use_container_width=True,
-                                key=f"dl_raw_single_{sel_store_key}",
-                            )
-                        else:
-                            if st.button(f"☁️ Fetch {sel_orig_fname} from Cloud DB", use_container_width=True, key=f"fetch_raw_{sel_store_key}"):
-                                with st.spinner(f"Fetching {sel_orig_fname} from Cloud DB..."):
-                                    fetched = cloud_db_fetch_raw_file(sel_store_key)
-                                if fetched:
-                                    st.rerun()
-                                else:
-                                    st.error("Original file not found in Cloud DB.")
-
-                with dl_orig_col2:
-                    st.write("")
-                    st.write("")
-                    if st.button("📦 Prepare All Filtered Original Files (.zip)", use_container_width=True, key="btn_prep_orig_zip"):
-                        z_buf = io.BytesIO()
-                        added_cnt = 0
-                        seen_names = set()
-                        with st.spinner("Collecting original files from Cloud DB..."):
-                            with zipfile.ZipFile(z_buf, "w", zipfile.ZIP_DEFLATED) as zf:
-                                for _, orig_fn, skey in file_opts:
-                                    if not skey or skey in ("nan", "None"):
-                                        continue
-                                    raw_b = cloud_db_fetch_raw_file(skey)
-                                    if raw_b:
-                                        arc_name = orig_fn
-                                        if arc_name in seen_names:
-                                            arc_name = skey
-                                        seen_names.add(arc_name)
-                                        zf.writestr(arc_name, raw_b)
-                                        added_cnt += 1
-                        if added_cnt > 0:
-                            st.session_state["orig_zip_bytes"] = z_buf.getvalue()
-                            st.session_state["orig_zip_name"] = f"Original_Files_{'_'.join(matched_months_for_export).replace(chr(39), '')}.zip"
-                            st.success(f"✅ {added_cnt} original file(s) ready in ZIP!")
-                        else:
-                            st.warning("No raw backups found for these rows yet. Re-upload once to enable original downloads.")
-
-                    if "orig_zip_bytes" in st.session_state:
-                        st.download_button(
-                            label=f"⬇️ Download {st.session_state['orig_zip_name']}",
-                            data=st.session_state["orig_zip_bytes"],
-                            file_name=st.session_state["orig_zip_name"],
-                            mime="application/zip",
-                            type="primary",
-                            use_container_width=True,
-                            key="dl_orig_zip_btn",
+            if log_view.empty:
+                st.warning("No uploaded files match your search.")
+            else:
+                col_spec = [0.45, 1.45, 1.0, 1.25, 2.55, 0.7, 0.85, 1.15, 0.55]
+                with st.container(border=True):
+                    hdr_c = st.columns(col_spec)
+                    hdr_labels = ["Sr.", "Upload Date & Time", "Month", "Category", "File Name", "Rows", "Cts", "Amount $", "⬇️"]
+                    for ci, h_lbl in enumerate(hdr_labels):
+                        hdr_c[ci].markdown(
+                            f"<div style='font-size:12px;font-weight:700;color:#9ab9d4;padding:4px 0;border-bottom:1px solid #30363d;'>{h_lbl}</div>",
+                            unsafe_allow_html=True,
                         )
 
-            lc1, lc2 = st.columns([3, 1])
+                    auto_ready_limit = len(log_view) <= 15
+                    ready_skey = st.session_state.get("ready_raw_dl_key", "")
+
+                    for r_idx, r_lg in log_view.iterrows():
+                        rc = st.columns(col_spec, vertical_alignment="center")
+                        sr_no = int(r_lg["Sr. No."])
+                        orig_fn = str(r_lg["File Name"])
+                        s_key = str(r_lg.get("Stored File", "")).strip()
+                        dt_s = str(r_lg["Upload Date & Time"])
+                        m_s = str(r_lg["Month"])
+                        cat_s = str(r_lg["Category"])
+                        rows_v = int(float(r_lg.get("Rows", 0) or 0))
+                        wt_v = float(r_lg.get("Weight (Cts)", 0) or 0)
+                        amt_v = float(r_lg.get("Amount ($)", 0) or 0)
+
+                        rc[0].markdown(f"<span style='font-size:12.5px;color:#c9d1d9;'>{sr_no}</span>", unsafe_allow_html=True)
+                        rc[1].markdown(f"<span style='font-size:12px;color:#c9d1d9;'>{dt_s}</span>", unsafe_allow_html=True)
+                        rc[2].markdown(f"<span style='font-size:12px;color:#c9d1d9;'>{m_s}</span>", unsafe_allow_html=True)
+                        rc[3].markdown(f"<span style='font-size:12px;color:#9ab9d4;'>{cat_s}</span>", unsafe_allow_html=True)
+                        rc[4].markdown(f"<span style='font-size:12.5px;color:#f0f6fc;font-weight:600;'>{escape(orig_fn)}</span>", unsafe_allow_html=True)
+                        rc[5].markdown(f"<span style='font-size:12px;color:#c9d1d9;'>{rows_v:,}</span>", unsafe_allow_html=True)
+                        rc[6].markdown(f"<span style='font-size:12px;color:#c9d1d9;'>{wt_v:,.2f}</span>", unsafe_allow_html=True)
+                        rc[7].markdown(f"<span style='font-size:12px;color:#c9d1d9;'>$ {amt_v:,.2f}</span>", unsafe_allow_html=True)
+
+                        if not s_key or s_key in ("nan", "None"):
+                            rc[8].button("—", key=f"no_dl_{r_idx}", disabled=True, help="Re-upload once to enable download")
+                        else:
+                            local_raw_path = os.path.join(RAW_DIR, s_key)
+                            if os.path.exists(local_raw_path) and (auto_ready_limit or ready_skey == s_key):
+                                with open(local_raw_path, "rb") as _fp_raw:
+                                    _raw_b = _fp_raw.read()
+                                rc[8].download_button(
+                                    label="⬇️",
+                                    data=_raw_b,
+                                    file_name=orig_fn,
+                                    mime="application/octet-stream",
+                                    key=f"row_dl_{r_idx}_{s_key}",
+                                    help=f"Download {orig_fn}",
+                                )
+                            else:
+                                if rc[8].button("⬇️", key=f"row_fetch_{r_idx}_{s_key}", help=f"Fetch & Download {orig_fn}"):
+                                    with st.spinner(f"Fetching {orig_fn}..."):
+                                        fetched = cloud_db_fetch_raw_file(s_key)
+                                    if fetched:
+                                        st.session_state["ready_raw_dl_key"] = s_key
+                                        st.rerun()
+                                    else:
+                                        st.toast(f"Backup not found for {orig_fn}")
+
+            lc1, lc2, lc3 = st.columns([2, 2, 1])
             with lc1:
+                csv_cols = [c for c in log_view.columns if c != "Stored File"]
                 st.download_button(
-                    "⬇️ Download Filtered Upload Log (CSV)",
-                    data=log_view.to_csv(index=False).encode("utf-8"),
+                    "⬇️ Download Upload Log (CSV)",
+                    data=log_view[csv_cols].to_csv(index=False).encode("utf-8"),
                     file_name=f"Upload_Log_{'_'.join(matched_months_for_export).replace(chr(39), '')}.csv",
                     mime="text/csv",
+                    use_container_width=True,
                     key="dl_upload_log_csv",
                 )
             with lc2:
-                if st.button("🗑️ Clear Upload Log", use_container_width=True, key="btn_clear_upload_log"):
+                if not log_view.empty and st.button("📦 All Filtered Original Files (.zip)", use_container_width=True, key="btn_prep_orig_zip"):
+                    z_buf = io.BytesIO()
+                    added_cnt = 0
+                    seen_names = set()
+                    with st.spinner("Collecting original files from Cloud DB..."):
+                        with zipfile.ZipFile(z_buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                            for _, r_lg in log_view.iterrows():
+                                skey = str(r_lg.get("Stored File", "")).strip()
+                                orig_fn = str(r_lg["File Name"])
+                                if not skey or skey in ("nan", "None"):
+                                    continue
+                                raw_b = cloud_db_fetch_raw_file(skey)
+                                if raw_b:
+                                    arc_name = orig_fn if orig_fn not in seen_names else skey
+                                    seen_names.add(arc_name)
+                                    zf.writestr(arc_name, raw_b)
+                                    added_cnt += 1
+                    if added_cnt > 0:
+                        st.session_state["orig_zip_bytes"] = z_buf.getvalue()
+                        st.session_state["orig_zip_name"] = f"Original_Files_{'_'.join(matched_months_for_export).replace(chr(39), '')}.zip"
+                        st.success(f"✅ {added_cnt} file(s) ready in ZIP!")
+                    else:
+                        st.warning("Re-upload files once to enable ZIP backup.")
+                if "orig_zip_bytes" in st.session_state:
+                    st.download_button(
+                        label=f"⬇️ {st.session_state['orig_zip_name']}",
+                        data=st.session_state["orig_zip_bytes"],
+                        file_name=st.session_state["orig_zip_name"],
+                        mime="application/zip",
+                        type="primary",
+                        use_container_width=True,
+                        key="dl_orig_zip_btn",
+                    )
+            with lc3:
+                if st.button("🗑️ Clear Log", use_container_width=True, key="btn_clear_upload_log"):
                     df_upload_logs = pd.DataFrame(columns=UPLOAD_LOG_COLS)
                     save_parquet(df_upload_logs, LOG_FILE)
                     st.rerun()
-
         # Monthly Merged Excel File Download (Auto-linked to Searched/Selected Month)
         m_tag = ", ".join(matched_months_for_export)
         m_fname = "_".join(matched_months_for_export).replace("'", "")
