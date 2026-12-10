@@ -3716,8 +3716,27 @@ with scroll_box:
                         disc = ((amt / rap_t) * 100.0 - 100.0) if rap_t > 0 else 0.0
                         sr_rows[m] = [f"{pcs:,.0f}", f"{cts:,.2f}", f"$ {rate:,.2f}" if rate else "", f"$ {amt:,.2f}", f"{disc:,.2f}%" if rap_t else ""]
 
+                    q_tot = q[q["Month"].isin(ordered_months)]
+                    t_pcs = float(q_tot["Pcs"].sum())
+                    t_cts = float(q_tot["Weight"].sum())
+                    t_amt = float(q_tot["Sale/Sold Amount $"].sum())
+                    t_rap = float(q_tot["Rap Total"].sum())
+                    t_rate = t_amt / t_cts if t_cts > 0 else 0.0
+                    t_disc = ((t_amt / t_rap) * 100.0 - 100.0) if t_rap > 0 else 0.0
+                    sr_rows["Grand Total"] = [
+                        f"{t_pcs:,.0f}",
+                        f"{t_cts:,.2f}",
+                        f"$ {t_rate:,.2f}" if t_rate else "",
+                        f"$ {t_amt:,.2f}",
+                        f"{t_disc:,.2f}%" if t_rap else "",
+                    ]
+
                     st.markdown(
-                        render_styled_report_table(pd.DataFrame(sr_rows), "Search Result wise Monthly Sold Goods"),
+                        render_styled_report_table(
+                            pd.DataFrame(sr_rows),
+                            "Search Result wise Monthly Sold Goods",
+                            highlight_total_col=True,
+                        ),
                         unsafe_allow_html=True,
                     )
 
