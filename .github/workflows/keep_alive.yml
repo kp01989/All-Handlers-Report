@@ -2,7 +2,7 @@ name: Keep Streamlit App Awake
 
 on:
   schedule:
-    # Runs every 6 hours (real browser visit, saves GitHub Actions minutes)
+    # Runs every 2 hours 30 minutes (real browser visit, saves GitHub Actions minutes)
     - cron: '30 */2 * * *'
   workflow_dispatch:
 
