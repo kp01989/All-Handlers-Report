@@ -3624,44 +3624,59 @@ with scroll_box:
                     rev_months = [m for m in MONTHS_LIST if m in rev_df["Month"].unique()] if "Month" in rev_df.columns else []
                     sel_rev_m = render_slicer("Month Slicer", rev_months, "slicer_rev_month", multi=True, cols_per_row=3) if rev_months else []
 
+                shp_col = "Shape" if "Shape" in rev_df.columns else ("Shape Group" if "Shape Group" in rev_df.columns else None)
+                if shp_col:
+                    rev_df[shp_col] = rev_df[shp_col].fillna("").astype(str).str.strip()
+                    rev_shapes = [s for s in SHAPE_ORDER if s in rev_df[shp_col].unique()] + [
+                        s for s in sorted(rev_df[shp_col].unique()) if s not in SHAPE_ORDER and str(s).strip()
+                    ]
+                    sel_rev_s = render_slicer("Shape Slicer", rev_shapes, "slicer_rev_shape", multi=True, cols_per_row=6)
+                else:
+                    sel_rev_s = []
+
                 if sel_rev_h:
                     rev_df = rev_df[rev_df["Handler"].isin(sel_rev_h)]
                 if sel_rev_m and "Month" in rev_df.columns:
                     rev_df = rev_df[rev_df["Month"].isin(sel_rev_m)]
+                if sel_rev_s and shp_col:
+                    rev_df = rev_df[rev_df[shp_col].isin(sel_rev_s)]
 
-                clr_col = "Colour" if "Colour" in rev_df.columns else ("Color" if "Color" in rev_df.columns else None)
-                if clr_col and "Clarity" in rev_df.columns and "PL Amount$" in rev_df.columns:
-                    rev_df["PL Amount$"] = clean_numeric(rev_df["PL Amount$"])
-                    mat = rev_df.pivot_table(index=clr_col, columns="Clarity", values="PL Amount$", aggfunc="sum", fill_value=0.0)
-                    row_ord = [c for c in COLOR_ORDER if c in mat.index] + [c for c in mat.index if c not in COLOR_ORDER]
-                    col_ord = [c for c in CLARITY_ORDER if c in mat.columns] + [c for c in mat.columns if c not in CLARITY_ORDER]
-                    mat = mat.reindex(index=row_ord, columns=col_ord, fill_value=0.0)
-                    mat["Grand Total"] = mat.sum(axis=1)
-                    mat.loc["Grand Total"] = mat.sum(axis=0)
-                    mat_disp = mat.reset_index().rename(columns={clr_col: "Colour"})
-
-                    rev_xlsx = generate_matrix_excel(mat_disp, "Revaluation Breakup", f"Stock Revaluation Breakup — {selected_month}")
-                    st.download_button(
-                        label="⬇️ Download Revaluation Breakup (Colour × Clarity — Live Formulas).xlsx",
-                        data=rev_xlsx,
-                        file_name=f"Revaluation_Breakup_{selected_month.replace(chr(39), '')}.xlsx",
-                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                        type="primary",
-                        key="dl_rev_mat_xlsx",
-                    )
-                    num_cols_mat = [c for c in mat_disp.columns if c != "Colour"]
-                    st.markdown(
-                        render_styled_report_table(
-                            mat_disp,
-                            f"Stock Revaluation Analysis — Colour × Clarity ({selected_month})",
-                            fmt_map={c: "cur" for c in num_cols_mat},
-                            signed_cols=set(num_cols_mat),
-                            highlight_total_col=True,
-                        ),
-                        unsafe_allow_html=True,
-                    )
+                if rev_df.empty:
+                    st.info("No Revaluation records match the selected filters.")
                 else:
-                    st.dataframe(rev_df.head(100), use_container_width=True, hide_index=True)
+                    clr_col = "Colour" if "Colour" in rev_df.columns else ("Color" if "Color" in rev_df.columns else None)
+                    if clr_col and "Clarity" in rev_df.columns and "PL Amount$" in rev_df.columns:
+                        rev_df["PL Amount$"] = clean_numeric(rev_df["PL Amount$"])
+                        mat = rev_df.pivot_table(index=clr_col, columns="Clarity", values="PL Amount$", aggfunc="sum", fill_value=0.0)
+                        row_ord = [c for c in COLOR_ORDER if c in mat.index] + [c for c in mat.index if c not in COLOR_ORDER]
+                        col_ord = [c for c in CLARITY_ORDER if c in mat.columns] + [c for c in mat.columns if c not in CLARITY_ORDER]
+                        mat = mat.reindex(index=row_ord, columns=col_ord, fill_value=0.0)
+                        mat["Grand Total"] = mat.sum(axis=1)
+                        mat.loc["Grand Total"] = mat.sum(axis=0)
+                        mat_disp = mat.reset_index().rename(columns={clr_col: "Colour"})
+
+                        rev_xlsx = generate_matrix_excel(mat_disp, "Revaluation Breakup", f"Stock Revaluation Breakup — {selected_month}")
+                        st.download_button(
+                            label="⬇️ Download Revaluation Breakup (Colour × Clarity — Live Formulas).xlsx",
+                            data=rev_xlsx,
+                            file_name=f"Revaluation_Breakup_{selected_month.replace(chr(39), '')}.xlsx",
+                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            type="primary",
+                            key="dl_rev_mat_xlsx",
+                        )
+                        num_cols_mat = [c for c in mat_disp.columns if c != "Colour"]
+                        st.markdown(
+                            render_styled_report_table(
+                                mat_disp,
+                                f"Stock Revaluation Analysis — Colour × Clarity ({selected_month})",
+                                fmt_map={c: "cur" for c in num_cols_mat},
+                                signed_cols=set(num_cols_mat),
+                                highlight_total_col=True,
+                            ),
+                            unsafe_allow_html=True,
+                        )
+                    else:
+                        st.dataframe(rev_df.head(100), use_container_width=True, hide_index=True)
 
         # SUB-TAB 4: SOLD
         elif active_sub == REPORT_SUB_TABS[3]:
