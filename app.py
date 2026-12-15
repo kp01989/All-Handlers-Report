@@ -505,7 +505,7 @@ def render_styled_report_table(df: pd.DataFrame, title: str, fmt_map: dict = Non
                     disp = f"{fv:,.2f}"
             else:
                 sv = str(val).strip()
-                if first_val == "SALES DISC %" and c != "Metric" and sv:
+                if first_val.upper() in ("SALES DISC %", "AVG. SOLD DISC. %") and c != "Metric" and sv:
                     if sv.startswith("-"):
                         classes.append("val-neg")
                     elif sv not in ("0", "0.00%", ""):
@@ -2641,7 +2641,7 @@ with scroll_box:
                         return [f"{p:,.0f}", f"{c:,.2f}", f"$ {a / c:,.2f}" if c > 0 else "", f"$ {a:,.2f}", f"{((a / rt) * 100.0 - 100.0):,.2f}%" if rt > 0 else ""]
 
                     sr_rows = {
-                        "Metric": ["PCS", "CTS", "$/CTS", "AMOUNT $", "SALES DISC %"],
+                        "Metric": ["PCS", "CTS", "Avg. Price $/Cts", "AMOUNT $", "Avg. Sold Disc. %"],
                         **{m: _sr_col(q[q["Month"] == m]) for m in ordered_months},
                         "Grand Total": _sr_col(q[q["Month"].isin(ordered_months)]),
                     }
