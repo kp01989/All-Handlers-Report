@@ -707,7 +707,7 @@ _CLOUD_BOOT_STATUS = hydrate_from_cloud_db_once(_CLOUD_TOKEN, _CLOUD_REPO)
 # ==============================================================================
 # EXCEL-STYLE CLICKABLE SLICER & DARK REPORT TABLE HTML RENDERER
 # ==============================================================================
-def render_slicer(title: str, options: list, state_key: str, multi: bool = True, cols_per_row: int = 4, default_single=None):
+def render_slicer(title: str, options: list, state_key: str, multi: bool = True, cols_per_row: int = 4, default_single=None, help_map: dict = None):
     clean_opts = [str(o) for o in options if str(o).strip()]
     if not clean_opts:
         return [] if multi else ""
@@ -741,7 +741,8 @@ def render_slicer(title: str, options: list, state_key: str, multi: bool = True,
             for idx, opt in enumerate(chunk):
                 is_active = (opt in selected) if multi else (opt == selected)
                 btn_type = "primary" if is_active else "secondary"
-                if cols[idx].button(opt, key=f"{state_key}__opt_{row_start + idx}", type=btn_type, use_container_width=True):
+                tip = help_map.get(opt) if help_map else None
+                if cols[idx].button(opt, key=f"{state_key}__opt_{row_start + idx}", type=btn_type, help=tip, use_container_width=True):
                     if multi:
                         cur = list(st.session_state[state_key])
                         if opt in cur:
@@ -3637,15 +3638,34 @@ with scroll_box:
                     rev_months = [m for m in MONTHS_LIST if m in rev_df["Month"].unique()] if "Month" in rev_df.columns else []
                     sel_rev_m = render_slicer("Month Slicer", rev_months, "slicer_rev_month", multi=True, cols_per_row=3) if rev_months else []
 
-                shp_col = "Shape" if "Shape" in rev_df.columns else ("Shape Group" if "Shape Group" in rev_df.columns else None)
-                if shp_col:
-                    rev_df[shp_col] = rev_df[shp_col].fillna("").astype(str).str.strip()
-                    rev_shapes = [s for s in SHAPE_ORDER if s in rev_df[shp_col].unique()] + [
-                        s for s in sorted(rev_df[shp_col].unique()) if s not in SHAPE_ORDER and str(s).strip()
-                    ]
-                    sel_rev_s = render_slicer("Shape Slicer", rev_shapes, "slicer_rev_shape", multi=True, cols_per_row=6)
-                else:
-                    sel_rev_s = []
+                r_s3, r_s4 = st.columns([1, 1])
+                with r_s3:
+                    shp_col = "Shape" if "Shape" in rev_df.columns else ("Shape Group" if "Shape Group" in rev_df.columns else None)
+                    if shp_col:
+                        rev_df[shp_col] = rev_df[shp_col].fillna("").astype(str).str.strip()
+                        rev_shapes = [s for s in SHAPE_ORDER if s in rev_df[shp_col].unique()] + [
+                            s for s in sorted(rev_df[shp_col].unique()) if s not in SHAPE_ORDER and str(s).strip()
+                        ]
+                        sel_rev_s = render_slicer("Shape Slicer", rev_shapes, "slicer_rev_shape", multi=True, cols_per_row=4)
+                    else:
+                        sel_rev_s = []
+
+                with r_s4:
+                    sz_col = "Size" if "Size" in rev_df.columns else ("Size Group" if "Size Group" in rev_df.columns else None)
+                    if sz_col is None and "Dia. Cts" in rev_df.columns:
+                        rev_df["Size"] = assign_size_group(rev_df["Dia. Cts"])
+                        sz_col = "Size"
+                    if sz_col:
+                        rev_df[sz_col] = rev_df[sz_col].fillna("").astype(str).str.strip()
+                        if "Dia. Cts" in rev_df.columns and (rev_df[sz_col] == "").any():
+                            blank_sz = rev_df[sz_col] == ""
+                            rev_df.loc[blank_sz, sz_col] = assign_size_group(rev_df.loc[blank_sz, "Dia. Cts"])
+                        rev_sizes = [s for s in SIZE_LABELS if s in rev_df[sz_col].unique()] + [
+                            s for s in sorted(rev_df[sz_col].unique()) if s not in SIZE_LABELS and str(s).strip()
+                        ]
+                        sel_rev_sz = render_slicer("Size Slicer", rev_sizes, "slicer_rev_size", multi=True, cols_per_row=4, help_map=SIZE_RANGE_TIP_MAP)
+                    else:
+                        sel_rev_sz = []
 
                 if sel_rev_h:
                     rev_df = rev_df[rev_df["Handler"].isin(sel_rev_h)]
@@ -3653,10 +3673,8 @@ with scroll_box:
                     rev_df = rev_df[rev_df["Month"].isin(sel_rev_m)]
                 if sel_rev_s and shp_col:
                     rev_df = rev_df[rev_df[shp_col].isin(sel_rev_s)]
-
-                if rev_df.empty:
-                    st.info("No Revaluation records match the selected filters.")
-                else:
+                if sel_rev_sz and sz_col:
+                    rev_df = rev_df[rev_df[sz_col].isin(sel_rev_sz)]
                     clr_col = "Colour" if "Colour" in rev_df.columns else ("Color" if "Color" in rev_df.columns else None)
                     if clr_col and "Clarity" in rev_df.columns and "PL Amount$" in rev_df.columns:
                         rev_df["PL Amount$"] = clean_numeric(rev_df["PL Amount$"])
