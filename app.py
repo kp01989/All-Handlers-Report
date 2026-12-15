@@ -2852,7 +2852,23 @@ def inject_into_master_template(
 st.sidebar.title("💎 Surat Handlers Platform")
 st.sidebar.caption("Fast Auto-Merge, Slicers & Permanent Cloud DB")
 
-selected_month = st.sidebar.selectbox("Select Active Month", MONTHS_LIST, index=0)
+if "sb_month_sel" not in st.session_state:
+    st.session_state["sb_month_sel"] = MONTHS_LIST[0]
+if "up_month_sel" not in st.session_state:
+    st.session_state["up_month_sel"] = st.session_state["sb_month_sel"]
+
+def _sync_month(src_key):
+    val = st.session_state[src_key]
+    st.session_state["sb_month_sel"] = val
+    st.session_state["up_month_sel"] = val
+
+selected_month = st.sidebar.selectbox(
+    "Select Active Month",
+    MONTHS_LIST,
+    key="sb_month_sel",
+    on_change=_sync_month,
+    args=("sb_month_sel",),
+)
 cl_month_default = "Nov'2025-26" if selected_month == "Nov'2026-27" else MONTHS_LIST[max(0, MONTHS_LIST.index(selected_month) - 1)]
 selected_cl_month = st.sidebar.text_input("Closing / Prev Month (Cl. Month)", value=cl_month_default)
 
@@ -2989,7 +3005,18 @@ with scroll_box:
     # TAB 1: MONTHLY UPLOAD & AUTO-MERGE (AUTO-SYNCS TO CLOUD DB)
     # --------------------------------------------------------------------------
     if active_main == MAIN_TABS[0]:
-        st.subheader(f"Upload Monthly Raw Files — {selected_month}")
+        up_h1, up_h2, up_h3 = st.columns([2.5, 1.5, 1.5])
+        up_h1.subheader("📤 Upload Monthly Raw Files")
+        with up_h2:
+            st.selectbox(
+                "Select Upload Month",
+                MONTHS_LIST,
+                key="up_month_sel",
+                on_change=_sync_month,
+                args=("up_month_sel",),
+            )
+        with up_h3:
+            st.text_input("Prev / Cl. Month (Auto)", value=selected_cl_month, disabled=True)
         st.info(
             "Attached files stay remembered even if you refresh the page. "
             "Merged datasets automatically sync to your Permanent Cloud DB so data is never lost on app sleep or reboot."
