@@ -2673,11 +2673,11 @@ with scroll_box:
                         st.info("No Sold records match the selected Handler / Weight filters.")
                     else:
                         brk_specs = [
-                            ("1. Monthly Selling Summary", "Month", MONTHS_LIST, "Avg. Disc.", "Sold Price $/Cts", "Cost to Sold Amt. $ Diff."),
-                            ("2. Shape wise Sold", "Shape", SHAPE_ORDER, "Sold Disc %", "$/Cts", "Cost to Sale Diff %"),
-                            ("3. Size wise Sold", "Size", SIZE_ORDER_GIO, "Sold Disc %", "$/Cts", "Cost to Sale Diff %"),
-                            ("4. Color wise Sold", "Color", COLOR_ORDER, "Sold Disc %", "$/Cts", "Cost to Sale Diff %"),
-                            ("5. Clarity wise Sold", "Clarity", CLARITY_ORDER, "Sold Disc %", "$/Cts", "Cost to Sale Diff %"),
+                            ("1. Monthly Selling Summary", "Month", MONTHS_LIST, "Avg. Sold Disc. %", "Sold Price $/Cts", "Cost to Sold Amt. $ Diff."),
+                            ("2. Shape wise Sold", "Shape", SHAPE_ORDER, "Avg. Sold Disc. %", "$/Cts", "Cost to Sale Diff %"),
+                            ("3. Size wise Sold", "Size", SIZE_ORDER_GIO, "Avg. Sold Disc. %", "$/Cts", "Cost to Sale Diff %"),
+                            ("4. Color wise Sold", "Color", COLOR_ORDER, "Avg. Sold Disc. %", "$/Cts", "Cost to Sale Diff %"),
+                            ("5. Clarity wise Sold", "Clarity", CLARITY_ORDER, "Avg. Sold Disc. %", "$/Cts", "Cost to Sale Diff %"),
                         ]
                         for t_lbl, c_grp, ord_l, d_c, r_c, df_c in brk_specs:
                             df_st = build_sold_breakdown_df(sf, c_grp, ord_l, d_c, r_c, df_c)
