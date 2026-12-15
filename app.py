@@ -2657,8 +2657,8 @@ with scroll_box:
                         hi_m, hi_v = max(monthly_rates, key=lambda x: x[1])
                         lo_m, lo_v = min(monthly_rates, key=lambda x: x[1])
                         k1, k2 = st.columns(2)
-                        k1.metric(f"🟢 Highest Price $/Cts ({hi_m})", f"$ {hi_v:,.2f}")
-                        k2.metric(f"🔴 Lowest Price $/Cts ({lo_m})", f"$ {lo_v:,.2f}")
+                        k1.metric("🟢 Highest Price $/Cts", f"$ {hi_v:,.2f} ({hi_m})")
+                        k2.metric("🔴 Lowest Price $/Cts", f"$ {lo_v:,.2f} ({lo_m})")
 
                     st.divider()
                     sh1, sh2 = st.columns([3, 2])
