@@ -522,6 +522,17 @@ SIZE_LABELS = [
     "0.90 UP", "1.00 UP", "1.50 UP", "2.00 UP", "2.50 UP", "3.00 UP", "3.50 UP",
     "4.00 UP", "5.00 UP", "6.00 UP", "7.00 UP", "8.00 UP", "9.00 UP", "10.00 UP",
 ]
+SIZE_DISPLAY_MAP = {
+    lbl: f"{lbl} ({SIZE_EDGES[i]:.2f}+)"
+    if SIZE_EDGES[i + 1] == float("inf")
+    else f"{lbl} ({SIZE_EDGES[i]:.2f} - {round(SIZE_EDGES[i + 1] - 0.01, 2):.2f})"
+    for i, lbl in enumerate(SIZE_LABELS)
+}
+
+
+def format_size_label(val) -> str:
+    s = str(val).strip()
+    return SIZE_DISPLAY_MAP.get(s, s)
 
 AGE_EDGES = [0, 15, 31, 61, 91, 181, 301, 601, 901, 1201, float("inf")]
 AGE_LABELS = [
@@ -2039,7 +2050,7 @@ def build_gio_section(
             continue
 
         rows.append({
-            "Label": k,
+            "Label": format_size_label(k) if dim_type == "Size" else k,
             "op_p": op_p, "op_w": op_w, "op_a": op_a,
             "in_p": in_p, "in_w": in_w, "in_a": in_a,
             "out_p": out_p, "out_w": out_w, "out_c": out_c, "out_s": out_s, "out_pl": out_pl,
@@ -2343,6 +2354,8 @@ def build_stock_pivot_df(df_stk: pd.DataFrame, group_col: str, custom_order=None
     else:
         g = g.sort_values("Amount", ascending=False)
     g = g[[group_col, "Stones", "Weight", "$/Cts", "Amount"]].rename(columns={"Amount": "Amount $"}).reset_index(drop=True)
+    if group_col == "Size Group":
+        g[group_col] = g[group_col].map(format_size_label)
     tot = pd.DataFrame([{
         group_col: "Grand Total",
         "Stones": g["Stones"].sum(),
@@ -3699,7 +3712,7 @@ with scroll_box:
                     with sr2:
                         sr_cts = st.number_input("Cts *", min_value=0.01, max_value=30.0, value=0.30, step=0.05, key="sr_cts_in")
                         sr_size = assign_size_group(pd.Series([sr_cts])).iloc[0]
-                        st.metric("Auto Size Group", sr_size)
+                        st.metric("Auto Size Group", format_size_label(sr_size))
                     with sr3:
                         sr_color = render_slicer("Color", [c for c in COLOR_ORDER if c in sales_df["Color"].unique()], "sr_color", multi=True, cols_per_row=5)
 
@@ -3861,6 +3874,9 @@ with scroll_box:
                         t_sold = g_s["Sold_Amt"].sum()
                         t_cost = g_s["Cost_Amt"].sum()
                         t_rap = g_s["Rap_Total"].sum()
+
+                        if dim_c == "Size":
+                            g_s[dim_c] = g_s[dim_c].map(format_size_label)
 
                         tot_s = pd.DataFrame([{
                             dim_c: "Grand Total",
