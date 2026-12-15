@@ -2647,10 +2647,18 @@ with scroll_box:
                     }
                     st.markdown(render_styled_report_table(pd.DataFrame(sr_rows), "Search Result wise Monthly Sold Goods", highlight_total_col=True), unsafe_allow_html=True)
                     if not q.empty:
-                        psr = q["Sale/Sold Amount $"] / q["Weight"].replace(0, np.nan)
+                        monthly_rates = []
+                    for m in ordered_months:
+                        qm = q[q["Month"] == m]
+                        c_m = float(qm["Weight"].sum())
+                        if c_m > 0:
+                            monthly_rates.append((m, float(qm["Sale/Sold Amount $"].sum()) / c_m))
+                    if monthly_rates:
+                        hi_m, hi_v = max(monthly_rates, key=lambda x: x[1])
+                        lo_m, lo_v = min(monthly_rates, key=lambda x: x[1])
                         k1, k2 = st.columns(2)
-                        k1.metric("🟢 Highest Price $/Cts", f"$ {psr.max():,.2f}")
-                        k2.metric("🔴 Lowest Price $/Cts", f"$ {psr.min():,.2f}")
+                        k1.metric(f"🟢 Highest Price $/Cts ({hi_m})", f"$ {hi_v:,.2f}")
+                        k2.metric(f"🔴 Lowest Price $/Cts ({lo_m})", f"$ {lo_v:,.2f}")
 
                     st.divider()
                     sh1, sh2 = st.columns([3, 2])
