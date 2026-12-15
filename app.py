@@ -765,6 +765,81 @@ def render_slicer(title: str, options: list, state_key: str, multi: bool = True,
     return st.session_state[state_key]
 
 
+def render_weight_range_filter(state_prefix: str, title: str = "Weight Range (Cts)"):
+    """Flexible Min–Max Weight filter (both inclusive). Leave either or both blank."""
+    k_min, k_max = f"{state_prefix}__min_w", f"{state_prefix}__max_w"
+    cur_min = st.session_state.get(k_min, None)
+    cur_max = st.session_state.get(k_max, None)
+
+    with st.container(border=True):
+        h1, h2 = st.columns([5, 1])
+        with h1:
+            if cur_min is not None and cur_max is not None:
+                badge = f" ({cur_min:.2f} – {cur_max:.2f} Cts)"
+            elif cur_min is not None:
+                badge = f" (≥ {cur_min:.2f} Cts)"
+            elif cur_max is not None:
+                badge = f" (≤ {cur_max:.2f} Cts)"
+            else:
+                badge = " (All)"
+            st.markdown(f'<div class="slicer-hdr">⚖️ {title}{badge}</div>', unsafe_allow_html=True)
+        with h2:
+            if st.button("✖ Clear", key=f"{state_prefix}__wclr", use_container_width=True):
+                st.session_state[k_min] = None
+                st.session_state[k_max] = None
+                st.rerun()
+
+        wc1, wc2 = st.columns(2)
+        min_w = wc1.number_input(
+            "Min. Weight (Cts)",
+            min_value=0.0,
+            max_value=100.0,
+            value=None,
+            step=0.01,
+            format="%.2f",
+            placeholder="e.g. 0.30",
+            key=k_min,
+        )
+        max_w = wc2.number_input(
+            "Max. Weight (Cts)",
+            min_value=0.0,
+            max_value=100.0,
+            value=None,
+            step=0.01,
+            format="%.2f",
+            placeholder="e.g. 0.49",
+            key=k_max,
+        )
+
+    if min_w is not None and max_w is not None and min_w > max_w:
+        st.warning("⚠️ Min. Weight is greater than Max. Weight.")
+    return min_w, max_w
+
+
+def apply_weight_range(df: pd.DataFrame, weight_col: str, min_w, max_w) -> pd.DataFrame:
+    if df is None or df.empty or not weight_col or weight_col not in df.columns:
+        return df
+    if min_w is None and max_w is None:
+        return df
+    w = clean_numeric(df[weight_col])
+    mask = pd.Series(True, index=df.index)
+    if min_w is not None:
+        mask &= w >= (float(min_w) - 1e-6)
+    if max_w is not None:
+        mask &= w <= (float(max_w) + 1e-6)
+    return df[mask]
+
+
+def format_weight_range_label(min_w, max_w) -> str:
+    if min_w is not None and max_w is not None:
+        return f"{min_w:.2f}–{max_w:.2f} Cts"
+    if min_w is not None:
+        return f"≥ {min_w:.2f} Cts"
+    if max_w is not None:
+        return f"≤ {max_w:.2f} Cts"
+    return ""
+
+
 def render_styled_report_table(
     df: pd.DataFrame,
     title: str,
@@ -1921,10 +1996,16 @@ def build_gio_section(
     filter_handler=None,
     filter_month=None,
     hide_empty: bool = False,
+    min_weight=None,
+    max_weight=None,
 ) -> pd.DataFrame:
-    io_sub = df_io.copy()
-    stk_sub = df_stock.copy() if df_stock is not None else pd.DataFrame()
+    io_sub = apply_weight_range(df_io.copy(), "Weight", min_weight, max_weight)
+    stk_sub = apply_weight_range(df_stock.copy(), "Weight", min_weight, max_weight) if df_stock is not None else pd.DataFrame()
     rev_sub = df_reval.copy() if df_reval is not None else pd.DataFrame()
+    if not rev_sub.empty:
+        rev_wt_c = "Dia. Cts" if "Dia. Cts" in rev_sub.columns else ("Weight" if "Weight" in rev_sub.columns else None)
+        if rev_wt_c:
+            rev_sub = apply_weight_range(rev_sub, rev_wt_c, min_weight, max_weight)
 
     h_list = (
         [str(x) for x in filter_handler if str(x).strip() and str(x) != "ALL"]
@@ -3545,26 +3626,30 @@ with scroll_box:
                 st.markdown(render_gio_html(gio_cut, "Cut Group"), unsafe_allow_html=True)
                 st.markdown(render_gio_html(gio_fluo, "Fluorescence"), unsafe_allow_html=True)
 
-                st.markdown("#### 🎛️ Handler × Month Slicers (Controls Size Breakdown Below)")
+                st.markdown("#### 🎛️ Handler × Month × Weight Slicers (Controls Size Breakdown Below)")
                 sc1, sc2 = st.columns([3, 2])
                 with sc1:
                     sel_gio_h = render_slicer("Handler", ordered_h, "slicer_gio_handler", multi=True, cols_per_row=4)
                 with sc2:
                     sel_gio_m = render_slicer("Month", ordered_months, "slicer_gio_month", multi=True, cols_per_row=3)
+                    sel_gio_min_w, sel_gio_max_w = render_weight_range_filter("gio_wt", "Weight Range (Cts)")
 
                 h_lbl = ", ".join(sel_gio_h) if sel_gio_h else "All Handlers"
                 m_lbl = ", ".join(sel_gio_m) if sel_gio_m else "All Months"
+                w_lbl = format_weight_range_label(sel_gio_min_w, sel_gio_max_w)
+                wt_suffix = f" | {w_lbl}" if w_lbl else ""
 
                 gio_h_size = build_gio_section(
                     df_io_master, df_stock_master, df_reval_master, df_manual_master,
                     "Size", sizes_present, first_m, days_elapsed,
                     filter_handler=sel_gio_h, filter_month=sel_gio_m,
                     hide_empty=True,
+                    min_weight=sel_gio_min_w, max_weight=sel_gio_max_w,
                 )
                 if gio_h_size.empty:
-                    st.info(f"No data available for {h_lbl} in {m_lbl}.")
+                    st.info(f"No data available for {h_lbl} in {m_lbl}{wt_suffix}.")
                 else:
-                    st.markdown(render_gio_html(gio_h_size, f"Size — {h_lbl} ({m_lbl})"), unsafe_allow_html=True)
+                    st.markdown(render_gio_html(gio_h_size, f"Size — {h_lbl} ({m_lbl}{wt_suffix})"), unsafe_allow_html=True)
 
                 gio_sections_export = [
                     ("Month", gio_month, True, True),
@@ -3596,39 +3681,48 @@ with scroll_box:
                 stk_handlers = [h for h in DEFAULT_HANDLERS if h in stk_df["Handler"].unique()] + [
                     h for h in sorted(stk_df["Handler"].unique()) if h not in DEFAULT_HANDLERS and str(h).strip()
                 ]
-                sel_stk_h = render_slicer("Handler Slicer (Controls All 11 Stock Summary Tables)", stk_handlers, "slicer_stk_handler", multi=True, cols_per_row=4)
+                stk_s1, stk_s2 = st.columns([3, 2])
+                with stk_s1:
+                    sel_stk_h = render_slicer("Handler Slicer (Controls All 11 Stock Summary Tables)", stk_handlers, "slicer_stk_handler", multi=True, cols_per_row=4)
+                with stk_s2:
+                    sel_stk_min_w, sel_stk_max_w = render_weight_range_filter("stk_wt", "Weight Range (Cts)")
+
                 if sel_stk_h:
                     stk_df = stk_df[stk_df["Handler"].isin(sel_stk_h)]
+                stk_df = apply_weight_range(stk_df, "Weight", sel_stk_min_w, sel_stk_max_w)
 
-                pivot_defs = [
-                    ("1. Stock Status wise Summary", "Stock Status", None),
-                    ("2. Size Group wise Summary", "Size Group", SIZE_LABELS),
-                    ("3. Color wise Summary", "Color", COLOR_ORDER),
-                    ("4. Clarity wise Summary", "Clarity", CLARITY_ORDER),
-                    ("5. Cut Group wise Summary", "Cut Group", CUT_GROUP_ORDER),
-                    ("6. Fluorescence wise Summary", "Fluo", FLUO_ORDER),
-                    ("7. Age Group wise Summary", "Age Group", AGE_LABELS),
-                    ("8. Table Black wise Summary", "Table Black", None),
-                    ("9. Side Black wise Summary", "Side Black", None),
-                    ("10. Tinge Status wise Summary", "Tinge Status", None),
-                    ("11. Milky wise Summary", "Milky", None),
-                ]
-                stk_tables = {title: build_stock_pivot_df(stk_df, col, order) for title, col, order in pivot_defs}
+                if stk_df.empty:
+                    st.info("No Stock records match the selected Handler / Weight filters.")
+                else:
+                    pivot_defs = [
+                        ("1. Stock Status wise Summary", "Stock Status", None),
+                        ("2. Size Group wise Summary", "Size Group", SIZE_LABELS),
+                        ("3. Color wise Summary", "Color", COLOR_ORDER),
+                        ("4. Clarity wise Summary", "Clarity", CLARITY_ORDER),
+                        ("5. Cut Group wise Summary", "Cut Group", CUT_GROUP_ORDER),
+                        ("6. Fluorescence wise Summary", "Fluo", FLUO_ORDER),
+                        ("7. Age Group wise Summary", "Age Group", AGE_LABELS),
+                        ("8. Table Black wise Summary", "Table Black", None),
+                        ("9. Side Black wise Summary", "Side Black", None),
+                        ("10. Tinge Status wise Summary", "Tinge Status", None),
+                        ("11. Milky wise Summary", "Milky", None),
+                    ]
+                    stk_tables = {title: build_stock_pivot_df(stk_df, col, order) for title, col, order in pivot_defs}
 
-                stk_xlsx = generate_stock_summary_excel(stk_tables, f"Stock Summary — {selected_month}")
-                st.download_button(
-                    label="⬇️ Download Stock Summary (All 11 Tables — Live Formulas).xlsx",
-                    data=stk_xlsx,
-                    file_name=f"Stock_Summary_{selected_month.replace(chr(39), '')}.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    type="primary",
-                    key="dl_stk_11_xlsx",
-                )
+                    stk_xlsx = generate_stock_summary_excel(stk_tables, f"Stock Summary — {selected_month}")
+                    st.download_button(
+                        label="⬇️ Download Stock Summary (All 11 Tables — Live Formulas).xlsx",
+                        data=stk_xlsx,
+                        file_name=f"Stock_Summary_{selected_month.replace(chr(39), '')}.xlsx",
+                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        type="primary",
+                        key="dl_stk_11_xlsx",
+                    )
 
-                stk_fmt = {"Stones": "int", "Weight": "wt", "$/Cts": "cur", "Amount $": "cur"}
-                for title, t_df in stk_tables.items():
-                    if not t_df.empty:
-                        st.markdown(render_styled_report_table(t_df, title, stk_fmt), unsafe_allow_html=True)
+                    stk_fmt = {"Stones": "int", "Weight": "wt", "$/Cts": "cur", "Amount $": "cur"}
+                    for title, t_df in stk_tables.items():
+                        if not t_df.empty:
+                            st.markdown(render_styled_report_table(t_df, title, stk_fmt), unsafe_allow_html=True)
 
         # SUB-TAB 3: REVALUATION BREAKUP
         elif active_sub == REPORT_SUB_TABS[2]:
@@ -3646,7 +3740,7 @@ with scroll_box:
                     rev_months = [m for m in MONTHS_LIST if m in rev_df["Month"].unique()] if "Month" in rev_df.columns else []
                     sel_rev_m = render_slicer("Month Slicer", rev_months, "slicer_rev_month", multi=True, cols_per_row=3) if rev_months else []
 
-                r_s3, r_s4 = st.columns([1, 1])
+                r_s3, r_s4 = st.columns([3, 2])
                 with r_s3:
                     shp_col = "Shape" if "Shape" in rev_df.columns else ("Shape Group" if "Shape Group" in rev_df.columns else None)
                     if shp_col:
@@ -3654,26 +3748,11 @@ with scroll_box:
                         rev_shapes = [s for s in SHAPE_ORDER if s in rev_df[shp_col].unique()] + [
                             s for s in sorted(rev_df[shp_col].unique()) if s not in SHAPE_ORDER and str(s).strip()
                         ]
-                        sel_rev_s = render_slicer("Shape Slicer", rev_shapes, "slicer_rev_shape", multi=True, cols_per_row=4)
+                        sel_rev_s = render_slicer("Shape Slicer", rev_shapes, "slicer_rev_shape", multi=True, cols_per_row=5)
                     else:
                         sel_rev_s = []
-
                 with r_s4:
-                    sz_col = "Size" if "Size" in rev_df.columns else ("Size Group" if "Size Group" in rev_df.columns else None)
-                    if sz_col is None and "Dia. Cts" in rev_df.columns:
-                        rev_df["Size"] = assign_size_group(rev_df["Dia. Cts"])
-                        sz_col = "Size"
-                    if sz_col:
-                        rev_df[sz_col] = rev_df[sz_col].fillna("").astype(str).str.strip()
-                        if "Dia. Cts" in rev_df.columns and (rev_df[sz_col] == "").any():
-                            blank_sz = rev_df[sz_col] == ""
-                            rev_df.loc[blank_sz, sz_col] = assign_size_group(rev_df.loc[blank_sz, "Dia. Cts"])
-                        rev_sizes = [s for s in SIZE_LABELS if s in rev_df[sz_col].unique()] + [
-                            s for s in sorted(rev_df[sz_col].unique()) if s not in SIZE_LABELS and str(s).strip()
-                        ]
-                        sel_rev_sz = render_slicer("Size Slicer", rev_sizes, "slicer_rev_size", multi=True, cols_per_row=4, help_map=SIZE_RANGE_TIP_MAP)
-                    else:
-                        sel_rev_sz = []
+                    sel_rev_min_w, sel_rev_max_w = render_weight_range_filter("rev_wt", "Weight Range (Cts)")
 
                 if sel_rev_h:
                     rev_df = rev_df[rev_df["Handler"].isin(sel_rev_h)]
@@ -3681,8 +3760,13 @@ with scroll_box:
                     rev_df = rev_df[rev_df["Month"].isin(sel_rev_m)]
                 if sel_rev_s and shp_col:
                     rev_df = rev_df[rev_df[shp_col].isin(sel_rev_s)]
-                if sel_rev_sz and sz_col:
-                    rev_df = rev_df[rev_df[sz_col].isin(sel_rev_sz)]
+                rev_wt_col = "Dia. Cts" if "Dia. Cts" in rev_df.columns else ("Weight" if "Weight" in rev_df.columns else None)
+                if rev_wt_col:
+                    rev_df = apply_weight_range(rev_df, rev_wt_col, sel_rev_min_w, sel_rev_max_w)
+
+                if rev_df.empty:
+                    st.info("No Revaluation records match the selected filters.")
+                else:
                     clr_col = "Colour" if "Colour" in rev_df.columns else ("Color" if "Color" in rev_df.columns else None)
                     if clr_col and "Clarity" in rev_df.columns and "PL Amount$" in rev_df.columns:
                         rev_df["PL Amount$"] = clean_numeric(rev_df["PL Amount$"])
@@ -3731,14 +3815,12 @@ with scroll_box:
                     else:
                         sales_df["Rap Total"] = clean_numeric(sales_df["Rap Total"])
 
-                    st.markdown("#### 🔍 Search Result wise Monthly Sold Goods (Fancy-Shape Bug Fixed)")
-                    sr1, sr2, sr3 = st.columns([2, 1, 2])
+                    st.markdown("#### 🔍 Search Result wise Monthly Sold Goods")
+                    sr1, sr2, sr3 = st.columns([2, 1.4, 2])
                     with sr1:
                         sr_shape = render_slicer("Shape", [s for s in SHAPE_ORDER if s in sales_df["Shape"].unique()], "sr_shape", multi=True, cols_per_row=4)
                     with sr2:
-                        sr_cts = st.number_input("Cts *", min_value=0.01, max_value=30.0, value=0.30, step=0.05, key="sr_cts_in")
-                        sr_size = assign_size_group(pd.Series([sr_cts])).iloc[0]
-                        st.metric("Auto Size Group", format_size_label(sr_size))
+                        sr_min_w, sr_max_w = render_weight_range_filter("sr_wt", "Weight Range (Cts)")
                     with sr3:
                         sr_color = render_slicer("Color", [c for c in COLOR_ORDER if c in sales_df["Color"].unique()], "sr_color", multi=True, cols_per_row=5)
 
@@ -3750,7 +3832,7 @@ with scroll_box:
                     with sr6:
                         sr_fluo = render_slicer("Fluo", [f for f in FLUO_ORDER if f in sales_df["Fluo"].unique()], "sr_fluo", multi=True, cols_per_row=3)
 
-                    q = sales_df[sales_df["Size"] == sr_size]
+                    q = apply_weight_range(sales_df, "Weight", sr_min_w, sr_max_w)
                     if sr_shape:
                         q = q[q["Shape"].isin(sr_shape)]
                     if sr_color:
@@ -3805,8 +3887,13 @@ with scroll_box:
 
                     st.divider()
                     sold_handlers = [h for h in DEFAULT_HANDLERS if h in sales_df["Handler"].unique()]
-                    sel_sold_h = render_slicer("Handler Slicer (Controls All Sold Breakdown Tables Below)", sold_handlers, "slicer_sold_handler", multi=True, cols_per_row=4)
+                    sh1, sh2 = st.columns([3, 2])
+                    with sh1:
+                        sel_sold_h = render_slicer("Handler Slicer (Controls All Sold Breakdown Tables Below)", sold_handlers, "slicer_sold_handler", multi=True, cols_per_row=4)
+                    with sh2:
+                        sel_sold_min_w, sel_sold_max_w = render_weight_range_filter("sold_brk_wt", "Weight Range (Cts)")
                     s_filt = sales_df[sales_df["Handler"].isin(sel_sold_h)] if sel_sold_h else sales_df
+                    s_filt = apply_weight_range(s_filt, "Weight", sel_sold_min_w, sel_sold_max_w)
 
                     m_sum = s_filt.groupby("Month", as_index=False).agg(
                         Pcs=("Pcs", "sum"),
