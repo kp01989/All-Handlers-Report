@@ -3405,15 +3405,30 @@ with scroll_box:
     # TAB 2: MANUAL EXPENSE & INTEREST ENTRY (AUTO-SYNCS TO CLOUD DB)
     # --------------------------------------------------------------------------
     elif active_main == MAIN_TABS[1]:
-        st.subheader(f"Manual Expense & Interest Entry — {selected_month}")
+        if "man_save_msg" in st.session_state:
+            st.success(st.session_state.pop("man_save_msg"))
+
+        man_top1, man_top2, man_top3 = st.columns([2, 1.5, 1.5])
+        with man_top1:
+            default_m_idx = MONTHS_LIST.index(selected_month) if selected_month in MONTHS_LIST else 0
+            man_entry_month = st.selectbox(
+                "Select Month for Entry / Edit",
+                MONTHS_LIST,
+                index=default_m_idx,
+                key="manual_entry_month_sel",
+            )
 
         known_handlers = set(DEFAULT_HANDLERS)
         if not df_io_master.empty and "Handler" in df_io_master.columns:
             known_handlers.update(h for h in df_io_master["Handler"].unique() if str(h).strip())
-        handlers_sorted = sorted(known_handlers)
+        handlers_sorted = [h for h in DEFAULT_HANDLERS if h in known_handlers] + [
+            h for h in sorted(known_handlers) if h not in DEFAULT_HANDLERS
+        ]
 
         if not df_manual_master.empty:
-            existing_m = df_manual_master[df_manual_master["Month"] == selected_month]
+            existing_m = df_manual_master[df_manual_master["Month"] == man_entry_month].copy()
+            existing_m["Expense ($)"] = clean_numeric(existing_m["Expense ($)"])
+            existing_m["Interest ($)"] = clean_numeric(existing_m["Interest ($)"])
         else:
             existing_m = pd.DataFrame(columns=["Month", "Handler", "Expense ($)", "Interest ($)"])
 
@@ -3422,28 +3437,108 @@ with scroll_box:
         edit_df["Expense ($)"] = edit_df["Expense ($)"].fillna(0.0)
         edit_df["Interest ($)"] = edit_df["Interest ($)"].fillna(0.0)
 
+        man_top2.metric(f"Saved Expense ({man_entry_month})", f"$ {edit_df['Expense ($)'].sum():,.2f}")
+        man_top3.metric(f"Saved Interest ({man_entry_month})", f"$ {edit_df['Interest ($)'].sum():,.2f}")
+
+        st.subheader(f"Manual Expense & Interest Entry — {man_entry_month}")
         edited = st.data_editor(
             edit_df,
             use_container_width=True,
             hide_index=True,
             disabled=["Handler"],
+            key=f"manual_data_editor_{man_entry_month}",
             column_config={
                 "Expense ($)": st.column_config.NumberColumn("Expense ($)", format="$%.2f", step=10.0),
                 "Interest ($)": st.column_config.NumberColumn("Interest ($)", format="$%.2f", step=10.0),
             },
         )
 
-        if st.button("💾 Save Expense & Interest", type="primary", key="btn_save_manual"):
-            edited["Month"] = selected_month
+        if st.button(f"💾 Save Expense & Interest ({man_entry_month})", type="primary", key="btn_save_manual"):
+            edited["Month"] = man_entry_month
             save_batch = edited[["Month", "Handler", "Expense ($)", "Interest ($)"]]
             df_manual_master = upsert_master(
                 df_manual_master, save_batch, keys=["Month", "Handler"], replace_matching=True
             )
             ok, msg = save_parquet(df_manual_master, MANUAL_FILE)
             if ok:
-                st.success(f"Saved Expense & Interest for {selected_month} ({msg})!")
+                st.session_state["man_save_msg"] = f"Saved Expense & Interest for {man_entry_month} ({msg})!"
+                st.rerun()
             else:
                 st.warning(f"Saved locally, but Cloud DB sync failed: {msg}")
+
+        st.divider()
+        st.subheader("📊 Month-wise Saved Expense & Interest Summary")
+        if df_manual_master.empty:
+            st.info("No Expense or Interest saved yet.")
+        else:
+            man_all = df_manual_master.copy()
+            man_all["Expense ($)"] = clean_numeric(man_all["Expense ($)"])
+            man_all["Interest ($)"] = clean_numeric(man_all["Interest ($)"])
+
+            saved_months = [m for m in MONTHS_LIST if m in man_all["Month"].unique()] + [
+                m for m in sorted(man_all["Month"].dropna().astype(str).unique()) if m not in MONTHS_LIST
+            ]
+            sel_man_m = render_slicer(
+                "Month Filter (Controls Summary Below)",
+                saved_months,
+                "slicer_man_month",
+                multi=True,
+                cols_per_row=4,
+            )
+            man_filt = man_all[man_all["Month"].isin(sel_man_m)] if sel_man_m else man_all
+            m_lbl_disp = ", ".join(sel_man_m) if sel_man_m else "All Months"
+
+            m_sum = man_filt.groupby("Month", as_index=False).agg(**{
+                "Expense ($)": ("Expense ($)", "sum"),
+                "Interest ($)": ("Interest ($)", "sum"),
+            })
+            m_sum["__mo"] = m_sum["Month"].apply(lambda x: MONTHS_LIST.index(x) if x in MONTHS_LIST else 999)
+            m_sum = m_sum.sort_values("__mo").drop(columns="__mo").reset_index(drop=True)
+            m_sum = pd.concat([m_sum, pd.DataFrame([{
+                "Month": "Grand Total",
+                "Expense ($)": m_sum["Expense ($)"].sum(),
+                "Interest ($)": m_sum["Interest ($)"].sum(),
+            }])], ignore_index=True)
+
+            h_sum = man_filt.groupby("Handler", as_index=False).agg(**{
+                "Expense ($)": ("Expense ($)", "sum"),
+                "Interest ($)": ("Interest ($)", "sum"),
+            })
+            h_sum["__ho"] = h_sum["Handler"].apply(lambda x: DEFAULT_HANDLERS.index(x) if x in DEFAULT_HANDLERS else 999)
+            h_sum = h_sum.sort_values(["__ho", "Handler"]).drop(columns="__ho").reset_index(drop=True)
+            h_sum = pd.concat([h_sum, pd.DataFrame([{
+                "Handler": "Grand Total",
+                "Expense ($)": h_sum["Expense ($)"].sum(),
+                "Interest ($)": h_sum["Interest ($)"].sum(),
+            }])], ignore_index=True)
+
+            mc_t1, mc_t2 = st.columns(2)
+            with mc_t1:
+                st.markdown(
+                    render_styled_report_table(
+                        m_sum,
+                        f"Month-wise Expense & Interest ({m_lbl_disp})",
+                        {"Expense ($)": "cur", "Interest ($)": "cur"},
+                    ),
+                    unsafe_allow_html=True,
+                )
+            with mc_t2:
+                st.markdown(
+                    render_styled_report_table(
+                        h_sum,
+                        f"Handler-wise Expense & Interest ({m_lbl_disp})",
+                        {"Expense ($)": "cur", "Interest ($)": "cur"},
+                    ),
+                    unsafe_allow_html=True,
+                )
+
+            st.download_button(
+                "⬇️ Download Filtered Expense & Interest (CSV)",
+                data=man_filt[["Month", "Handler", "Expense ($)", "Interest ($)"]].to_csv(index=False).encode("utf-8"),
+                file_name=f"Expense_Interest_{m_lbl_disp.replace(chr(39), '').replace(', ', '_').replace(' ', '_')}.csv",
+                mime="text/csv",
+                key="dl_manual_exp_csv",
+            )
 
     # --------------------------------------------------------------------------
     # TAB 3: MASTER DATA, AUDIT & 1-CLICK SNAPSHOT BACKUP / RESTORE
