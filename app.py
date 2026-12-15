@@ -534,6 +534,14 @@ def format_size_label(val) -> str:
     s = str(val).strip()
     return SIZE_DISPLAY_MAP.get(s, s)
 
+
+SIZE_RANGE_TIP_MAP = {
+    lbl: f"{SIZE_EDGES[i]:.2f}+"
+    if SIZE_EDGES[i + 1] == float("inf")
+    else f"{SIZE_EDGES[i]:.2f} - {round(SIZE_EDGES[i + 1] - 0.01, 2):.2f}"
+    for i, lbl in enumerate(SIZE_LABELS)
+}
+
 AGE_EDGES = [0, 15, 31, 61, 91, 181, 301, 601, 901, 1201, float("inf")]
 AGE_LABELS = [
     "< 15 Days", ">= 15 Days", ">=30 Days", ">=60 Days", ">=90 Days",
