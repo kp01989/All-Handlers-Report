@@ -907,6 +907,30 @@ def parse_current_stock(file, month_label: str) -> pd.DataFrame:
     return normalize_master_colors(out[STOCK_MASTER_COLS + ["Month"]], "Color")
 
 
+def stock_to_closing_io(df_stk: pd.DataFrame, next_month: str, cl_month: str) -> pd.DataFrame:
+    """Derives exact 23-col Closing / Next-Month Opening rows directly from parsed Current Stock."""
+    if df_stk.empty:
+        return pd.DataFrame(columns=MASTER_IO_COLS)
+    rap_vals = np.where(df_stk["Rap $"] > 0, df_stk["Rap $"], df_stk["Cost Rap $"])
+    std = pd.DataFrame({
+        "Stone ID": df_stk["Stone ID"],
+        "Shape": df_stk["Shape"],
+        "Weight": df_stk["Weight"],
+        "Color": df_stk["Color"],
+        "Clarity": df_stk["Clarity"],
+        "Cut": df_stk["Cut"],
+        "Polish": df_stk["Polish"],
+        "Symmetry": df_stk["Symmetry"],
+        "Fluo": df_stk["Fluo"],
+        "Rap $": rap_vals,
+        "Cost Amount $": df_stk["Cost Amount $"],
+        "Sale/Sold Amount $": df_stk["Amount $"],
+        "Date": df_stk["Upload Date"],
+        "Handler": df_stk["Handler"],
+    })
+    return finalize_io_dataframe(std, "Opening", "Opening", next_month, cl_month)
+
+
 def upsert_master(existing_df: pd.DataFrame, new_df: pd.DataFrame, keys: list, replace_matching: bool) -> pd.DataFrame:
     if existing_df.empty:
         return new_df.reset_index(drop=True)
@@ -1991,8 +2015,8 @@ with scroll_box:
 
         c1, c2, c3 = st.columns(3)
         with c1:
-            w_op = st.file_uploader("1. Opening Stock", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_1")
-            w_cl = st.file_uploader("2. Closing Stock", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_2")
+            w_op = st.file_uploader("1. Opening Stock (1st Month Only)", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_1")
+            w_cs = st.file_uploader("2. Current / Closing Stock (Auto-links Closing, Next Opening & Stock Summary)", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_2")
             w_in = st.file_uploader("3. New Inward (Multiple allowed)", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_3")
         with c2:
             w_sa = st.file_uploader("4. Sales Invoice", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_4")
@@ -2003,12 +2027,9 @@ with scroll_box:
             w_rv = st.file_uploader("8. Stock Revaluation (.csv / .xlsx)", type=["csv", "xlsx", "xls"], accept_multiple_files=True, key="up_8")
             w_wl = st.file_uploader("9. Weight Loss (.xlsx / .xls)", type=["xlsx", "xls"], accept_multiple_files=True, key="up_9")
 
-        st.divider()
-        w_cs = st.file_uploader("10. Current Stock (For Stock Summary 11 Pivots & Slicer)", type=["xlsx", "xls", "csv"], accept_multiple_files=True, key="up_10_curr_stock")
-
         slots = {
             "Opening Stock": sync_persistent_uploads("opening", w_op),
-            "Closing Stock": sync_persistent_uploads("closing", w_cl),
+            "Current / Closing Stock": sync_persistent_uploads("curr_stock", w_cs),
             "New Inward": sync_persistent_uploads("inward", w_in),
             "Sales Invoice": sync_persistent_uploads("sales", w_sa),
             "Transfer (+)": sync_persistent_uploads("trn_plus", w_tp),
@@ -2016,7 +2037,6 @@ with scroll_box:
             "Purchase": sync_persistent_uploads("purchase", w_pu),
             "Stock Revaluation": sync_persistent_uploads("reval", w_rv),
             "Weight Loss": sync_persistent_uploads("wl", w_wl),
-            "Current Stock": sync_persistent_uploads("curr_stock", w_cs),
         }
         att = [f"**{lbl}:** {', '.join(x['name'] for x in fl)}" for lbl, fl in slots.items() if fl]
         if att:
@@ -2036,7 +2056,6 @@ with scroll_box:
 
             io_specs = [
                 ("Opening Stock", slots["Opening Stock"], lambda f: parse_opening_closing(f, selected_month, selected_cl_month, "Opening"), "Cost Amount $", ""),
-                ("Closing Stock", slots["Closing Stock"], lambda f: parse_opening_closing(f, next_m, selected_month, "Opening"), "Cost Amount $", f" (Linked as {selected_month} Closing & {next_m} Opening)"),
                 ("New Inward", slots["New Inward"], lambda f: parse_inward(f, selected_month, selected_cl_month), "Cost Amount $", ""),
                 ("Sales Invoice", slots["Sales Invoice"], lambda f: parse_sales(f, selected_month, selected_cl_month), "Sale/Sold Amount $", ""),
                 ("Transfer (+)", slots["Transfer (+)"], lambda f: parse_transfer(f, "Transfer (+)", selected_month, selected_cl_month), "Cost Amount $", ""),
@@ -2052,6 +2071,21 @@ with scroll_box:
                             new_logs.append(_log_and_store_raw(f, ts, selected_month, cat, len(df_p), df_p["Weight"].sum(), df_p[amt_col].sum(), m_lbl, warns))
                             msgs.append(f"✅ {cat} ({f['name']}): {len(df_p):,} rows{note}")
 
+                    if slots["Current / Closing Stock"]:
+                        stk_fr = []
+                        for f in slots["Current / Closing Stock"]:
+                            df_p = parse_current_stock(f, selected_month)
+                            stk_fr.append(df_p)
+                            new_io.append(stock_to_closing_io(df_p, next_m, selected_month))
+                            new_logs.append(_log_and_store_raw(f, ts, selected_month, "Current / Closing Stock", len(df_p), df_p["Weight"].sum(), df_p["Cost Amount $"].sum(), m_lbl, warns))
+                            msgs.append(f"✅ Current / Closing Stock ({f['name']}): {len(df_p):,} rows (Updated Stock Summary + Linked as {selected_month} Closing & {next_m} Opening)")
+                        df_stock_master = pd.concat(stk_fr, ignore_index=True)
+                        ok, msg = save_parquet(df_stock_master, STOCK_FILE)
+                        if ok and _CLOUD_TOKEN:
+                            msgs.append("☁️ Current Stock synced permanently to Cloud DB")
+                        elif not ok:
+                            warns.append(f"Current Stock Cloud Sync: {msg}")
+
                     if new_io:
                         df_io_master = upsert_master(df_io_master, pd.concat(new_io, ignore_index=True), ["Month", "Status"], replace_mode)
                         ok, msg = save_parquet(df_io_master, IO_FILE)
@@ -2059,20 +2093,6 @@ with scroll_box:
                             msgs.append("☁️ Inward/Outward synced permanently to Cloud DB")
                         elif not ok:
                             warns.append(f"Inward/Outward Cloud Sync: {msg}")
-
-                    if slots["Current Stock"]:
-                        stk_fr = []
-                        for f in slots["Current Stock"]:
-                            df_p = parse_current_stock(f, selected_month)
-                            stk_fr.append(df_p)
-                            new_logs.append(_log_and_store_raw(f, ts, selected_month, "Current Stock", len(df_p), df_p["Weight"].sum(), df_p["Cost Amount $"].sum(), "Replace", warns))
-                        df_stock_master = pd.concat(stk_fr, ignore_index=True)
-                        ok, msg = save_parquet(df_stock_master, STOCK_FILE)
-                        msgs.append(f"✅ Current Stock (37-Col Stock Sheet): {len(df_stock_master):,} rows updated")
-                        if ok and _CLOUD_TOKEN:
-                            msgs.append("☁️ Current Stock synced permanently to Cloud DB")
-                        elif not ok:
-                            warns.append(f"Current Stock Cloud Sync: {msg}")
 
                     for cat, flist, fn_p, m_df, fp, w_col, a_col in [
                         ("Stock Revaluation", slots["Stock Revaluation"], lambda f: parse_revaluation(f, selected_month), df_reval_master, REVAL_FILE, "Dia. Cts", "PL Amount$"),
@@ -2490,7 +2510,7 @@ with scroll_box:
         # SUB-TAB 2: STOCK SUMMARY
         elif active_sub == REPORT_SUB_TABS[2]:
             if df_stock_master.empty:
-                st.info("Upload Current Stock in Tab 1 (Box #10) to view Stock Summary.")
+                st.info("Upload Current / Closing Stock in Tab 1 (Box #2) to view Stock Summary.")
             else:
                 stk_df = df_stock_master.copy()
                 stk_h = [h for h in DEFAULT_HANDLERS if h in stk_df["Handler"].unique()] + [h for h in sorted(stk_df["Handler"].unique()) if h not in DEFAULT_HANDLERS and str(h).strip()]
