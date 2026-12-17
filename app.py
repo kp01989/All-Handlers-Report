@@ -92,30 +92,36 @@ st.markdown(
     .rpt-wrap { width: 100%; overflow-x: auto; background: #0e1117; }
 
     table.xl-rpt, table.xl-wide {
-        border-collapse: collapse; font-family: 'Century Gothic', Arial, sans-serif;
-        color: #e6edf3;
+        border-collapse: separate; border-spacing: 0;
+        font-family: 'Century Gothic', Arial, sans-serif; color: #e6edf3;
     }
     table.xl-rpt { font-size: 12.5px; width: 100%; }
     table.xl-wide { font-size: 12px; width: max-content; }
     table.xl-rpt th, table.xl-rpt td, table.xl-wide th, table.xl-wide td {
-        border: 1px solid #262c36; text-align: right; white-space: nowrap;
+        border-right: 1px solid #262c36; border-bottom: 1px solid #262c36;
+        text-align: right; white-space: nowrap;
     }
     table.xl-rpt th, table.xl-rpt td { padding: 6px 10px; }
     table.xl-wide th, table.xl-wide td { padding: 5px 8px; }
     table.xl-rpt th, table.xl-wide th {
-        background: #161b22; color: #c9d1d9; text-align: center;
-        font-weight: 700; border-bottom: 2px solid #30363d;
+        background: #161b22; color: #c9d1d9; text-align: center; font-weight: 700;
     }
+    table.xl-rpt thead tr:last-child th, table.xl-wide thead tr:last-child th,
+    table.xl-wide thead th[rowspan="2"] { border-bottom: 2px solid #30363d; }
+
     table.xl-rpt th:first-child, table.xl-rpt td:first-child,
     table.xl-wide th:first-child:not(.h-plus2), table.xl-wide td:first-child {
-        position: sticky; left: 0; z-index: 3; text-align: left; font-weight: 700;
-        color: #f0f6fc; background: #161b22; border-right: 2px solid #30363d;
+        position: sticky; left: 0; z-index: 4; text-align: left; font-weight: 700;
+        color: #f0f6fc; background: #161b22 !important; border-right: 2px solid #30363d;
+        box-shadow: -4px 0 0 0 #161b22, 2px 0 4px rgba(0, 0, 0, 0.35);
     }
-    table.xl-rpt th:first-child, table.xl-wide th:first-child:not(.h-plus2) { background: #1c2431; z-index: 4; }
+    table.xl-rpt th:first-child, table.xl-wide th:first-child:not(.h-plus2) {
+        background: #1c2431 !important; z-index: 5;
+        box-shadow: -4px 0 0 0 #1c2431, 2px 0 4px rgba(0, 0, 0, 0.35);
+    }
     table.xl-rpt tbody tr:nth-child(odd) td, table.xl-wide tbody tr:nth-child(odd) td { background: #0e1117; }
     table.xl-rpt tbody tr:nth-child(even) td, table.xl-wide tbody tr:nth-child(even) td { background: #131720; }
     table.xl-rpt tbody tr:hover td, table.xl-wide tbody tr:hover td { background: #1c2431; }
-    table.xl-wide tbody tr td:first-child { background: #161b22; }
     table.xl-rpt td.gt-col { background: #17202e !important; font-weight: 700; }
 
     /* Group Header & Value Colours (Steel Blue, Dusty Red, Forest Green) */
@@ -136,7 +142,10 @@ st.markdown(
         font-weight: 700 !important; font-size: 12.5px;
         border-top: 2px solid #4a6b8a !important; border-bottom: 2px solid #4a6b8a !important;
     }
-    tr.gt-row td:first-child { background: #25374f !important; color: #f0f4f8 !important; }
+    table.xl-rpt tr.gt-row td:first-child, table.xl-wide tr.gt-row td:first-child {
+        background: #25374f !important; color: #f0f4f8 !important;
+        box-shadow: -4px 0 0 0 #25374f, 2px 0 4px rgba(0, 0, 0, 0.35);
+    }
     tr.gt-row td.c-plus { color: #a5c4dd !important; }
     tr.gt-row td.c-minus, tr.gt-row td.val-neg { color: #e2a0a0 !important; }
     tr.gt-row td.c-profit, tr.gt-row td.val-pos { color: #5eb876 !important; }
