@@ -2206,7 +2206,8 @@ with scroll_box:
                             save_parquet(df_upload_logs, LOG_FILE)
                             st.rerun()
 
-            lc1, lc2, lc3, lc4 = st.columns([2, 2, 1.2, 1])
+            m_tag, m_fn = ", ".join(matched_months), "_".join(matched_months).replace("'", "")
+            lc1, lc2, lc3, lc4, lc5 = st.columns([1.6, 2.0, 2.3, 1.2, 0.9])
             csv_cols = [c for c in log_view.columns if c not in ("Stored File", "__orig_idx")]
             lc1.download_button(
                 "⬇️ Download Upload Log (CSV)",
@@ -2246,32 +2247,49 @@ with scroll_box:
                         use_container_width=True,
                         key="dl_orig_zip_btn",
                     )
-            if lc3.button("🧹 Clean Duplicates", use_container_width=True, key="btn_dedup_upload_log"):
+            with lc3:
+                if st.button(f"📦 Prepare Monthly Merged Excel ({m_tag})", type="primary", use_container_width=True, key="btn_gen_monthly_merge"):
+                    with st.spinner(f"Building merged multi-sheet Excel for {m_tag}..."):
+                        st.session_state["monthly_merge_bytes"] = build_monthly_merged_excel(
+                            matched_months, df_io_master, df_stock_master, df_reval_master, df_wl_master, df_manual_master, df_upload_logs
+                        )
+                        st.session_state["monthly_merge_fname"] = f"Merged_Master_{m_fn}.xlsx"
+                if "monthly_merge_bytes" in st.session_state:
+                    st.download_button(
+                        f"⬇️ Download {st.session_state['monthly_merge_fname']}",
+                        data=st.session_state["monthly_merge_bytes"],
+                        file_name=st.session_state["monthly_merge_fname"],
+                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        use_container_width=True,
+                        key="dl_monthly_merge_xlsx",
+                    )
+            if lc4.button("🧹 Clean Duplicates", use_container_width=True, key="btn_dedup_upload_log"):
                 df_upload_logs = df_upload_logs.drop_duplicates(subset=["Month", "Category", "File Name"], keep="last").reset_index(drop=True)
                 save_parquet(df_upload_logs, LOG_FILE)
                 st.rerun()
-            if lc4.button("🗑️ Clear Log", use_container_width=True, key="btn_clear_upload_log"):
+            if lc5.button("🗑️ Clear Log", use_container_width=True, key="btn_clear_upload_log"):
                 df_upload_logs = pd.DataFrame(columns=UPLOAD_LOG_COLS)
                 save_parquet(df_upload_logs, LOG_FILE)
                 st.rerun()
 
-        m_tag, m_fn = ", ".join(matched_months), "_".join(matched_months).replace("'", "")
-        mc1, mc2 = st.columns(2)
-        if mc1.button(f"📦 Prepare Monthly Merged Excel ({m_tag})", type="primary", use_container_width=True, key="btn_gen_monthly_merge"):
-            with st.spinner(f"Building merged multi-sheet Excel for {m_tag}..."):
-                st.session_state["monthly_merge_bytes"] = build_monthly_merged_excel(
-                    matched_months, df_io_master, df_stock_master, df_reval_master, df_wl_master, df_manual_master, df_upload_logs
+        if df_upload_logs.empty and (not df_io_master.empty or not df_stock_master.empty):
+            m_tag, m_fn = ", ".join(matched_months), "_".join(matched_months).replace("'", "")
+            mc1, mc2 = st.columns(2)
+            if mc1.button(f"📦 Prepare Monthly Merged Excel ({m_tag})", type="primary", use_container_width=True, key="btn_gen_monthly_merge_empty"):
+                with st.spinner(f"Building merged multi-sheet Excel for {m_tag}..."):
+                    st.session_state["monthly_merge_bytes"] = build_monthly_merged_excel(
+                        matched_months, df_io_master, df_stock_master, df_reval_master, df_wl_master, df_manual_master, df_upload_logs
+                    )
+                    st.session_state["monthly_merge_fname"] = f"Merged_Master_{m_fn}.xlsx"
+            if "monthly_merge_bytes" in st.session_state:
+                mc2.download_button(
+                    f"⬇️ Download {st.session_state['monthly_merge_fname']}",
+                    data=st.session_state["monthly_merge_bytes"],
+                    file_name=st.session_state["monthly_merge_fname"],
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    use_container_width=True,
+                    key="dl_monthly_merge_xlsx_empty",
                 )
-                st.session_state["monthly_merge_fname"] = f"Merged_Master_{m_fn}.xlsx"
-        if "monthly_merge_bytes" in st.session_state:
-            mc2.download_button(
-                f"⬇️ Download {st.session_state['monthly_merge_fname']}",
-                data=st.session_state["monthly_merge_bytes"],
-                file_name=st.session_state["monthly_merge_fname"],
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                use_container_width=True,
-                key="dl_monthly_merge_xlsx",
-            )
 
     # --------------------------------------------------------------------------
     # TAB 2: MANUAL EXPENSE & INTEREST ENTRY + MONTH-WISE SUMMARY
