@@ -1386,9 +1386,9 @@ def build_gio_section(
             "cs_pl_pct": (cs_pl / cs_c * 100.0) if cs_c > 0 else 0.0,
             "per_day": per_day, "inv_days": inv_days, "inv_mon": inv_days / 30.42 if inv_days > 0 else 0.0,
             "s_rev": s_rev, "pl_comp": pl_comp,
-            "pl_comp_pct": (pl_comp / out_s * 100.0) if out_s > 0 else 0.0,
+            "pl_comp_pct": (pl_comp / cs_c * 100.0) if cs_c > 0 else 0.0,
             "exp_a": exp_a, "net_pl": net_pl,
-            "net_pl_pct": (net_pl / out_s * 100.0) if out_s > 0 else 0.0,
+            "net_pl_pct": (net_pl / cs_c * 100.0) if cs_c > 0 else 0.0,
         })
     df_sec = pd.DataFrame(rows)
     if df_sec.empty:
@@ -1412,9 +1412,9 @@ def build_gio_section(
     tot["inv_days"] = round(tot["cs_c"] / tot["per_day"], 2) if tot["per_day"] > 0 else 0.0
     tot["inv_mon"] = tot["inv_days"] / 30.42 if tot["inv_days"] > 0 else 0.0
     tot["pl_comp"] = (tot["cs_c"] - ((tot["op_a"] + tot["in_a"]) - tot["out_s"])) if tot["cs_c"] > 0 else 0.0
-    tot["pl_comp_pct"] = (tot["pl_comp"] / tot["out_s"] * 100.0) if tot["out_s"] > 0 else 0.0
+    tot["pl_comp_pct"] = (tot["pl_comp"] / tot["cs_c"] * 100.0) if tot["cs_c"] > 0 else 0.0
     tot["net_pl"] = tot["pl_comp"] - tot["exp_a"]
-    tot["net_pl_pct"] = (tot["net_pl"] / tot["out_s"] * 100.0) if tot["out_s"] > 0 else 0.0
+    tot["net_pl_pct"] = (tot["net_pl"] / tot["cs_c"] * 100.0) if tot["cs_c"] > 0 else 0.0
     return pd.concat([df_sec, pd.DataFrame([tot])], ignore_index=True)
 
 
@@ -1523,11 +1523,11 @@ def generate_gio_excel_bytes(sections_list: list, days_elapsed: int, latest_mont
             ws.write_formula(ri, 22, f'=IFERROR(IF(ROUND(R{er}/V{er},0)=0,"",ROUND(R{er}/V{er},0)),"")', f_yn)
             ws.write_formula(ri, 23, f'=IFERROR(ROUND(W{er}/30.42,0),"")', f_yn)
             ws.write_formula(ri, 25, f'=IF(R{er}>0,R{er}-((E{er}+H{er})-L{er}),0)', f_gc)
-            ws.write_formula(ri, 26, f'=IFERROR(Z{er}/L{er},"")', f_gp)
+            ws.write_formula(ri, 26, f'=IFERROR(Z{er}/R{er},"")', f_gp)
             if inc_exp:
                 ws.write_number(ri, 27, r["exp_a"], f_bc)
                 ws.write_formula(ri, 28, f"=Z{er}-AB{er}", f_gc)
-                ws.write_formula(ri, 29, f'=IFERROR(AC{er}/L{er},"")', f_gp)
+                ws.write_formula(ri, 29, f'=IFERROR(AC{er}/R{er},"")', f_gp)
 
         tot_i = cur_r + 2 + len(data_rows)
         tr = tot_i + 1
@@ -1548,11 +1548,11 @@ def generate_gio_excel_bytes(sections_list: list, days_elapsed: int, latest_mont
         ws.write_formula(tot_i, 22, f'=IFERROR(IF(ROUND(R{tr}/V{tr},0)=0,"",ROUND(R{tr}/V{tr},0)),"")', f_tn)
         ws.write_formula(tot_i, 23, f'=IFERROR(ROUND(W{tr}/30.42,0),"")', f_tn)
         ws.write_formula(tot_i, 25, f'=IF(R{tr}>0,R{tr}-((E{tr}+H{tr})-L{tr}),0)', f_tc)
-        ws.write_formula(tot_i, 26, f'=IFERROR(Z{tr}/L{tr},"")', f_tp)
+        ws.write_formula(tot_i, 26, f'=IFERROR(Z{tr}/R{tr},"")', f_tp)
         if inc_exp:
             ws.write_formula(tot_i, 27, f"=SUM(AB{first_er}:AB{tot_i})", f_tc)
             ws.write_formula(tot_i, 28, f"=Z{tr}-AB{tr}", f_tc)
-            ws.write_formula(tot_i, 29, f'=IFERROR(AC{tr}/L{tr},"")', f_tp)
+            ws.write_formula(tot_i, 29, f'=IFERROR(AC{tr}/R{tr},"")', f_tp)
         cur_r = tot_i + 2
 
     ws.set_column(0, 0, 3)
