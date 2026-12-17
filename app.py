@@ -107,11 +107,11 @@ st.markdown(
         font-weight: 700; border-bottom: 2px solid #30363d;
     }
     table.xl-rpt th:first-child, table.xl-rpt td:first-child,
-    table.xl-wide th:first-child, table.xl-wide td:first-child {
+    table.xl-wide th:first-child:not(.h-plus2), table.xl-wide td:first-child {
         position: sticky; left: 0; z-index: 3; text-align: left; font-weight: 700;
         color: #f0f6fc; background: #161b22; border-right: 2px solid #30363d;
     }
-    table.xl-rpt th:first-child, table.xl-wide th:first-child { background: #1c2431; z-index: 4; }
+    table.xl-rpt th:first-child, table.xl-wide th:first-child:not(.h-plus2) { background: #1c2431; z-index: 4; }
     table.xl-rpt tbody tr:nth-child(odd) td, table.xl-wide tbody tr:nth-child(odd) td { background: #0e1117; }
     table.xl-rpt tbody tr:nth-child(even) td, table.xl-wide tbody tr:nth-child(even) td { background: #131720; }
     table.xl-rpt tbody tr:hover td, table.xl-wide tbody tr:hover td { background: #1c2431; }
