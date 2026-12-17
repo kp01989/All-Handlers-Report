@@ -1361,17 +1361,25 @@ def build_gio_section(
         exp_a = float(exp_m.get(k, 0)) if include_expense else 0.0
         if hide_empty and not any(abs(x) > 0 for x in (op_p, op_w, op_a, in_p, in_w, in_a, out_p, out_w, out_c, out_s, cs_c, cs_s, s_rev, exp_a)):
             continue
+        out_pl = out_s - out_c
+        cs_pl = cs_s - cs_c
         per_day = round(out_s / days_elapsed, 2) if days_elapsed > 0 else 0.0
         inv_days = round(cs_c / per_day, 2) if per_day > 0 else 0.0
         pl_comp = (cs_c - ((op_a + in_a) - out_s)) if cs_c > 0 else 0.0
+        net_pl = pl_comp - exp_a
         rows.append({
             "Label": format_size_label(k) if dim_type == "Size" else k,
             "op_p": op_p, "op_w": op_w, "op_a": op_a, "in_p": in_p, "in_w": in_w, "in_a": in_a,
-            "out_p": out_p, "out_w": out_w, "out_c": out_c, "out_s": out_s, "out_pl": out_s - out_c,
+            "out_p": out_p, "out_w": out_w, "out_c": out_c, "out_s": out_s, "out_pl": out_pl,
+            "out_pl_pct": (out_pl / out_c * 100.0) if out_c > 0 else 0.0,
             "bal_p": op_p + in_p - out_p, "bal_w": op_w + in_w - out_w, "bal_c": op_a + in_a - out_c,
-            "cs_c": cs_c, "cs_s": cs_s, "cs_pl": cs_s - cs_c,
+            "cs_c": cs_c, "cs_s": cs_s, "cs_pl": cs_pl,
+            "cs_pl_pct": (cs_pl / cs_c * 100.0) if cs_c > 0 else 0.0,
             "per_day": per_day, "inv_days": inv_days, "inv_mon": inv_days / 30.42 if inv_days > 0 else 0.0,
-            "s_rev": s_rev, "pl_comp": pl_comp, "exp_a": exp_a, "net_pl": pl_comp - exp_a,
+            "s_rev": s_rev, "pl_comp": pl_comp,
+            "pl_comp_pct": (pl_comp / out_s * 100.0) if out_s > 0 else 0.0,
+            "exp_a": exp_a, "net_pl": net_pl,
+            "net_pl_pct": (net_pl / out_s * 100.0) if out_s > 0 else 0.0,
         })
     df_sec = pd.DataFrame(rows)
     if df_sec.empty:
@@ -1388,12 +1396,16 @@ def build_gio_section(
     for c in ("in_p", "in_w", "in_a", "out_p", "out_w", "out_c", "out_s", "s_rev", "exp_a"):
         tot[c] = df_sec[c].sum()
     tot["out_pl"], tot["cs_pl"] = tot["out_s"] - tot["out_c"], tot["cs_s"] - tot["cs_c"]
+    tot["out_pl_pct"] = (tot["out_pl"] / tot["out_c"] * 100.0) if tot["out_c"] > 0 else 0.0
+    tot["cs_pl_pct"] = (tot["cs_pl"] / tot["cs_c"] * 100.0) if tot["cs_c"] > 0 else 0.0
     tot["bal_p"], tot["bal_w"], tot["bal_c"] = tot["op_p"] + tot["in_p"] - tot["out_p"], tot["op_w"] + tot["in_w"] - tot["out_w"], tot["op_a"] + tot["in_a"] - tot["out_c"]
     tot["per_day"] = round(tot["out_s"] / days_elapsed, 2) if days_elapsed > 0 else 0.0
     tot["inv_days"] = round(tot["cs_c"] / tot["per_day"], 2) if tot["per_day"] > 0 else 0.0
     tot["inv_mon"] = tot["inv_days"] / 30.42 if tot["inv_days"] > 0 else 0.0
     tot["pl_comp"] = (tot["cs_c"] - ((tot["op_a"] + tot["in_a"]) - tot["out_s"])) if tot["cs_c"] > 0 else 0.0
+    tot["pl_comp_pct"] = (tot["pl_comp"] / tot["out_s"] * 100.0) if tot["out_s"] > 0 else 0.0
     tot["net_pl"] = tot["pl_comp"] - tot["exp_a"]
+    tot["net_pl_pct"] = (tot["net_pl"] / tot["out_s"] * 100.0) if tot["out_s"] > 0 else 0.0
     return pd.concat([df_sec, pd.DataFrame([tot])], ignore_index=True)
 
 
@@ -1402,8 +1414,9 @@ def render_gio_html(df_gio: pd.DataFrame, dim_title: str, include_expense: bool 
     fw = lambda v: f"{v:,.2f}"
     fc = lambda v: f"$ {v:,.2f}" if abs(v) > 0.004 else "$ -"
     fn = lambda v: f"{v:,.0f}" if abs(v) > 0.004 else ""
+    fp = lambda v: f"{v:,.2f}%" if abs(v) > 0.004 else ""
     sc = lambda v: "c-profit" if v > 0.004 else ("c-minus" if v < -0.004 else "c-neu")
-    exp_hdr = '<th class="h-minus" rowspan="2">Expense (-)</th><th class="h-neu" rowspan="2">Profit/Loss Amount</th>' if include_expense else ""
+    exp_hdr = '<th class="h-minus" rowspan="2">Expense (-)</th><th class="h-neu" rowspan="2">Profit/Loss Amount</th><th class="h-neu" rowspan="2">Net P/L %</th>' if include_expense else ""
 
     html = ['<div class="rpt-outer">']
     if banner_text:
@@ -1411,28 +1424,28 @@ def render_gio_html(df_gio: pd.DataFrame, dim_title: str, include_expense: bool 
     html.append(
         f'<div class="rpt-wrap"><table class="xl-wide"><thead><tr><th rowspan="2">{escape(dim_title)}</th>'
         '<th class="h-plus" colspan="3">Opening (+)</th><th class="h-plus" colspan="3">Inward (Purch + New Inw + Trn+)</th>'
-        '<th class="h-minus" colspan="5">Outward (Sales + Trn-)</th><th class="h-neu" colspan="3">BALANCE</th>'
-        '<th class="h-neu" colspan="3">CURRENT STOCK</th><th class="h-neu" rowspan="2">Per Day Sold $</th>'
+        '<th class="h-minus" colspan="6">Outward (Sales + Trn-)</th><th class="h-neu" colspan="3">BALANCE</th>'
+        '<th class="h-neu" colspan="4">CURRENT STOCK</th><th class="h-neu" rowspan="2">Per Day Sold $</th>'
         '<th class="h-neu" rowspan="2">Inv Days</th><th class="h-neu" rowspan="2">Inv Month</th>'
-        f'<th class="h-neu" rowspan="2">Stock Revaluation</th><th class="h-neu" rowspan="2">P/L Comp With S.Rev</th>{exp_hdr}</tr>'
+        f'<th class="h-neu" rowspan="2">Stock Revaluation</th><th class="h-neu" rowspan="2">P/L Comp With S.Rev</th><th class="h-neu" rowspan="2">P/L Comp %</th>{exp_hdr}</tr>'
         '<tr><th class="h-plus2">Pcs</th><th class="h-plus2">Weight</th><th class="h-plus2">Cost Amount</th>'
         '<th class="h-plus2">Pcs</th><th class="h-plus2">Weight</th><th class="h-plus2">Cost Amount</th>'
-        '<th class="h-minus2">Pcs</th><th class="h-minus2">Weight</th><th class="h-minus2">Cost Amount</th><th class="h-minus2">Sold Amount</th><th class="h-neu2">P/L $</th>'
+        '<th class="h-minus2">Pcs</th><th class="h-minus2">Weight</th><th class="h-minus2">Cost Amount</th><th class="h-minus2">Sold Amount</th><th class="h-neu2">P/L $</th><th class="h-neu2">P/L %</th>'
         '<th class="h-neu2">Pcs</th><th class="h-neu2">Weight</th><th class="h-neu2">Cost Amount $</th>'
-        '<th class="h-neu2">Cost Amount</th><th class="h-neu2">Sale Amount</th><th class="h-neu2">P/L Amount</th></tr></thead><tbody>'
+        '<th class="h-neu2">Cost Amount</th><th class="h-neu2">Sale Amount</th><th class="h-neu2">P/L Amount</th><th class="h-neu2">P/L %</th></tr></thead><tbody>'
     )
     for _, r in df_gio.iterrows():
         tr = '<tr class="gt-row">' if r["Label"] == "Grand Total" else "<tr>"
-        exp_c = f'<td class="c-minus">{fc(r["exp_a"])}</td><td class="{sc(r["net_pl"])}">{fc(r["net_pl"])}</td>' if include_expense else ""
+        exp_c = f'<td class="c-minus">{fc(r["exp_a"])}</td><td class="{sc(r["net_pl"])}">{fc(r["net_pl"])}</td><td class="{sc(r["net_pl_pct"])}">{fp(r["net_pl_pct"])}</td>' if include_expense else ""
         html.append(
             f'{tr}<td>{escape(str(r["Label"]))}</td>'
             f'<td class="c-plus">{fi(r["op_p"])}</td><td class="c-plus">{fw(r["op_w"])}</td><td class="c-plus">{fc(r["op_a"])}</td>'
             f'<td class="c-plus">{fi(r["in_p"])}</td><td class="c-plus">{fw(r["in_w"])}</td><td class="c-plus">{fc(r["in_a"])}</td>'
-            f'<td class="c-minus">{fi(r["out_p"])}</td><td class="c-minus">{fw(r["out_w"])}</td><td class="c-minus">{fc(r["out_c"])}</td><td class="c-minus">{fc(r["out_s"])}</td><td class="{sc(r["out_pl"])}">{fc(r["out_pl"])}</td>'
+            f'<td class="c-minus">{fi(r["out_p"])}</td><td class="c-minus">{fw(r["out_w"])}</td><td class="c-minus">{fc(r["out_c"])}</td><td class="c-minus">{fc(r["out_s"])}</td><td class="{sc(r["out_pl"])}">{fc(r["out_pl"])}</td><td class="{sc(r["out_pl_pct"])}">{fp(r["out_pl_pct"])}</td>'
             f'<td class="c-neu">{fi(r["bal_p"])}</td><td class="c-neu">{fw(r["bal_w"])}</td><td class="c-neu">{fc(r["bal_c"])}</td>'
-            f'<td class="c-neu">{fc(r["cs_c"])}</td><td class="c-neu">{fc(r["cs_s"])}</td><td class="{sc(r["cs_pl"])}">{fc(r["cs_pl"])}</td>'
+            f'<td class="c-neu">{fc(r["cs_c"])}</td><td class="c-neu">{fc(r["cs_s"])}</td><td class="{sc(r["cs_pl"])}">{fc(r["cs_pl"])}</td><td class="{sc(r["cs_pl_pct"])}">{fp(r["cs_pl_pct"])}</td>'
             f'<td class="c-neu">{fc(r["per_day"])}</td><td class="c-neu">{fn(r["inv_days"])}</td><td class="c-neu">{fn(r["inv_mon"])}</td>'
-            f'<td class="{sc(r["s_rev"])}">{fc(r["s_rev"])}</td><td class="{sc(r["pl_comp"])}">{fc(r["pl_comp"])}</td>{exp_c}</tr>'
+            f'<td class="{sc(r["s_rev"])}">{fc(r["s_rev"])}</td><td class="{sc(r["pl_comp"])}">{fc(r["pl_comp"])}</td><td class="{sc(r["pl_comp_pct"])}">{fp(r["pl_comp_pct"])}</td>{exp_c}</tr>'
         )
     html.append("</tbody></table></div></div>")
     return "".join(html)
@@ -1444,20 +1457,20 @@ def generate_gio_excel_bytes(sections_list: list, days_elapsed: int, latest_mont
     ws = wb.add_worksheet("Goods In-Out Summary")
     ws.hide_gridlines(2)
 
-    NI, NW, NN, NC = "#,##0", "#,##0.00", "#,##0", '_($* #,##0.00_);_($* (#,##0.00);_($* "-"??_);_(@_)'
+    NI, NW, NN, NP, NC = "#,##0", "#,##0.00", "#,##0", "0.00%", '_($* #,##0.00_);_($* (#,##0.00);_($* "-"??_);_(@_)'
     mk = lambda *a, **kw: _mk_xl_fmt(wb, *a, **kw)
     f_ban = wb.add_format({"font_name": "Century Gothic", "font_size": 14, "bold": True, "font_color": "#FFFFFF", "bg_color": "#1F4E78", "align": "center", "valign": "vcenter"})
     f_lh, f_b1, f_b2 = mk("#1F4E78", "#FFFFFF", True, "center"), mk("#DDEBF7", "#1F4E78", True, "center"), mk("#5B9BD5", "#000000", True, "center")
     f_p1, f_p2, f_g1, f_g2, f_y1 = mk("#F8CBAD", "#9C0006", True, "center"), mk("#F4B084", "#000000", True, "center"), mk("#A9D08E", "#000000", True, "center"), mk("#C6E0B4", "#000000", True, "center"), mk("#FFE699", "#000000", True, "center")
     f_lbl = mk("#FFFFFF", "#1F4E78", True, "left")
     f_bi, f_bw, f_bc = mk("#EFF5FB", "#1F4E78", False, "right", NI), mk("#EFF5FB", "#1F4E78", False, "right", NW), mk("#EFF5FB", "#1F4E78", False, "right", NC)
-    f_pi, f_pw, f_pc = mk("#FDF2EB", "#9C0006", False, "right", NI), mk("#FDF2EB", "#9C0006", False, "right", NW), mk("#FDF2EB", "#9C0006", False, "right", NC)
-    f_gc, f_yc, f_yn = mk("#EDF6E8", "#000000", False, "right", NC), mk("#FFF9E6", "#000000", False, "right", NC), mk("#FFF9E6", "#000000", False, "right", NN)
+    f_pi, f_pw, f_pc, f_pp = mk("#FDF2EB", "#9C0006", False, "right", NI), mk("#FDF2EB", "#9C0006", False, "right", NW), mk("#FDF2EB", "#9C0006", False, "right", NC), mk("#FDF2EB", "#9C0006", False, "right", NP)
+    f_gc, f_gp, f_yc, f_yn = mk("#EDF6E8", "#000000", False, "right", NC), mk("#EDF6E8", "#000000", False, "right", NP), mk("#FFF9E6", "#000000", False, "right", NC), mk("#FFF9E6", "#000000", False, "right", NN)
     f_tl = mk("#1F4E78", "#FFFFFF", True, "left", None, 2, 2)
-    f_ti, f_tw, f_tc, f_tn = mk("#2F5597", "#FFFFFF", True, "right", NI, 2, 2), mk("#2F5597", "#FFFFFF", True, "right", NW, 2, 2), mk("#2F5597", "#FFFFFF", True, "right", NC, 2, 2), mk("#2F5597", "#FFFFFF", True, "right", NN, 2, 2)
+    f_ti, f_tw, f_tc, f_tn, f_tp = mk("#2F5597", "#FFFFFF", True, "right", NI, 2, 2), mk("#2F5597", "#FFFFFF", True, "right", NW, 2, 2), mk("#2F5597", "#FFFFFF", True, "right", NC, 2, 2), mk("#2F5597", "#FFFFFF", True, "right", NN, 2, 2), mk("#2F5597", "#FFFFFF", True, "right", NP, 2, 2)
 
     ws.set_row(0, 26)
-    ws.merge_range(0, 1, 0, 25, f"Goods In-Out Summary Updated till {latest_month} (Days: {days_elapsed})", f_ban)
+    ws.merge_range(0, 1, 0, 29, f"Goods In-Out Summary Updated till {latest_month} (Days: {days_elapsed})", f_ban)
     cur_r = 2
 
     for dim_title, df_sec, inc_exp, is_month in sections_list:
@@ -1466,17 +1479,18 @@ def generate_gio_excel_bytes(sections_list: list, days_elapsed: int, latest_mont
         ws.set_row(cur_r, 22)
         ws.set_row(cur_r + 1, 20)
         ws.merge_range(cur_r, 1, cur_r + 1, 1, dim_title, f_lh)
-        for s, e, t, fm in [(2, 4, "Opening", f_b1), (5, 7, "Inward", f_b1), (8, 12, "Outward", f_p1), (13, 15, "BALANCE", f_b1), (16, 18, "CURRENT STOCK", f_g1)]:
+        for s, e, t, fm in [(2, 4, "Opening", f_b1), (5, 7, "Inward", f_b1), (8, 13, "Outward", f_p1), (14, 16, "BALANCE", f_b1), (17, 20, "CURRENT STOCK", f_g1)]:
             ws.merge_range(cur_r, s, cur_r, e, t, fm)
-        for c, t, fm in [(19, "Per Day Sold $", f_y1), (20, "Inv Days", f_y1), (21, "Inv Month", f_y1), (22, "Stock Revaluation", f_p1), (23, "P/L Comp With S.Rev", f_g1)]:
+        for c, t, fm in [(21, "Per Day Sold $", f_y1), (22, "Inv Days", f_y1), (23, "Inv Month", f_y1), (24, "Stock Revaluation", f_p1), (25, "P/L Comp With S.Rev", f_g1), (26, "P/L Comp %", f_g1)]:
             ws.merge_range(cur_r, c, cur_r + 1, c, t, fm)
         if inc_exp:
-            ws.merge_range(cur_r, 24, cur_r + 1, 24, "Expense (+)", f_b1)
-            ws.merge_range(cur_r, 25, cur_r + 1, 25, "Profit/Loss Amount", f_g1)
+            ws.merge_range(cur_r, 27, cur_r + 1, 27, "Expense (+)", f_b1)
+            ws.merge_range(cur_r, 28, cur_r + 1, 28, "Profit/Loss Amount", f_g1)
+            ws.merge_range(cur_r, 29, cur_r + 1, 29, "Net P/L %", f_g1)
         for ci, lbl, fm in [
             (2, "Pcs", f_b2), (3, "Weight", f_b2), (4, "Cost Amount", f_b2), (5, "Pcs", f_b2), (6, "Weight", f_b2), (7, "Cost Amount", f_b2),
-            (8, "Pcs", f_p2), (9, "Weight", f_p2), (10, "Cost Amount", f_p2), (11, "Sold Amount", f_p2), (12, "P/L $", f_p2),
-            (13, "Pcs", f_b2), (14, "Weight", f_b2), (15, "Cost Amount $", f_b2), (16, "Cost Amount", f_g2), (17, "Sale Amount", f_g2), (18, "P/L Amount", f_g2),
+            (8, "Pcs", f_p2), (9, "Weight", f_p2), (10, "Cost Amount", f_p2), (11, "Sold Amount", f_p2), (12, "P/L $", f_p2), (13, "P/L %", f_p2),
+            (14, "Pcs", f_b2), (15, "Weight", f_b2), (16, "Cost Amount $", f_b2), (17, "Cost Amount", f_g2), (18, "Sale Amount", f_g2), (19, "P/L Amount", f_g2), (20, "P/L %", f_g2),
         ]:
             ws.write(cur_r + 1, ci, lbl, fm)
 
@@ -1487,20 +1501,24 @@ def generate_gio_excel_bytes(sections_list: list, days_elapsed: int, latest_mont
             er = ri + 1
             ws.set_row(ri, 19)
             ws.write(ri, 1, r["Label"], f_lbl)
-            for ci, k, fm in [(2, "op_p", f_bi), (3, "op_w", f_bw), (4, "op_a", f_bc), (5, "in_p", f_bi), (6, "in_w", f_bw), (7, "in_a", f_bc), (8, "out_p", f_pi), (9, "out_w", f_pw), (10, "out_c", f_pc), (11, "out_s", f_pc), (16, "cs_c", f_gc), (17, "cs_s", f_gc), (22, "s_rev", f_pc)]:
+            for ci, k, fm in [(2, "op_p", f_bi), (3, "op_w", f_bw), (4, "op_a", f_bc), (5, "in_p", f_bi), (6, "in_w", f_bw), (7, "in_a", f_bc), (8, "out_p", f_pi), (9, "out_w", f_pw), (10, "out_c", f_pc), (11, "out_s", f_pc), (17, "cs_c", f_gc), (18, "cs_s", f_gc), (24, "s_rev", f_pc)]:
                 ws.write_number(ri, ci, r[k], fm)
             ws.write_formula(ri, 12, f'=IFERROR(L{er}-K{er},"")', f_pc)
-            ws.write_formula(ri, 13, f'=IFERROR(C{er}+F{er}-I{er},"")', f_bi)
-            ws.write_formula(ri, 14, f'=IFERROR(D{er}+G{er}-J{er},"")', f_bw)
-            ws.write_formula(ri, 15, f'=IFERROR(E{er}+H{er}-K{er},"")', f_bc)
-            ws.write_formula(ri, 18, f'=IFERROR(R{er}-Q{er},"")', f_gc)
-            ws.write_formula(ri, 19, f'=IFERROR(ROUND(L{er}/{days_elapsed},2),"")', f_yc)
-            ws.write_formula(ri, 20, f'=IFERROR(IF(ROUND(Q{er}/T{er},0)=0,"",ROUND(Q{er}/T{er},0)),"")', f_yn)
-            ws.write_formula(ri, 21, f'=IFERROR(ROUND(U{er}/30.42,0),"")', f_yn)
-            ws.write_formula(ri, 23, f'=IF(Q{er}>0,Q{er}-((E{er}+H{er})-L{er}),0)', f_gc)
+            ws.write_formula(ri, 13, f'=IFERROR(M{er}/K{er},"")', f_pp)
+            ws.write_formula(ri, 14, f'=IFERROR(C{er}+F{er}-I{er},"")', f_bi)
+            ws.write_formula(ri, 15, f'=IFERROR(D{er}+G{er}-J{er},"")', f_bw)
+            ws.write_formula(ri, 16, f'=IFERROR(E{er}+H{er}-K{er},"")', f_bc)
+            ws.write_formula(ri, 19, f'=IFERROR(S{er}-R{er},"")', f_gc)
+            ws.write_formula(ri, 20, f'=IFERROR(T{er}/R{er},"")', f_gp)
+            ws.write_formula(ri, 21, f'=IFERROR(ROUND(L{er}/{days_elapsed},2),"")', f_yc)
+            ws.write_formula(ri, 22, f'=IFERROR(IF(ROUND(R{er}/V{er},0)=0,"",ROUND(R{er}/V{er},0)),"")', f_yn)
+            ws.write_formula(ri, 23, f'=IFERROR(ROUND(W{er}/30.42,0),"")', f_yn)
+            ws.write_formula(ri, 25, f'=IF(R{er}>0,R{er}-((E{er}+H{er})-L{er}),0)', f_gc)
+            ws.write_formula(ri, 26, f'=IFERROR(Z{er}/L{er},"")', f_gp)
             if inc_exp:
-                ws.write_number(ri, 24, r["exp_a"], f_bc)
-                ws.write_formula(ri, 25, f"=X{er}-Y{er}", f_gc)
+                ws.write_number(ri, 27, r["exp_a"], f_bc)
+                ws.write_formula(ri, 28, f"=Z{er}-AB{er}", f_gc)
+                ws.write_formula(ri, 29, f'=IFERROR(AC{er}/L{er},"")', f_gp)
 
         tot_i = cur_r + 2 + len(data_rows)
         tr = tot_i + 1
@@ -1508,26 +1526,30 @@ def generate_gio_excel_bytes(sections_list: list, days_elapsed: int, latest_mont
         ws.write(tot_i, 1, "Grand Total", f_tl)
         for ci, cl, fm in [(2, "C", f_ti), (3, "D", f_tw), (4, "E", f_tc)]:
             ws.write_formula(tot_i, ci, f"={cl}{first_er}" if is_month else f"=SUM({cl}{first_er}:{cl}{tot_i})", fm)
-        for ci, cl, fm in [(5, "F", f_ti), (6, "G", f_tw), (7, "H", f_tc), (8, "I", f_ti), (9, "J", f_tw), (10, "K", f_tc), (11, "L", f_tc), (16, "Q", f_tc), (17, "R", f_tc), (22, "W", f_tc)]:
+        for ci, cl, fm in [(5, "F", f_ti), (6, "G", f_tw), (7, "H", f_tc), (8, "I", f_ti), (9, "J", f_tw), (10, "K", f_tc), (11, "L", f_tc), (17, "R", f_tc), (18, "S", f_tc), (24, "Y", f_tc)]:
             ws.write_formula(tot_i, ci, f"=SUM({cl}{first_er}:{cl}{tot_i})", fm)
         ws.write_formula(tot_i, 12, f'=IFERROR(L{tr}-K{tr},"")', f_tc)
-        ws.write_formula(tot_i, 13, f'=IFERROR(C{tr}+F{tr}-I{tr},"")', f_ti)
-        ws.write_formula(tot_i, 14, f'=IFERROR(D{tr}+G{tr}-J{tr},"")', f_tw)
-        ws.write_formula(tot_i, 15, f'=IFERROR(E{tr}+H{tr}-K{tr},"")', f_tc)
-        ws.write_formula(tot_i, 18, f'=IFERROR(R{tr}-Q{tr},"")', f_tc)
-        ws.write_formula(tot_i, 19, f'=IFERROR(ROUND(L{tr}/{days_elapsed},2),"")', f_tc)
-        ws.write_formula(tot_i, 20, f'=IFERROR(IF(ROUND(Q{tr}/T{tr},0)=0,"",ROUND(Q{tr}/T{tr},0)),"")', f_tn)
-        ws.write_formula(tot_i, 21, f'=IFERROR(ROUND(U{tr}/30.42,0),"")', f_tn)
-        ws.write_formula(tot_i, 23, f'=IF(Q{tr}>0,Q{tr}-((E{tr}+H{tr})-L{tr}),0)', f_tc)
+        ws.write_formula(tot_i, 13, f'=IFERROR(M{tr}/K{tr},"")', f_tp)
+        ws.write_formula(tot_i, 14, f'=IFERROR(C{tr}+F{tr}-I{tr},"")', f_ti)
+        ws.write_formula(tot_i, 15, f'=IFERROR(D{tr}+G{tr}-J{tr},"")', f_tw)
+        ws.write_formula(tot_i, 16, f'=IFERROR(E{tr}+H{tr}-K{tr},"")', f_tc)
+        ws.write_formula(tot_i, 19, f'=IFERROR(S{tr}-R{tr},"")', f_tc)
+        ws.write_formula(tot_i, 20, f'=IFERROR(T{tr}/R{tr},"")', f_tp)
+        ws.write_formula(tot_i, 21, f'=IFERROR(ROUND(L{tr}/{days_elapsed},2),"")', f_tc)
+        ws.write_formula(tot_i, 22, f'=IFERROR(IF(ROUND(R{tr}/V{tr},0)=0,"",ROUND(R{tr}/V{tr},0)),"")', f_tn)
+        ws.write_formula(tot_i, 23, f'=IFERROR(ROUND(W{tr}/30.42,0),"")', f_tn)
+        ws.write_formula(tot_i, 25, f'=IF(R{tr}>0,R{tr}-((E{tr}+H{tr})-L{tr}),0)', f_tc)
+        ws.write_formula(tot_i, 26, f'=IFERROR(Z{tr}/L{tr},"")', f_tp)
         if inc_exp:
-            ws.write_formula(tot_i, 24, f"=SUM(Y{first_er}:Y{tot_i})", f_tc)
-            ws.write_formula(tot_i, 25, f"=X{tr}-Y{tr}", f_tc)
+            ws.write_formula(tot_i, 27, f"=SUM(AB{first_er}:AB{tot_i})", f_tc)
+            ws.write_formula(tot_i, 28, f"=Z{tr}-AB{tr}", f_tc)
+            ws.write_formula(tot_i, 29, f'=IFERROR(AC{tr}/L{tr},"")', f_tp)
         cur_r = tot_i + 2
 
     ws.set_column(0, 0, 3)
     ws.set_column(1, 1, 22)
-    for c in range(2, 26):
-        ws.set_column(c, c, 10 if c in [2, 5, 8, 13, 20, 21] else (12 if c in [3, 6, 9, 14] else 16))
+    for c in range(2, 30):
+        ws.set_column(c, c, 10 if c in [2, 5, 8, 13, 14, 20, 22, 23, 26, 29] else (12 if c in [3, 6, 9, 15] else 16))
     ws.freeze_panes(4, 2)
     wb.close()
     return output.getvalue()
