@@ -66,6 +66,36 @@ st.set_page_config(
 # ==============================================================================
 st.markdown(
     """<style>
+    @import url('https://fonts.googleapis.com/css2?family=Questrial&display=swap');
+
+    /* Global Century Gothic Font Across Entire App (Icons Safe) */
+    :root, html, body, .stApp,
+    div[data-testid="stAppViewContainer"],
+    div[data-testid="stSidebar"],
+    div[data-testid="stHeader"],
+    div[data-testid="stMarkdownContainer"],
+    div[data-testid="stMetricLabel"],
+    div[data-testid="stMetricValue"],
+    div[data-testid="stMetricDelta"],
+    div[data-testid="stCaptionContainer"],
+    div[data-testid="stAlert"],
+    div[data-testid="stFileUploader"],
+    div[data-testid="stExpander"],
+    div[data-testid="stToast"],
+    .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6,
+    .stApp p, .stApp label, .stApp button, .stApp input, .stApp textarea, .stApp select,
+    .stApp th, .stApp td, .stApp li,
+    [data-baseweb="select"], [data-baseweb="input"], [data-baseweb="popover"],
+    [data-baseweb="menu"], [data-baseweb="tooltip"] {
+        font-family: 'Century Gothic', 'Questrial', 'AppleGothic', sans-serif !important;
+        --font: 'Century Gothic', 'Questrial', 'AppleGothic', sans-serif;
+        --gdg-font-family: 'Century Gothic', 'Questrial', 'AppleGothic', sans-serif;
+    }
+    span[data-testid="stIconMaterial"],
+    .material-symbols-rounded,
+    .material-icons {
+        font-family: 'Material Symbols Rounded', 'Material Icons' !important;
+    }
     header[data-testid="stHeader"] { height: 2.9rem !important; background: transparent !important; }
     .block-container, div[data-testid="stMainBlockContainer"] {
         padding-top: 3.6rem !important; padding-bottom: 0rem !important;
