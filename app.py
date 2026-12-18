@@ -281,7 +281,53 @@ st.markdown(
     div[class*="st-key-scroll-body-"] div[data-testid="stExpander"] div[data-testid="stFileUploader"] {
         max-width: 440px !important;
     }
-
+    /* Content-Fitted Slicer Buttons & Header Row (Text Width + Slight Padding) */
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        gap: 8px !important;
+        width: 100% !important;
+    }
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] > div[data-testid="stElementContainer"]:has(div[data-testid="stMarkdown"]) {
+        width: auto !important;
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+    }
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] > div[data-testid="stElementContainer"]:has(div[data-testid="stButton"]) {
+        width: auto !important;
+        flex: 0 0 auto !important;
+    }
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] .slicer-hdr {
+        margin-bottom: 0 !important;
+    }
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-flex-"] {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        gap: 6px !important;
+        width: 100% !important;
+    }
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-flex-"] > div[data-testid="stElementContainer"],
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-flex-"] > .element-container,
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-flex-"] div[data-testid="stButton"],
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] div[data-testid="stButton"] {
+        width: auto !important;
+        max-width: 100% !important;
+        flex: 0 0 auto !important;
+    }
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-flex-"] div[data-testid="stButton"] button,
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] div[data-testid="stButton"] button {
+        width: auto !important;
+        min-width: 0 !important;
+        padding: 0.28rem 0.78rem !important;
+        min-height: 32px !important;
+        border-radius: 7px !important;
+        white-space: nowrap !important;
+        font-size: 12.5px !important;
+    }
     /* Sleek Scrollbars */
     div[class*="st-key-scroll-body-"]::-webkit-scrollbar,
     .rpt-wrap::-webkit-scrollbar { width: 7px; height: 8px; }
