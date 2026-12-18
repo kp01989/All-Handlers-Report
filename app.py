@@ -803,28 +803,20 @@ def render_slicer(title: str, options: list, state_key: str, cols_per_row: int =
     badge = f" ({len(selected)} selected)" if selected else " (All)"
 
     with st.container(border=True):
-        h1, h2 = st.columns([5, 1])
-        h1.markdown(f'<div class="slicer-hdr">🎛️ {title}{badge}</div>', unsafe_allow_html=True)
-        h2.button(
-            "✖ Clear",
-            key=f"{state_key}__clr",
-            use_container_width=True,
-            on_click=_clear_slicer,
-            args=(state_key,),
-        )
-        for r0 in range(0, len(clean_opts), cols_per_row):
-            chunk = clean_opts[r0 : r0 + cols_per_row]
-            weights = [2.4 if (cols_per_row >= 5 and len(opt) >= 8) else 1.0 for opt in chunk]
-            rem = cols_per_row - sum(weights)
-            if rem > 0.1:
-                weights.append(rem)
-            cols = st.columns(weights)
-            for idx, opt in enumerate(chunk):
-                cols[idx].button(
+        with st.container(key=f"slicer-top-{state_key}"):
+            st.markdown(f'<div class="slicer-hdr">🎛️ {title}{badge}</div>', unsafe_allow_html=True)
+            st.button(
+                "✖ Clear",
+                key=f"{state_key}__clr",
+                on_click=_clear_slicer,
+                args=(state_key,),
+            )
+        with st.container(key=f"slicer-flex-{state_key}"):
+            for idx, opt in enumerate(clean_opts):
+                st.button(
                     opt,
-                    key=f"{state_key}__opt_{r0 + idx}",
+                    key=f"{state_key}__opt_{idx}",
                     type="primary" if opt in sel_set else "secondary",
-                    use_container_width=True,
                     on_click=_toggle_slicer_opt,
                     args=(state_key, opt),
                 )
@@ -837,15 +829,14 @@ def render_weight_range_filter(state_prefix: str, title: str = "Weight Range (Ct
     badge = f" ({lbl_r})" if lbl_r else " (All)"
 
     with st.container(border=True):
-        h1, h2 = st.columns([5, 1])
-        h1.markdown(f'<div class="slicer-hdr">⚖️ {title}{badge}</div>', unsafe_allow_html=True)
-        h2.button(
-            "✖ Clear",
-            key=f"{state_prefix}__wclr",
-            use_container_width=True,
-            on_click=_clear_weight_range,
-            args=(k_min, k_max),
-        )
+        with st.container(key=f"slicer-top-{state_prefix}"):
+            st.markdown(f'<div class="slicer-hdr">⚖️ {title}{badge}</div>', unsafe_allow_html=True)
+            st.button(
+                "✖ Clear",
+                key=f"{state_prefix}__wclr",
+                on_click=_clear_weight_range,
+                args=(k_min, k_max),
+            )
         wc1, wc2 = st.columns(2)
         min_w = wc1.number_input(
             "Min. Weight (Cts)", min_value=0.0, max_value=100.0,
