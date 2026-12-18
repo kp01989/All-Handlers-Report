@@ -17,20 +17,80 @@ import streamlit as st
 import xlsxwriter
 
 # ==============================================================================
-# PAGE CONFIG & UNIFIED DARK THEME + NATIVE FREEZE PANES CSS
+# CUSTOM SVG BRAND ICON & PAGE CONFIG
 # ==============================================================================
+APP_LOGO_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e3a5f"/>
+    </linearGradient>
+    <linearGradient id="gemTop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e0f2fe"/>
+      <stop offset="55%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+    <linearGradient id="gemBot" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#60a5fa"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="barGrad" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#6ee7b7"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bgGrad)" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1.8"/>
+  <polygon points="20,14 44,14 54,26 32,52 10,26" fill="url(#gemBot)"/>
+  <polygon points="20,14 44,14 54,26 10,26" fill="url(#gemTop)"/>
+  <polygon points="20,14 32,26 10,26" fill="#bae6fd" fill-opacity="0.45"/>
+  <polygon points="44,14 32,26 54,26" fill="#0284c7" fill-opacity="0.45"/>
+  <polygon points="23,26 41,26 32,52" fill="#93c5fd" fill-opacity="0.28"/>
+  <polyline points="10,26 54,26" stroke="#e0f2fe" stroke-opacity="0.65" stroke-width="1.1"/>
+  <polyline points="20,14 23,26 32,52 41,26 44,14" fill="none" stroke="#e0f2fe" stroke-opacity="0.5" stroke-width="1"/>
+  <rect x="44" y="45" width="3.5" height="9" rx="1.2" fill="url(#barGrad)"/>
+  <rect x="49.5" y="40" width="3.5" height="14" rx="1.2" fill="url(#barGrad)"/>
+  <rect x="55" y="34" width="3.5" height="20" rx="1.2" fill="url(#barGrad)"/>
+</svg>"""
+
+_PAGE_ICON_URI = "data:image/svg+xml;base64," + base64.b64encode(APP_LOGO_SVG.encode("utf-8")).decode("ascii")
+
 st.set_page_config(
-    page_title="Surat Handlers Analysis ",
-    page_icon="💠",
+    page_title="Diamond Handlers Analytics",
+    page_icon=_PAGE_ICON_URI,
     layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="expanded",
 )
 
+# ==============================================================================
+# UNIFIED DARK THEME & NATIVE FREEZE PANES CSS
+# ==============================================================================
 st.markdown(
     """<style>
-    .block-container { padding-top: 3.0rem !important; padding-bottom: 0rem !important; }
+    .block-container { padding-top: 2.6rem !important; padding-bottom: 0rem !important; }
     section[data-testid="stMain"] { overflow-y: hidden !important; }
     div[data-testid="stMetricValue"] { font-size: 1.4rem; }
+
+    /* Brand Header Bar (Main Page Top — Frozen Above Tabs) */
+    .app-brand-bar {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 4px 2px 8px 2px; margin-bottom: 4px;
+    }
+    .app-brand-left { display: flex; align-items: center; gap: 12px; }
+    .app-brand-logo svg { width: 38px; height: 38px; display: block; filter: drop-shadow(0 2px 6px rgba(56, 189, 248, 0.25)); }
+    .app-brand-title {
+        font-family: 'Century Gothic', 'Segoe UI', Arial, sans-serif;
+        font-size: 1.42rem; font-weight: 800; color: #f0f6fc;
+        letter-spacing: 0.4px; line-height: 1.15; margin: 0;
+    }
+    .app-brand-sub {
+        font-size: 0.78rem; color: #8b949e; letter-spacing: 0.6px;
+        text-transform: uppercase; margin-top: 2px; font-weight: 600;
+    }
+    .app-brand-pill {
+        background: #161b22; border: 1px solid #30363d; color: #9ab9d4;
+        font-size: 0.78rem; font-weight: 600; padding: 4px 12px; border-radius: 20px;
+        letter-spacing: 0.3px;
+    }
 
     /* Frozen Top Navigation Bars */
     div.st-key-nav-main-bar, div.st-key-nav-sub-bar {
@@ -54,24 +114,24 @@ st.markdown(
         border-bottom: 2px solid #ff4b4b !important; font-weight: 700 !important;
     }
     .reports-sticky-hdr {
-        font-size: 1.35rem; font-weight: 700; color: #f0f6fc;
+        font-size: 1.25rem; font-weight: 700; color: #f0f6fc;
         margin: 2px 0; padding: 0; line-height: 1.25;
     }
 
     /* Native Freeze Panes: Only Body Container Scrolls */
     div.st-key-scroll-body-main {
-        height: calc(100vh - 120px) !important; max-height: calc(100vh - 120px) !important;
+        height: calc(100vh - 168px) !important; max-height: calc(100vh - 168px) !important;
         min-height: 300px !important; overflow-y: auto !important; overflow-x: hidden !important;
         padding: 8px 10px 56px 0 !important;
     }
     div.st-key-scroll-body-reports {
-        height: calc(100vh - 220px) !important; max-height: calc(100vh - 220px) !important;
+        height: calc(100vh - 255px) !important; max-height: calc(100vh - 255px) !important;
         min-height: 300px !important; overflow-y: auto !important; overflow-x: hidden !important;
         padding: 8px 10px 64px 0 !important;
     }
     div.st-key-scroll-body-main > *, div.st-key-scroll-body-reports > * { flex-shrink: 0 !important; }
 
-    /* Slicers & Unified Report Tables (Ledger, GIO, Stock, Reval, Sold) */
+    /* Slicers & Unified Report Tables (Bleed-Free Sticky First Column) */
     .slicer-hdr {
         background: #1c2431; color: #f0f6fc; font-weight: 700; font-size: 13px;
         padding: 5px 10px; border-radius: 5px; border-left: 3px solid #58a6ff;
@@ -736,7 +796,7 @@ def sync_persistent_uploads(slot_key: str, widget_files):
 
 def clear_persistent_uploads():
     st.session_state["persisted_uploads"] = {}
-    for k in ["up_1", "up_2", "up_3", "up_4", "up_5", "up_6", "up_7", "up_8", "up_9", "up_10_curr_stock"]:
+    for k in ["up_1", "up_2", "up_3", "up_4", "up_5", "up_6", "up_7", "up_8", "up_9"]:
         st.session_state.pop(k, None)
 
 
@@ -1280,7 +1340,6 @@ def generate_multi_month_ledger_excel(ordered_months: list, per_month_dfs: dict,
     ws.freeze_panes(4, 1)
     wb.close()
     return output.getvalue()
-# ==================== END OF PART 1 ====================
 # ==============================================================================
 # GOODS IN-OUT SUMMARY ENGINE (25-COL FORMAT, WHOLE-NUMBER DAYS/MONTH)
 # ==============================================================================
@@ -1540,7 +1599,8 @@ def generate_gio_excel_bytes(sections_list: list, days_elapsed: int, latest_mont
     ws.freeze_panes(4, 2)
     wb.close()
     return output.getvalue()
-    
+
+
 # ==============================================================================
 # STOCK SUMMARY, REVALUATION MATRIX, SOLD, TOTAL P/L & MONTHLY MERGED EXPORTERS
 # ==============================================================================
@@ -1896,9 +1956,9 @@ def inject_into_master_template(template_path: str, df_io, df_stock, df_reval, d
 
 
 # ==============================================================================
-# SIDEBAR & CACHED DATA LOAD
+# SIDEBAR (CONTROLS & CLOUD STATUS) + CACHED DATA LOAD
 # ==============================================================================
-st.title("💎 Surat Handlers Platform")
+st.sidebar.subheader("⚙️ Global Controls")
 
 st.session_state.setdefault("sb_month_sel", MONTHS_LIST[0])
 st.session_state.setdefault("up_month_sel", st.session_state["sb_month_sel"])
@@ -1957,8 +2017,22 @@ else:
 
 
 # ==============================================================================
-# FROZEN TOP NAVIGATION (4 MAIN TABS + 7 REPORT SUB-TABS)
+# MAIN PAGE EXECUTIVE BRAND HEADER & FROZEN TOP NAVIGATION
 # ==============================================================================
+st.markdown(
+    f"""<div class="app-brand-bar">
+        <div class="app-brand-left">
+            <div class="app-brand-logo">{APP_LOGO_SVG}</div>
+            <div>
+                <div class="app-brand-title">Diamond Handlers Analytics</div>
+                <div class="app-brand-sub">Inventory, Ledger &amp; Performance Intelligence</div>
+            </div>
+        </div>
+        <div class="app-brand-pill">Active Period: {escape(selected_month)}</div>
+    </div>""",
+    unsafe_allow_html=True,
+)
+
 MAIN_TABS = [
     "📤 Monthly Upload & Auto-Merge",
     "✍️ Expense & Interest (Manual)",
@@ -2691,8 +2765,8 @@ with scroll_box:
                         "Grand Total": _sr_col(q[q["Month"].isin(ordered_months)]),
                     }
                     st.markdown(render_styled_report_table(pd.DataFrame(sr_rows), "Search Result wise Monthly Sold Goods", highlight_total_col=True), unsafe_allow_html=True)
-                    if not q.empty:
-                        monthly_rates = []
+
+                    monthly_rates = []
                     for m in ordered_months:
                         qm = q[q["Month"] == m]
                         c_m = float(qm["Weight"].sum())
@@ -2718,11 +2792,11 @@ with scroll_box:
                         st.info("No Sold records match the selected Handler / Weight filters.")
                     else:
                         brk_specs = [
-                            ("1. Monthly Selling Summary", "Month", MONTHS_LIST, "Avg. Sold Disc. %", "Avg. Sold Price $/Cts", "Cost to Sold Amt. $ Diff."),
-                            ("2. Shape wise Sold", "Shape", SHAPE_ORDER, "Avg. Sold Disc. %", "Avg. $/Cts", "Cost to Sale Diff %"),
-                            ("3. Size wise Sold", "Size", SIZE_ORDER_GIO, "Avg. Sold Disc. %", "Avg. $/Cts", "Cost to Sale Diff %"),
-                            ("4. Color wise Sold", "Color", COLOR_ORDER, "Avg. Sold Disc. %", "Avg. $/Cts", "Cost to Sale Diff %"),
-                            ("5. Clarity wise Sold", "Clarity", CLARITY_ORDER, "Avg. Sold Disc. %", "$/Cts", "Cost to Sale Diff %"),
+                            ("1. Monthly Selling Summary", "Month", MONTHS_LIST, "Avg. Sold Disc. %", "Avg. Price $/Cts", "Cost to Sold Amt. $ Diff."),
+                            ("2. Shape wise Sold", "Shape", SHAPE_ORDER, "Avg. Sold Disc. %", "Avg. Price $/Cts", "Cost to Sale Diff %"),
+                            ("3. Size wise Sold", "Size", SIZE_ORDER_GIO, "Avg. Sold Disc. %", "Avg. Price $/Cts", "Cost to Sale Diff %"),
+                            ("4. Color wise Sold", "Color", COLOR_ORDER, "Avg. Sold Disc. %", "Avg. Price $/Cts", "Cost to Sale Diff %"),
+                            ("5. Clarity wise Sold", "Clarity", CLARITY_ORDER, "Avg. Sold Disc. %", "Avg. Price $/Cts", "Cost to Sale Diff %"),
                         ]
                         for t_lbl, c_grp, ord_l, d_c, r_c, df_c in brk_specs:
                             df_st = build_sold_breakdown_df(sf, c_grp, ord_l, d_c, r_c, df_c)
@@ -2824,4 +2898,4 @@ with scroll_box:
                         else:
                             st.warning(f"Saved locally ({file_mb(TEMPLATE_FILE)}), Cloud DB sync note: {msg}")
                     st.rerun()
-# ==================== END OF PART 2 ====================
+
