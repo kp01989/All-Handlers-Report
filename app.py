@@ -169,15 +169,24 @@ st.markdown(
         box-sizing: border-box !important;
     }
 
-    /* Lightweight Instant Tab Loader */
+    /* Full-Screen Blur Overlay Loader */
+    .fast-loader-overlay {
+        position: fixed; inset: 0; z-index: 99999;
+        display: flex; align-items: center; justify-content: center;
+        background: rgba(10, 14, 22, 0.62);
+        backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+        cursor: wait;
+    }
     .fast-loader {
-        display: flex; align-items: center; justify-content: center; gap: 10px;
-        padding: 9px 16px; margin-bottom: 10px; border-radius: 8px;
-        background: #161b22; border: 1px solid rgba(56, 189, 248, 0.35);
-        color: #bae6fd; font-size: 13px; font-weight: 600;
+        display: flex; align-items: center; justify-content: center; gap: 12px;
+        padding: 14px 26px; border-radius: 12px;
+        background: linear-gradient(135deg, #111827, #17253b);
+        border: 1px solid rgba(56, 189, 248, 0.45);
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+        color: #f0f6fc; font-size: 14.5px; font-weight: 700; letter-spacing: 0.3px;
     }
     .fast-spin {
-        width: 15px; height: 15px; border-radius: 50%;
+        width: 18px; height: 18px; border-radius: 50%;
         border: 2.5px solid rgba(56, 189, 248, 0.22);
         border-top-color: #38bdf8;
         animation: fastSpin 0.6s linear infinite;
