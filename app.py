@@ -144,7 +144,7 @@ st.markdown(
     }
     div[class*="st-key-scroll-body-reports-"] {
         width: 100% !important; max-width: 100% !important; box-sizing: border-box !important;
-        height: calc(100vh - 282px) !important; max-height: calc(100vh - 282px) !important;
+        height: calc(100vh - 242px) !important; max-height: calc(100vh - 242px) !important;
         min-height: 300px !important; overflow-y: auto !important; overflow-x: hidden !important;
         padding: 8px 4px 64px 0 !important; scrollbar-gutter: stable;
     }
@@ -2147,7 +2147,6 @@ with st.container(key="nav-main-bar"):
 
 active_main = st.session_state["active_main_tab"]
 if active_main == MAIN_TABS[3]:
-    st.markdown('<div class="reports-sticky-hdr">📊 Reports & Pivot Export</div>', unsafe_allow_html=True)
     with st.container(key="nav-sub-bar"):
         s_cols = st.columns([0.75, 1.35, 1.0, 1.25, 0.65, 1.5, 1.5])
         for i, s_lbl in enumerate(REPORT_SUB_TABS):
