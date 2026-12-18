@@ -2177,7 +2177,6 @@ else:
 # SCROLLABLE BODY (ONLY THIS CONTAINER SCROLLS)
 # ==============================================================================
 with scroll_box:
-    loader_ph.empty()
     # --------------------------------------------------------------------------
     # TAB 1: MONTHLY UPLOAD, AUTO-MERGE, UPLOAD LOG & RAW FILE BACKUP
     # --------------------------------------------------------------------------
