@@ -67,13 +67,18 @@ st.set_page_config(
 st.markdown(
     """<style>
     header[data-testid="stHeader"] { height: 2.9rem !important; background: transparent !important; }
-    .block-container { padding-top: 3.6rem !important; padding-bottom: 0rem !important; }
+    .block-container, div[data-testid="stMainBlockContainer"] {
+        padding-top: 3.6rem !important; padding-bottom: 0rem !important;
+        padding-left: 1.5rem !important; padding-right: 1.5rem !important;
+        max-width: 100% !important; width: 100% !important; box-sizing: border-box !important;
+    }
     section[data-testid="stMain"] { overflow-y: hidden !important; }
     div[data-testid="stMetricValue"] { font-size: 1.4rem; }
 
     /* Brand Header Bar (Main Page Top — Frozen Above Tabs) */
     .app-brand-bar {
         position: relative; display: flex; align-items: center; justify-content: center;
+        width: 100%; box-sizing: border-box;
         padding: 10px 18px; margin-bottom: 8px;
         background: linear-gradient(135deg, #111827 0%, #17253b 50%, #0f172a 100%);
         border: 1px solid rgba(56, 189, 248, 0.32);
@@ -105,6 +110,7 @@ st.markdown(
 
     /* Frozen Top Navigation Bars */
     div.st-key-nav-main-bar, div.st-key-nav-sub-bar {
+        width: 100% !important; max-width: 100% !important;
         border-bottom: 1px solid #30363d; padding-bottom: 4px; margin-bottom: 2px;
     }
     div.st-key-nav-main-bar button, div.st-key-nav-sub-bar button {
@@ -129,26 +135,53 @@ st.markdown(
         margin: 2px 0; padding: 0; line-height: 1.25;
     }
 
-    /* Native Freeze Panes: Only Body Container Scrolls */
+    /* Native Freeze Panes + Uniform 100% Left-to-Right Width Across Every Tab */
     div.st-key-scroll-body-main {
         width: 100% !important; max-width: 100% !important; box-sizing: border-box !important;
         height: calc(100vh - 195px) !important; max-height: calc(100vh - 195px) !important;
         min-height: 300px !important; overflow-y: auto !important; overflow-x: hidden !important;
-        padding: 8px 10px 56px 0 !important; scrollbar-gutter: stable;
+        padding: 8px 4px 56px 0 !important; scrollbar-gutter: stable;
     }
     div.st-key-scroll-body-reports {
         width: 100% !important; max-width: 100% !important; box-sizing: border-box !important;
         height: calc(100vh - 282px) !important; max-height: calc(100vh - 282px) !important;
         min-height: 300px !important; overflow-y: auto !important; overflow-x: hidden !important;
-        padding: 8px 10px 64px 0 !important; scrollbar-gutter: stable;
+        padding: 8px 4px 64px 0 !important; scrollbar-gutter: stable;
     }
     div.st-key-scroll-body-main > *, div.st-key-scroll-body-reports > * {
-        flex-shrink: 0 !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important;
+        flex-shrink: 0 !important;
     }
+    div.st-key-scroll-body-main div[data-testid="stVerticalBlockBorderWrapper"],
+    div.st-key-scroll-body-main div[data-testid="stVerticalBlockBorderWrapper"] > div,
+    div.st-key-scroll-body-main div[data-testid="stVerticalBlock"],
+    div.st-key-scroll-body-main div[data-testid="stElementContainer"],
+    div.st-key-scroll-body-main .element-container,
+    div.st-key-scroll-body-main div[data-testid="stMarkdown"],
+    div.st-key-scroll-body-main div[data-testid="stMarkdownContainer"],
+    div.st-key-scroll-body-reports div[data-testid="stVerticalBlockBorderWrapper"],
+    div.st-key-scroll-body-reports div[data-testid="stVerticalBlockBorderWrapper"] > div,
+    div.st-key-scroll-body-reports div[data-testid="stVerticalBlock"],
+    div.st-key-scroll-body-reports div[data-testid="stElementContainer"],
+    div.st-key-scroll-body-reports .element-container,
     div.st-key-scroll-body-reports div[data-testid="stMarkdown"],
     div.st-key-scroll-body-reports div[data-testid="stMarkdownContainer"] {
         width: 100% !important; max-width: 100% !important; min-width: 0 !important;
+        box-sizing: border-box !important;
     }
+
+    /* Sleek Thin Scrollbars (Consistent Edge Alignment) */
+    div.st-key-scroll-body-main::-webkit-scrollbar,
+    div.st-key-scroll-body-reports::-webkit-scrollbar,
+    .rpt-wrap::-webkit-scrollbar { width: 7px; height: 8px; }
+    div.st-key-scroll-body-main::-webkit-scrollbar-track,
+    div.st-key-scroll-body-reports::-webkit-scrollbar-track,
+    .rpt-wrap::-webkit-scrollbar-track { background: #0e1117; }
+    div.st-key-scroll-body-main::-webkit-scrollbar-thumb,
+    div.st-key-scroll-body-reports::-webkit-scrollbar-thumb,
+    .rpt-wrap::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
+    div.st-key-scroll-body-main::-webkit-scrollbar-thumb:hover,
+    div.st-key-scroll-body-reports::-webkit-scrollbar-thumb:hover,
+    .rpt-wrap::-webkit-scrollbar-thumb:hover { background: #484f58; }
 
     /* Slicers & Unified Report Tables (Bleed-Free Sticky First Column) */
     .slicer-hdr {
@@ -157,7 +190,8 @@ st.markdown(
         margin-bottom: 6px; letter-spacing: 0.3px;
     }
     .rpt-outer {
-        width: 100%; border: 1px solid #30363d; border-radius: 6px;
+        display: block; width: 100% !important; max-width: 100% !important;
+        box-sizing: border-box; border: 1px solid #30363d; border-radius: 6px;
         overflow: hidden; background: #0e1117; margin-bottom: 20px;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
     }
@@ -168,14 +202,17 @@ st.markdown(
     }
     .rpt-title { font-size: 14px; padding: 8px 12px; }
     .banner-row { font-size: 15px; text-align: center; padding: 7px; }
-    .rpt-wrap { width: 100%; overflow-x: auto; background: #0e1117; }
+    .rpt-wrap {
+        display: block; width: 100% !important; max-width: 100% !important;
+        box-sizing: border-box; overflow-x: auto; background: #0e1117;
+    }
 
     table.xl-rpt, table.xl-wide {
         border-collapse: separate; border-spacing: 0;
         font-family: 'Century Gothic', Arial, sans-serif; color: #e6edf3;
     }
-    table.xl-rpt { font-size: 12.5px; width: 100%; }
-    table.xl-wide { font-size: 12px; width: max-content; }
+    table.xl-rpt { font-size: 12.5px; width: 100% !important; min-width: 100% !important; }
+    table.xl-wide { font-size: 12px; width: max-content; min-width: 100% !important; }
     table.xl-rpt th, table.xl-rpt td, table.xl-wide th, table.xl-wide td {
         border-right: 1px solid #262c36; border-bottom: 1px solid #262c36;
         text-align: right; white-space: nowrap;
