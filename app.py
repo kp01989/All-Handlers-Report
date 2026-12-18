@@ -2975,9 +2975,7 @@ with scroll_box:
                     f"✅ **Template Ready:** `{active_tpl}` ({file_mb(active_tpl)})\n\n"
                     f"✅ **App Merged Data Auto-Fetched:** `{len(df_io_master):,}` Inward/Outward | `{len(df_stock_master):,}` Current Stock | `{len(df_reval_master):,}` Revaluation | `{len(df_wl_master):,}` Weight Loss"
                 )
-                if st.button("⚡ Generate Full Pivot Workbook (.xlsx)", type="primary", use_container_width=True, key="btn_gen_pivot_wb"):
-                  type="primary",
-                  key="dl_pivot_workbook",
+                if st.button("⚡ Generate Full Pivot Workbook (.xlsx)", type="primary", key="btn_gen_pivot_wb"):
                     if df_io_master.empty and df_stock_master.empty:
                         st.warning("Please upload and merge data in Tab 1 first.")
                     else:
@@ -2994,7 +2992,6 @@ with scroll_box:
                         file_name=f"Surat_Handlers_Pivot_Analysis_{selected_month.replace(chr(39), '')}.xlsx",
                         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         type="primary",
-                        use_container_width=True,
                         key="dl_pivot_workbook",
                     )
             else:
