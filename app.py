@@ -136,51 +136,66 @@ st.markdown(
     }
 
     /* Native Freeze Panes + Uniform 100% Left-to-Right Width Across Every Tab */
-    div.st-key-scroll-body-main {
+    div[class*="st-key-scroll-body-main-"] {
         width: 100% !important; max-width: 100% !important; box-sizing: border-box !important;
         height: calc(100vh - 195px) !important; max-height: calc(100vh - 195px) !important;
         min-height: 300px !important; overflow-y: auto !important; overflow-x: hidden !important;
         padding: 8px 4px 56px 0 !important; scrollbar-gutter: stable;
     }
-    div.st-key-scroll-body-reports {
+    div[class*="st-key-scroll-body-reports-"] {
         width: 100% !important; max-width: 100% !important; box-sizing: border-box !important;
         height: calc(100vh - 282px) !important; max-height: calc(100vh - 282px) !important;
         min-height: 300px !important; overflow-y: auto !important; overflow-x: hidden !important;
         padding: 8px 4px 64px 0 !important; scrollbar-gutter: stable;
     }
-    div.st-key-scroll-body-main > *, div.st-key-scroll-body-reports > * {
+    div[class*="st-key-scroll-body-main-"] > *, div[class*="st-key-scroll-body-reports-"] > * {
         flex-shrink: 0 !important;
     }
-    div.st-key-scroll-body-main div[data-testid="stVerticalBlockBorderWrapper"],
-    div.st-key-scroll-body-main div[data-testid="stVerticalBlockBorderWrapper"] > div,
-    div.st-key-scroll-body-main div[data-testid="stVerticalBlock"],
-    div.st-key-scroll-body-main div[data-testid="stElementContainer"],
-    div.st-key-scroll-body-main .element-container,
-    div.st-key-scroll-body-main div[data-testid="stMarkdown"],
-    div.st-key-scroll-body-main div[data-testid="stMarkdownContainer"],
-    div.st-key-scroll-body-reports div[data-testid="stVerticalBlockBorderWrapper"],
-    div.st-key-scroll-body-reports div[data-testid="stVerticalBlockBorderWrapper"] > div,
-    div.st-key-scroll-body-reports div[data-testid="stVerticalBlock"],
-    div.st-key-scroll-body-reports div[data-testid="stElementContainer"],
-    div.st-key-scroll-body-reports .element-container,
-    div.st-key-scroll-body-reports div[data-testid="stMarkdown"],
-    div.st-key-scroll-body-reports div[data-testid="stMarkdownContainer"] {
+    div[class*="st-key-scroll-body-main-"] div[data-testid="stVerticalBlockBorderWrapper"],
+    div[class*="st-key-scroll-body-main-"] div[data-testid="stVerticalBlockBorderWrapper"] > div,
+    div[class*="st-key-scroll-body-main-"] div[data-testid="stVerticalBlock"],
+    div[class*="st-key-scroll-body-main-"] div[data-testid="stElementContainer"],
+    div[class*="st-key-scroll-body-main-"] .element-container,
+    div[class*="st-key-scroll-body-main-"] div[data-testid="stMarkdown"],
+    div[class*="st-key-scroll-body-main-"] div[data-testid="stMarkdownContainer"],
+    div[class*="st-key-scroll-body-reports-"] div[data-testid="stVerticalBlockBorderWrapper"],
+    div[class*="st-key-scroll-body-reports-"] div[data-testid="stVerticalBlockBorderWrapper"] > div,
+    div[class*="st-key-scroll-body-reports-"] div[data-testid="stVerticalBlock"],
+    div[class*="st-key-scroll-body-reports-"] div[data-testid="stElementContainer"],
+    div[class*="st-key-scroll-body-reports-"] .element-container,
+    div[class*="st-key-scroll-body-reports-"] div[data-testid="stMarkdown"],
+    div[class*="st-key-scroll-body-reports-"] div[data-testid="stMarkdownContainer"] {
         width: 100% !important; max-width: 100% !important; min-width: 0 !important;
         box-sizing: border-box !important;
     }
 
+    /* Lightweight Instant Tab Loader */
+    .fast-loader {
+        display: flex; align-items: center; justify-content: center; gap: 10px;
+        padding: 9px 16px; margin-bottom: 10px; border-radius: 8px;
+        background: #161b22; border: 1px solid rgba(56, 189, 248, 0.35);
+        color: #bae6fd; font-size: 13px; font-weight: 600;
+    }
+    .fast-spin {
+        width: 15px; height: 15px; border-radius: 50%;
+        border: 2.5px solid rgba(56, 189, 248, 0.22);
+        border-top-color: #38bdf8;
+        animation: fastSpin 0.6s linear infinite;
+    }
+    @keyframes fastSpin { to { transform: rotate(360deg); } }
+
     /* Sleek Thin Scrollbars (Consistent Edge Alignment) */
-    div.st-key-scroll-body-main::-webkit-scrollbar,
-    div.st-key-scroll-body-reports::-webkit-scrollbar,
+    div[class*="st-key-scroll-body-main-"]::-webkit-scrollbar,
+    div[class*="st-key-scroll-body-reports-"]::-webkit-scrollbar,
     .rpt-wrap::-webkit-scrollbar { width: 7px; height: 8px; }
-    div.st-key-scroll-body-main::-webkit-scrollbar-track,
-    div.st-key-scroll-body-reports::-webkit-scrollbar-track,
+    div[class*="st-key-scroll-body-main-"]::-webkit-scrollbar-track,
+    div[class*="st-key-scroll-body-reports-"]::-webkit-scrollbar-track,
     .rpt-wrap::-webkit-scrollbar-track { background: #0e1117; }
-    div.st-key-scroll-body-main::-webkit-scrollbar-thumb,
-    div.st-key-scroll-body-reports::-webkit-scrollbar-thumb,
+    div[class*="st-key-scroll-body-main-"]::-webkit-scrollbar-thumb,
+    div[class*="st-key-scroll-body-reports-"]::-webkit-scrollbar-thumb,
     .rpt-wrap::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
-    div.st-key-scroll-body-main::-webkit-scrollbar-thumb:hover,
-    div.st-key-scroll-body-reports::-webkit-scrollbar-thumb:hover,
+    div[class*="st-key-scroll-body-main-"]::-webkit-scrollbar-thumb:hover,
+    div[class*="st-key-scroll-body-reports-"]::-webkit-scrollbar-thumb:hover,
     .rpt-wrap::-webkit-scrollbar-thumb:hover { background: #484f58; }
 
     /* Slicers & Unified Report Tables (Bleed-Free Sticky First Column) */
@@ -1405,7 +1420,7 @@ def _calc_sales_days(df_io: pd.DataFrame) -> int:
     dts = pd.to_datetime(df_io["Date"], errors="coerce").dropna()
     return max(1, int(np.ceil((dts.max() - pd.Timestamp("2026-11-15")).total_seconds() / 86400.0))) if not dts.empty else 15
 
-
+@st.cache_data(show_spinner=False)
 def build_gio_section(
     df_io, df_stock, df_reval, df_manual, dim_type, keys_order, first_month,
     days_elapsed, include_expense=False, filter_handler=None, filter_month=None,
@@ -1667,7 +1682,7 @@ def _col_letter(n: int) -> str:
         res = chr(65 + rem) + res
     return res
 
-
+@st.cache_data(show_spinner=False)
 def build_stock_pivot_df(df_stk: pd.DataFrame, group_col: str, custom_order=None) -> pd.DataFrame:
     if df_stk.empty or group_col not in df_stk.columns:
         return pd.DataFrame()
@@ -2105,6 +2120,14 @@ REPORT_SUB_TABS = [
     "📥 Full Pivot Workbook (.xlsx)",
 ]
 
+def _set_main_tab(lbl):
+    st.session_state["active_main_tab"] = lbl
+
+
+def _set_sub_tab(lbl):
+    st.session_state["active_sub_tab"] = lbl
+
+
 if st.session_state.get("active_main_tab") not in MAIN_TABS:
     st.session_state["active_main_tab"] = MAIN_TABS[0]
 if st.session_state.get("active_sub_tab") not in REPORT_SUB_TABS:
@@ -2113,9 +2136,14 @@ if st.session_state.get("active_sub_tab") not in REPORT_SUB_TABS:
 with st.container(key="nav-main-bar"):
     m_cols = st.columns(len(MAIN_TABS))
     for i, t_lbl in enumerate(MAIN_TABS):
-        if m_cols[i].button(t_lbl, key=f"nav_main_btn_{i}", type="primary" if st.session_state["active_main_tab"] == t_lbl else "secondary", use_container_width=True):
-            st.session_state["active_main_tab"] = t_lbl
-            st.rerun()
+        m_cols[i].button(
+            t_lbl,
+            key=f"nav_main_btn_{i}",
+            type="primary" if st.session_state["active_main_tab"] == t_lbl else "secondary",
+            use_container_width=True,
+            on_click=_set_main_tab,
+            args=(t_lbl,),
+        )
 
 active_main = st.session_state["active_main_tab"]
 if active_main == MAIN_TABS[3]:
@@ -2123,20 +2151,31 @@ if active_main == MAIN_TABS[3]:
     with st.container(key="nav-sub-bar"):
         s_cols = st.columns([0.75, 1.35, 1.0, 1.25, 0.65, 1.5, 1.5])
         for i, s_lbl in enumerate(REPORT_SUB_TABS):
-            if s_cols[i].button(s_lbl, key=f"nav_sub_btn_{i}", type="primary" if st.session_state["active_sub_tab"] == s_lbl else "secondary", use_container_width=True):
-                st.session_state["active_sub_tab"] = s_lbl
-                st.rerun()
+            s_cols[i].button(
+                s_lbl,
+                key=f"nav_sub_btn_{i}",
+                type="primary" if st.session_state["active_sub_tab"] == s_lbl else "secondary",
+                use_container_width=True,
+                on_click=_set_sub_tab,
+                args=(s_lbl,),
+            )
     active_sub = st.session_state["active_sub_tab"]
-    scroll_box = st.container(border=False, key="scroll-body-reports")
+    scroll_box = st.container(border=False, key=f"scroll-body-reports-{REPORT_SUB_TABS.index(active_sub)}")
 else:
     active_sub = None
-    scroll_box = st.container(border=False, key="scroll-body-main")
+    scroll_box = st.container(border=False, key=f"scroll-body-main-{MAIN_TABS.index(active_main)}")
 
 
 # ==============================================================================
 # SCROLLABLE BODY (ONLY THIS CONTAINER SCROLLS)
 # ==============================================================================
 with scroll_box:
+    loader_ph = st.empty()
+    if active_sub:
+        loader_ph.markdown(
+            f'<div class="fast-loader"><div class="fast-spin"></div><span>Loading {escape(active_sub)}...</span></div>',
+            unsafe_allow_html=True,
+        )
     # --------------------------------------------------------------------------
     # TAB 1: MONTHLY UPLOAD, AUTO-MERGE, UPLOAD LOG & RAW FILE BACKUP
     # --------------------------------------------------------------------------
@@ -2954,4 +2993,4 @@ with scroll_box:
                         else:
                             st.warning(f"Saved locally ({file_mb(TEMPLATE_FILE)}), Cloud DB sync note: {msg}")
                     st.rerun()
-
+    loader_ph.empty()
