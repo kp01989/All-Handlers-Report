@@ -131,16 +131,24 @@ st.markdown(
 
     /* Native Freeze Panes: Only Body Container Scrolls */
     div.st-key-scroll-body-main {
-        height: calc(100vh - 168px) !important; max-height: calc(100vh - 168px) !important;
+        width: 100% !important; max-width: 100% !important; box-sizing: border-box !important;
+        height: calc(100vh - 195px) !important; max-height: calc(100vh - 195px) !important;
         min-height: 300px !important; overflow-y: auto !important; overflow-x: hidden !important;
-        padding: 8px 10px 56px 0 !important;
+        padding: 8px 10px 56px 0 !important; scrollbar-gutter: stable;
     }
     div.st-key-scroll-body-reports {
-        height: calc(100vh - 255px) !important; max-height: calc(100vh - 255px) !important;
+        width: 100% !important; max-width: 100% !important; box-sizing: border-box !important;
+        height: calc(100vh - 282px) !important; max-height: calc(100vh - 282px) !important;
         min-height: 300px !important; overflow-y: auto !important; overflow-x: hidden !important;
-        padding: 8px 10px 64px 0 !important;
+        padding: 8px 10px 64px 0 !important; scrollbar-gutter: stable;
     }
-    div.st-key-scroll-body-main > *, div.st-key-scroll-body-reports > * { flex-shrink: 0 !important; }
+    div.st-key-scroll-body-main > *, div.st-key-scroll-body-reports > * {
+        flex-shrink: 0 !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important;
+    }
+    div.st-key-scroll-body-reports div[data-testid="stMarkdown"],
+    div.st-key-scroll-body-reports div[data-testid="stMarkdownContainer"] {
+        width: 100% !important; max-width: 100% !important; min-width: 0 !important;
+    }
 
     /* Slicers & Unified Report Tables (Bleed-Free Sticky First Column) */
     .slicer-hdr {
