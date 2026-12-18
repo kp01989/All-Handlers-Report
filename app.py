@@ -108,27 +108,33 @@ st.markdown(
         padding: 5px 13px; border-radius: 20px; letter-spacing: 0.35px;
     }
 
-    /* Frozen Top Navigation Bars */
+    /* Frozen Top Navigation Bars (Matching Header Navy-Cyan Glass Effect) */
     div.st-key-nav-main-bar, div.st-key-nav-sub-bar {
         width: 100% !important; max-width: 100% !important;
-        border-bottom: 1px solid #30363d; padding-bottom: 4px; margin-bottom: 2px;
+        border-bottom: 1px solid #30363d; padding-bottom: 6px; margin-bottom: 4px;
     }
     div.st-key-nav-main-bar button, div.st-key-nav-sub-bar button {
-        border: none !important; border-radius: 4px 4px 0 0 !important;
-        background: transparent !important; min-height: 34px !important;
-        padding: 4px 6px !important; font-size: 12.5px !important;
-        font-weight: 600 !important; color: #9ba3b0 !important;
-        border-bottom: 2px solid transparent !important; transition: all 0.15s ease;
+        border: 1px solid transparent !important; border-radius: 8px !important;
+        background: transparent !important; min-height: 36px !important;
+        padding: 5px 8px !important; font-size: 12.5px !important;
+        font-weight: 600 !important; color: #94a3b8 !important;
+        border-bottom: 2px solid transparent !important; transition: all 0.18s ease;
     }
     div.st-key-nav-main-bar button:hover, div.st-key-nav-sub-bar button:hover {
-        color: #ffffff !important; background: #161b22 !important;
+        color: #f0f6fc !important;
+        background: rgba(23, 37, 59, 0.55) !important;
+        border: 1px solid rgba(56, 189, 248, 0.22) !important;
     }
     div.st-key-nav-main-bar button[kind="primary"],
     div.st-key-nav-main-bar button[data-testid="stBaseButton-primary"],
     div.st-key-nav-sub-bar button[kind="primary"],
     div.st-key-nav-sub-bar button[data-testid="stBaseButton-primary"] {
-        color: #ff4b4b !important; background: #161b22 !important;
-        border-bottom: 2px solid #ff4b4b !important; font-weight: 700 !important;
+        color: #f0f6fc !important; font-weight: 700 !important;
+        background: linear-gradient(135deg, #111827 0%, #17253b 50%, #0f172a 100%) !important;
+        border: 1px solid rgba(56, 189, 248, 0.42) !important;
+        border-bottom: 2px solid #38bdf8 !important;
+        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.42), 0 0 10px rgba(56, 189, 248, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+        text-shadow: 0 1px 6px rgba(56, 189, 248, 0.25);
     }
 
     /* Native Freeze Panes + Uniform 100% Left-to-Right Width Across Every Tab */
