@@ -2977,7 +2977,7 @@ with scroll_box:
                 )
                 if st.button("⚡ Generate Full Pivot Workbook (.xlsx)", type="primary", use_container_width=True, key="btn_gen_pivot_wb"):
                   type="primary",
-                        key="dl_pivot_workbook",
+                  key="dl_pivot_workbook",
                     if df_io_master.empty and df_stock_master.empty:
                         st.warning("Please upload and merge data in Tab 1 first.")
                     else:
