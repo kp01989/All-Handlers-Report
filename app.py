@@ -2177,12 +2177,7 @@ else:
 # SCROLLABLE BODY (ONLY THIS CONTAINER SCROLLS)
 # ==============================================================================
 with scroll_box:
-    loader_ph = st.empty()
-    if active_sub:
-        loader_ph.markdown(
-            f'<div class="fast-loader-overlay"><div class="fast-loader"><div class="fast-spin"></div><span>Loading {escape(active_sub)}...</span></div></div>',
-            unsafe_allow_html=True,
-        )
+    loader_ph.empty()
     # --------------------------------------------------------------------------
     # TAB 1: MONTHLY UPLOAD, AUTO-MERGE, UPLOAD LOG & RAW FILE BACKUP
     # --------------------------------------------------------------------------
