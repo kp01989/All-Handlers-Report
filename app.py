@@ -768,7 +768,11 @@ def render_slicer(title: str, options: list, state_key: str, cols_per_row: int =
         )
         for r0 in range(0, len(clean_opts), cols_per_row):
             chunk = clean_opts[r0 : r0 + cols_per_row]
-            cols = st.columns(cols_per_row)
+            weights = [2.4 if (cols_per_row >= 5 and len(opt) >= 8) else 1.0 for opt in chunk]
+            rem = cols_per_row - sum(weights)
+            if rem > 0.1:
+                weights.append(rem)
+            cols = st.columns(weights)
             for idx, opt in enumerate(chunk):
                 cols[idx].button(
                     opt,
