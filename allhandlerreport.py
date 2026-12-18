@@ -2565,7 +2565,7 @@ with scroll_box:
         st.divider()
         st.subheader("💾 Merged Data Snapshot Backup & Restore")
         st.caption("Download a local .zip backup of all merged .parquet files anytime, or upload a .zip snapshot to restore & sync to Cloud DB.")
-        sc1, sc2 = st.columns(2)
+        sc1, sc2 = st.columns([1.0, 3.4], vertical_alignment="bottom")
         sc1.download_button(
             "📦 Download All Merged Data Snapshot (.zip)",
             data=build_parquet_snapshot_zip(),
