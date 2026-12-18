@@ -72,24 +72,34 @@ st.markdown(
 
     /* Brand Header Bar (Main Page Top — Frozen Above Tabs) */
     .app-brand-bar {
-        display: flex; align-items: center; justify-content: space-between;
-        padding: 4px 2px 8px 2px; margin-bottom: 4px;
+        position: relative; display: flex; align-items: center; justify-content: center;
+        padding: 10px 18px; margin-bottom: 8px;
+        background: linear-gradient(135deg, #111827 0%, #17253b 50%, #0f172a 100%);
+        border: 1px solid rgba(56, 189, 248, 0.32);
+        border-radius: 12px;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.07);
     }
-    .app-brand-left { display: flex; align-items: center; gap: 12px; }
-    .app-brand-logo svg { width: 38px; height: 38px; display: block; filter: drop-shadow(0 2px 6px rgba(56, 189, 248, 0.25)); }
+    .app-brand-left { display: flex; align-items: center; gap: 13px; }
+    .app-brand-logo svg {
+        width: 40px; height: 40px; display: block;
+        filter: drop-shadow(0 2px 8px rgba(56, 189, 248, 0.35));
+    }
     .app-brand-title {
         font-family: 'Century Gothic', 'Segoe UI', Arial, sans-serif;
-        font-size: 1.42rem; font-weight: 800; color: #f0f6fc;
-        letter-spacing: 0.4px; line-height: 1.15; margin: 0;
+        font-size: 1.44rem; font-weight: 800; color: #f0f6fc;
+        letter-spacing: 0.5px; line-height: 1.15; margin: 0;
+        text-shadow: 0 1px 6px rgba(56, 189, 248, 0.18);
     }
     .app-brand-sub {
-        font-size: 0.78rem; color: #8b949e; letter-spacing: 0.6px;
+        font-size: 0.76rem; color: #94a3b8; letter-spacing: 0.9px;
         text-transform: uppercase; margin-top: 2px; font-weight: 600;
     }
     .app-brand-pill {
-        background: #161b22; border: 1px solid #30363d; color: #9ab9d4;
-        font-size: 0.78rem; font-weight: 600; padding: 4px 12px; border-radius: 20px;
-        letter-spacing: 0.3px;
+        position: absolute; right: 16px;
+        background: rgba(15, 23, 42, 0.78);
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        color: #bae6fd; font-size: 0.78rem; font-weight: 600;
+        padding: 5px 13px; border-radius: 20px; letter-spacing: 0.35px;
     }
 
     /* Frozen Top Navigation Bars */
