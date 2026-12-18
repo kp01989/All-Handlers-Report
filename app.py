@@ -130,10 +130,6 @@ st.markdown(
         color: #ff4b4b !important; background: #161b22 !important;
         border-bottom: 2px solid #ff4b4b !important; font-weight: 700 !important;
     }
-    .reports-sticky-hdr {
-        font-size: 1.25rem; font-weight: 700; color: #f0f6fc;
-        margin: 2px 0; padding: 0; line-height: 1.25;
-    }
 
     /* Native Freeze Panes + Uniform 100% Left-to-Right Width Across Every Tab */
     div[class*="st-key-scroll-body-main-"] {
@@ -168,29 +164,6 @@ st.markdown(
         width: 100% !important; max-width: 100% !important; min-width: 0 !important;
         box-sizing: border-box !important;
     }
-
-    /* Ultra-Light Full-Screen Overlay Loader (Zero GPU Lag) */
-    .fast-loader-overlay {
-        position: fixed; inset: 0; z-index: 99999;
-        display: flex; align-items: center; justify-content: center;
-        background: rgba(14, 17, 23, 0.92);
-        cursor: wait;
-    }
-    .fast-loader {
-        display: flex; align-items: center; justify-content: center; gap: 12px;
-        padding: 14px 26px; border-radius: 12px;
-        background: linear-gradient(135deg, #111827, #17253b);
-        border: 1px solid rgba(56, 189, 248, 0.45);
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
-        color: #f0f6fc; font-size: 14.5px; font-weight: 700; letter-spacing: 0.3px;
-    }
-    .fast-spin {
-        width: 18px; height: 18px; border-radius: 50%;
-        border: 2.5px solid rgba(56, 189, 248, 0.22);
-        border-top-color: #38bdf8;
-        animation: fastSpin 0.6s linear infinite;
-    }
-    @keyframes fastSpin { to { transform: rotate(360deg); } }
 
     /* Sleek Thin Scrollbars (Consistent Edge Alignment) */
     div[class*="st-key-scroll-body-main-"]::-webkit-scrollbar,
@@ -1419,6 +1392,7 @@ def generate_multi_month_ledger_excel(ordered_months: list, per_month_dfs: dict,
     ws.freeze_panes(4, 1)
     wb.close()
     return output.getvalue()
+# ==================== END OF PART 1 ====================
 # ==============================================================================
 # GOODS IN-OUT SUMMARY ENGINE (25-COL FORMAT, WHOLE-NUMBER DAYS/MONTH)
 # ==============================================================================
@@ -1428,7 +1402,7 @@ def _calc_sales_days(df_io: pd.DataFrame) -> int:
     dts = pd.to_datetime(df_io["Date"], errors="coerce").dropna()
     return max(1, int(np.ceil((dts.max() - pd.Timestamp("2026-11-15")).total_seconds() / 86400.0))) if not dts.empty else 15
 
-@st.cache_data(show_spinner=False)
+
 def build_gio_section(
     df_io, df_stock, df_reval, df_manual, dim_type, keys_order, first_month,
     days_elapsed, include_expense=False, filter_handler=None, filter_month=None,
@@ -1690,7 +1664,7 @@ def _col_letter(n: int) -> str:
         res = chr(65 + rem) + res
     return res
 
-@st.cache_data(show_spinner=False)
+
 def build_stock_pivot_df(df_stk: pd.DataFrame, group_col: str, custom_order=None) -> pd.DataFrame:
     if df_stk.empty or group_col not in df_stk.columns:
         return pd.DataFrame()
@@ -2127,6 +2101,7 @@ REPORT_SUB_TABS = [
     "💰 Total Stock & Revaluation",
     "📥 Full Pivot Workbook (.xlsx)",
 ]
+
 
 def _set_main_tab(lbl):
     st.session_state["active_main_tab"] = lbl
@@ -2994,4 +2969,4 @@ with scroll_box:
                         else:
                             st.warning(f"Saved locally ({file_mb(TEMPLATE_FILE)}), Cloud DB sync note: {msg}")
                     st.rerun()
-    loader_ph.empty()
+# ==================== END OF PART 2 ====================
