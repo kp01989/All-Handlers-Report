@@ -20,10 +20,10 @@ import xlsxwriter
 # PAGE CONFIG & UNIFIED DARK THEME + NATIVE FREEZE PANES CSS
 # ==============================================================================
 st.set_page_config(
-    page_title="Surat Handlers Analysis Platform",
-    page_icon="💎",
+    page_title="Surat Handlers Analysis ",
+    page_icon="💠",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
 st.markdown(
@@ -1898,8 +1898,7 @@ def inject_into_master_template(template_path: str, df_io, df_stock, df_reval, d
 # ==============================================================================
 # SIDEBAR & CACHED DATA LOAD
 # ==============================================================================
-st.sidebar.title("💎 Surat Handlers Platform")
-st.sidebar.caption("Fast Auto-Merge, Slicers & Permanent Cloud DB")
+st.title("💎 Surat Handlers Platform")
 
 st.session_state.setdefault("sb_month_sel", MONTHS_LIST[0])
 st.session_state.setdefault("up_month_sel", st.session_state["sb_month_sel"])
