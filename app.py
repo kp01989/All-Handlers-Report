@@ -1795,48 +1795,6 @@ def build_sold_breakdown_df(s_filt: pd.DataFrame, grp_col: str, ord_list: list, 
     cols = [grp_col, "Pcs", "Weight", "Avg. Size", disc_col, rate_col, "Sold_Amt", "Cost_Amt", diff_col]
     return pd.concat([g[cols], tot], ignore_index=True).rename(columns={"Sold_Amt": "Sold Amount $", "Cost_Amt": "Cost Amount $"})
 
-
-def generate_stock_summary_excel(tables_dict: dict, title_str: str) -> bytes:
-    output = io.BytesIO()
-    wb = xlsxwriter.Workbook(output, {"in_memory": True, "nan_inf_to_errors": True})
-    ws = wb.add_worksheet("Stock Summary")
-    ws.hide_gridlines(2)
-    mk = lambda *a, **kw: _mk_xl_fmt(wb, *a, **kw)
-    f_hdr, f_lbl = mk("#1F4E78", "#FFFFFF", True, "center"), mk(None, "#000000", True, "left")
-    f_i, f_w, f_c = mk(nf="#,##0"), mk(nf="#,##0.00"), mk(nf="$ #,##0.00")
-    f_tl = mk("#1F4E78", "#FFFFFF", True, "left", None, 2, 2)
-    f_ti, f_tw, f_tc = mk("#2F5597", "#FFFFFF", True, "right", "#,##0", 2, 2), mk("#2F5597", "#FFFFFF", True, "right", "#,##0.00", 2, 2), mk("#2F5597", "#FFFFFF", True, "right", "$ #,##0.00", 2, 2)
-
-    ws.write(0, 0, title_str, wb.add_format({"font_name": "Century Gothic", "font_size": 13, "bold": True, "font_color": "#1F4E78"}))
-    rc = 2
-    for df_t in tables_dict.values():
-        if df_t.empty:
-            continue
-        for ci, col in enumerate(df_t.columns):
-            ws.write(rc, ci, col, f_hdr)
-        dt = df_t[df_t.iloc[:, 0] != "Grand Total"].reset_index(drop=True)
-        f_er = rc + 2
-        for idx, r in dt.iterrows():
-            ri = rc + 1 + idx
-            ws.write(ri, 0, r.iloc[0], f_lbl)
-            ws.write_number(ri, 1, r["Stones"], f_i)
-            ws.write_number(ri, 2, r["Weight"], f_w)
-            ws.write_formula(ri, 3, f"=IFERROR(E{ri + 1}/C{ri + 1},0)", f_c)
-            ws.write_number(ri, 4, r["Amount $"], f_c)
-        ti = rc + 1 + len(dt)
-        ws.write(ti, 0, "Grand Total", f_tl)
-        ws.write_formula(ti, 1, f"=SUM(B{f_er}:B{ti})", f_ti)
-        ws.write_formula(ti, 2, f"=SUM(C{f_er}:C{ti})", f_tw)
-        ws.write_formula(ti, 3, f"=IFERROR(E{ti + 1}/C{ti + 1},0)", f_tc)
-        ws.write_formula(ti, 4, f"=SUM(E{f_er}:E{ti})", f_tc)
-        rc = ti + 3
-    ws.set_column(0, 0, 22)
-    ws.set_column(1, 2, 13)
-    ws.set_column(3, 4, 16)
-    wb.close()
-    return output.getvalue()
-
-
 def generate_matrix_excel(df_mat: pd.DataFrame, sheet_name: str, title_str: str) -> bytes:
     output = io.BytesIO()
     wb = xlsxwriter.Workbook(output, {"in_memory": True, "nan_inf_to_errors": True})
@@ -2784,14 +2742,6 @@ with scroll_box:
                         ("11. Milky wise Summary", "Milky", None),
                     ]
                     stk_tbls = {t: build_stock_pivot_df(stk_df, c, o) for t, c, o in p_defs}
-                    st.download_button(
-                        "⬇️ Download Stock Summary (All 11 Tables — Live Formulas).xlsx",
-                        data=generate_stock_summary_excel(stk_tbls, f"Stock Summary — {selected_month}"),
-                        file_name=f"Stock_Summary_{selected_month.replace(chr(39), '')}.xlsx",
-                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                        type="primary",
-                        key="dl_stk_11_xlsx",
-                    )
                     stk_fmt = {"Stones": "int", "Weight": "wt", "$/Cts": "cur", "Amount $": "cur"}
                     for t, td in stk_tbls.items():
                         if not td.empty:
