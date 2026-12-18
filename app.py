@@ -169,12 +169,11 @@ st.markdown(
         box-sizing: border-box !important;
     }
 
-    /* Full-Screen Blur Overlay Loader */
+    /* Ultra-Light Full-Screen Overlay Loader (Zero GPU Lag) */
     .fast-loader-overlay {
         position: fixed; inset: 0; z-index: 99999;
         display: flex; align-items: center; justify-content: center;
-        background: rgba(10, 14, 22, 0.62);
-        backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+        background: rgba(14, 17, 23, 0.92);
         cursor: wait;
     }
     .fast-loader {
