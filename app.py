@@ -66,7 +66,8 @@ st.set_page_config(
 # ==============================================================================
 st.markdown(
     """<style>
-    .block-container { padding-top: 2.6rem !important; padding-bottom: 0rem !important; }
+    header[data-testid="stHeader"] { height: 2.9rem !important; background: transparent !important; }
+    .block-container { padding-top: 3.6rem !important; padding-bottom: 0rem !important; }
     section[data-testid="stMain"] { overflow-y: hidden !important; }
     div[data-testid="stMetricValue"] { font-size: 1.4rem; }
 
