@@ -137,7 +137,7 @@ st.markdown(
         text-shadow: 0 1px 6px rgba(56, 189, 248, 0.25);
     }
 
-    /* Native Freeze Panes + Uniform 100% Left-to-Right Width Across Every Tab */
+    /* Native Freeze Panes + Uniform 100% Table Width (Without Stretching Buttons) */
     div[class*="st-key-scroll-body-main-"] {
         width: 100% !important; max-width: 100% !important; box-sizing: border-box !important;
         height: calc(100vh - 195px) !important; max-height: calc(100vh - 195px) !important;
@@ -156,21 +156,58 @@ st.markdown(
     div[class*="st-key-scroll-body-main-"] div[data-testid="stVerticalBlockBorderWrapper"],
     div[class*="st-key-scroll-body-main-"] div[data-testid="stVerticalBlockBorderWrapper"] > div,
     div[class*="st-key-scroll-body-main-"] div[data-testid="stVerticalBlock"],
-    div[class*="st-key-scroll-body-main-"] div[data-testid="stElementContainer"],
-    div[class*="st-key-scroll-body-main-"] .element-container,
+    div[class*="st-key-scroll-body-main-"] div[data-testid="stHorizontalBlock"],
+    div[class*="st-key-scroll-body-main-"] div[data-testid="stElementContainer"]:has(div[data-testid="stMarkdown"]),
+    div[class*="st-key-scroll-body-main-"] div[data-testid="stElementContainer"]:has(div[data-testid="stDataFrame"]),
+    div[class*="st-key-scroll-body-main-"] div[data-testid="stElementContainer"]:has(div[data-testid="stDataEditor"]),
+    div[class*="st-key-scroll-body-main-"] div[data-testid="stElementContainer"]:has(div[data-testid="stAlert"]),
+    div[class*="st-key-scroll-body-main-"] div[data-testid="stElementContainer"]:has(div[data-testid="stExpander"]),
     div[class*="st-key-scroll-body-main-"] div[data-testid="stMarkdown"],
     div[class*="st-key-scroll-body-main-"] div[data-testid="stMarkdownContainer"],
     div[class*="st-key-scroll-body-reports-"] div[data-testid="stVerticalBlockBorderWrapper"],
     div[class*="st-key-scroll-body-reports-"] div[data-testid="stVerticalBlockBorderWrapper"] > div,
     div[class*="st-key-scroll-body-reports-"] div[data-testid="stVerticalBlock"],
-    div[class*="st-key-scroll-body-reports-"] div[data-testid="stElementContainer"],
-    div[class*="st-key-scroll-body-reports-"] .element-container,
+    div[class*="st-key-scroll-body-reports-"] div[data-testid="stHorizontalBlock"],
+    div[class*="st-key-scroll-body-reports-"] div[data-testid="stElementContainer"]:has(div[data-testid="stMarkdown"]),
+    div[class*="st-key-scroll-body-reports-"] div[data-testid="stElementContainer"]:has(div[data-testid="stDataFrame"]),
+    div[class*="st-key-scroll-body-reports-"] div[data-testid="stElementContainer"]:has(div[data-testid="stDataEditor"]),
+    div[class*="st-key-scroll-body-reports-"] div[data-testid="stElementContainer"]:has(div[data-testid="stAlert"]),
+    div[class*="st-key-scroll-body-reports-"] div[data-testid="stElementContainer"]:has(div[data-testid="stExpander"]),
     div[class*="st-key-scroll-body-reports-"] div[data-testid="stMarkdown"],
     div[class*="st-key-scroll-body-reports-"] div[data-testid="stMarkdownContainer"] {
         width: 100% !important; max-width: 100% !important; min-width: 0 !important;
         box-sizing: border-box !important;
     }
 
+    /* Compact Content-Fitted Action Rows, Buttons & Uploaders Across Entire App */
+    div[class*="st-key-scroll-body-"] > div[data-testid="stElementContainer"]:has(> div[data-testid="stButton"]),
+    div[class*="st-key-scroll-body-"] > div[data-testid="stElementContainer"]:has(> div[data-testid="stDownloadButton"]) {
+        width: fit-content !important; max-width: 100% !important;
+    }
+    div[class*="st-key-scroll-body-"] > div[data-testid="stElementContainer"] div[data-testid="stButton"] button,
+    div[class*="st-key-scroll-body-"] > div[data-testid="stElementContainer"] div[data-testid="stDownloadButton"] button,
+    div[class*="st-key-compact-row-"] div[data-testid="stButton"] button,
+    div[class*="st-key-compact-row-"] div[data-testid="stDownloadButton"] button {
+        width: auto !important; padding: 0.42rem 1.25rem !important;
+        border-radius: 8px !important; font-weight: 600 !important;
+    }
+    div[class*="st-key-compact-row-"] {
+        display: flex !important; flex-direction: row !important; flex-wrap: wrap !important;
+        align-items: flex-end !important; gap: 14px !important; width: 100% !important;
+    }
+    div[class*="st-key-compact-row-"] > div[data-testid="stElementContainer"],
+    div[class*="st-key-compact-row-"] > .element-container {
+        width: auto !important; max-width: 100% !important; flex: 0 0 auto !important;
+    }
+    div[class*="st-key-compact-row-"] div[data-testid="stFileUploader"] {
+        width: 360px !important; max-width: 100% !important;
+    }
+    div[class*="st-key-compact-row-"] div[data-testid="stFileUploader"] section {
+        padding: 6px 12px !important; min-height: 38px !important;
+    }
+    div[class*="st-key-scroll-body-"] div[data-testid="stExpander"] div[data-testid="stFileUploader"] {
+        max-width: 440px !important;
+    }
     /* Sleek Thin Scrollbars (Consistent Edge Alignment) */
     div[class*="st-key-scroll-body-main-"]::-webkit-scrollbar,
     div[class*="st-key-scroll-body-reports-"]::-webkit-scrollbar,
@@ -2200,9 +2237,10 @@ with scroll_box:
         if att:
             st.caption("📎 **Currently Attached (Survives Page Refresh):** " + " | ".join(att))
 
-        bc1, bc2 = st.columns([4, 1])
-        process_clicked = bc1.button("🚀 Fast Process, Merge & Sync to Cloud DB", type="primary", use_container_width=True, key="btn_process_merge")
-        if bc2.button("🗑️ Clear Attached", use_container_width=True, key="btn_clear_attached"):
+        with st.container(key="compact-row-upload"):
+            process_clicked = st.button("🚀 Fast Process, Merge & Sync to Cloud DB", type="primary", key="btn_process_merge")
+            clear_clicked = st.button("🗑️ Clear Attached", key="btn_clear_attached")
+        if clear_clicked:
             clear_persistent_uploads()
             st.rerun()
 
@@ -2565,17 +2603,16 @@ with scroll_box:
         st.divider()
         st.subheader("💾 Merged Data Snapshot Backup & Restore")
         st.caption("Download a local .zip backup of all merged .parquet files anytime, or upload a .zip snapshot to restore & sync to Cloud DB.")
-        sc1, sc2 = st.columns([1.0, 3.4], vertical_alignment="bottom")
-        sc1.download_button(
-            "📦 Download All Merged Data Snapshot (.zip)",
-            data=build_parquet_snapshot_zip(),
-            file_name=f"Merged_Data_Snapshot_{selected_month.replace(chr(39), '')}.zip",
-            mime="application/zip",
-            type="primary",
-            use_container_width=True,
-            key="dl_parquet_snapshot_zip",
-        )
-        snap_up = sc2.file_uploader("♻️ Restore Merged Data Snapshot (.zip)", type=["zip"], key="up_parquet_snapshot_zip")
+        with st.container(key="compact-row-snap"):
+            st.download_button(
+                "📦 Download All Merged Data Snapshot (.zip)",
+                data=build_parquet_snapshot_zip(),
+                file_name=f"Merged_Data_Snapshot_{selected_month.replace(chr(39), '')}.zip",
+                mime="application/zip",
+                type="primary",
+                key="dl_parquet_snapshot_zip",
+            )
+            snap_up = st.file_uploader("♻️ Restore Merged Data Snapshot (.zip)", type=["zip"], key="up_parquet_snapshot_zip")
         if snap_up is not None and st.session_state.get("last_restored_snap") != f"{snap_up.name}:{snap_up.size}":
             with st.spinner("Restoring snapshot & syncing to Cloud DB..."):
                 rf = restore_parquet_snapshot_zip(snap_up.getvalue())
@@ -2939,6 +2976,8 @@ with scroll_box:
                     f"✅ **App Merged Data Auto-Fetched:** `{len(df_io_master):,}` Inward/Outward | `{len(df_stock_master):,}` Current Stock | `{len(df_reval_master):,}` Revaluation | `{len(df_wl_master):,}` Weight Loss"
                 )
                 if st.button("⚡ Generate Full Pivot Workbook (.xlsx)", type="primary", use_container_width=True, key="btn_gen_pivot_wb"):
+                  type="primary",
+                        key="dl_pivot_workbook",
                     if df_io_master.empty and df_stock_master.empty:
                         st.warning("Please upload and merge data in Tab 1 first.")
                     else:
