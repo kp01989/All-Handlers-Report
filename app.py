@@ -647,7 +647,7 @@ def sort_by_order(df: pd.DataFrame, col: str, order_list: list, secondary_col: s
     return out.drop(columns="__ord").reset_index(drop=True)
 
 # ==============================================================================
-# DATA SECURITY & ADMIN PASSWORD GATE (STREAMLIT SECRETS)
+# ADMIN ACCESS GATE (SECRET URL ?admin=1 + STREAMLIT SECRETS)
 # ==============================================================================
 def _get_admin_password() -> str:
     try:
@@ -660,39 +660,59 @@ def _get_admin_password() -> str:
     return ""
 
 
+def _is_admin_url_requested() -> bool:
+    try:
+        val = st.query_params.get("admin", "")
+        if isinstance(val, list):
+            val = val[0] if val else ""
+        return str(val).strip().lower() in ("1", "true", "yes", "login")
+    except Exception:
+        return False
+
+
+def _exit_admin_url():
+    try:
+        st.query_params.pop("admin", None)
+    except Exception:
+        pass
+
+
 def is_admin_unlocked() -> bool:
     return bool(_get_admin_password()) and bool(st.session_state.get("admin_unlocked", False))
 
 
 def _lock_admin():
     st.session_state["admin_unlocked"] = False
+    st.session_state["active_main_tab"] = MAIN_TABS[3]
+    st.session_state["active_sub_tab"] = REPORT_SUB_TABS[0]
+    _exit_admin_url()
 
 
-def render_admin_gate(section_label: str, key_prefix: str) -> bool:
-    if is_admin_unlocked():
-        return True
+def render_admin_login_screen():
     secret_pwd = _get_admin_password()
     if not secret_pwd:
-        st.error("🔒 Security active: Streamlit Manage app → Secrets ma `ADMIN_PASSWORD` set karo.")
-        return False
+        st.error("🔒 Admin Login unavailable: Streamlit Manage app → Secrets ma `ADMIN_PASSWORD` set karo.")
+        st.button("← Back to Reports", key="btn_admin_back_nosec", on_click=_exit_admin_url)
+        return
 
-    _, mid, _ = st.columns([1.2, 1.8, 1.2])
+    st.write("")
+    _, mid, _ = st.columns([1.2, 1.6, 1.2])
     with mid:
-        with st.container(border=True, key=f"admin-lock-card-{key_prefix}"):
+        with st.container(border=True, key="admin-lock-card-main"):
             st.markdown(
-                f'<div class="admin-lock-hdr">🔒 {escape(section_label)}</div>'
-                '<div class="admin-lock-sub">Data upload, edit, restore &amp; delete mate Admin Password nakho.</div>',
+                '<div class="admin-lock-hdr">🔐 Admin Access Login</div>'
+                '<div class="admin-lock-sub">Upload, Expense, Audit &amp; Pivot Export tabs unlock karva password nakho.</div>',
                 unsafe_allow_html=True,
             )
-            with st.form(key=f"admin_form_{key_prefix}", clear_on_submit=True):
+            with st.form(key="admin_login_form", clear_on_submit=True):
                 entered = st.text_input(
                     "Admin Password",
                     type="password",
-                    placeholder="Enter password...",
-                    key=f"admin_inp_{key_prefix}",
+                    placeholder="Enter admin password...",
+                    key="admin_login_inp",
                 )
                 submitted = st.form_submit_button(
-                    "🔓 Unlock Data Access",
+                    "🔓 Unlock Admin Panel",
                     type="primary",
                     use_container_width=True,
                 )
@@ -702,7 +722,13 @@ def render_admin_gate(section_label: str, key_prefix: str) -> bool:
                     st.rerun()
                 else:
                     st.error("❌ Wrong password! Fari try karo.")
-    return False
+            st.button(
+                "← Back to Reports",
+                key="btn_admin_back",
+                use_container_width=True,
+                on_click=_exit_admin_url,
+            )
+
 
 # ==============================================================================
 # PERMANENT CLOUD DB AUTO-SYNC (PRIVATE GITHUB DATA REPO)
@@ -2308,108 +2334,8 @@ def _render_monthly_merge_controls(matched_months, key_suffix, use_full_width=Fa
 
 
 # ==============================================================================
-# SIDEBAR (CONTROLS & CLOUD STATUS) + ZERO-COPY CACHED DATA LOAD
+# ZERO-COPY DATA LOAD, ROLE-BASED SIDEBAR & FROZEN TOP NAVIGATION
 # ==============================================================================
-st.sidebar.subheader("⚙️ Global Controls")
-st.session_state.setdefault("sb_month_sel", MONTHS_LIST[0])
-st.session_state.setdefault("up_month_sel", st.session_state["sb_month_sel"])
-
-
-def _sync_month(src_key):
-    val = st.session_state[src_key]
-    st.session_state["sb_month_sel"] = val
-    st.session_state["up_month_sel"] = val
-
-
-selected_month = st.sidebar.selectbox(
-    "Select Active Month",
-    MONTHS_LIST,
-    key="sb_month_sel",
-    on_change=_sync_month,
-    args=("sb_month_sel",),
-)
-cl_def = (
-    "Nov'2025-26"
-    if selected_month == "Nov'2026-27"
-    else MONTHS_LIST[max(0, MONTHS_LIST.index(selected_month) - 1)]
-)
-selected_cl_month = st.sidebar.text_input("Closing / Prev Month (Cl. Month)", value=cl_def)
-replace_mode = st.sidebar.checkbox(
-    "Replace existing data for selected Month & Status",
-    value=True,
-    help="Prevents duplicates if you re-upload a corrected file.",
-)
-
-st.sidebar.divider()
-st.sidebar.subheader("🔐 Data Security")
-if is_admin_unlocked():
-    st.sidebar.success("🔓 Admin Unlocked")
-    st.sidebar.button("🔒 Lock Data Access", use_container_width=True, key="btn_lock_admin", on_click=_lock_admin)
-else:
-    st.sidebar.info("🔒 Data Edit Locked (View-Only)")
-st.sidebar.divider()
-st.sidebar.subheader("☁️ Permanent Cloud DB")
-if _CLOUD_TOKEN and _CLOUD_REPO:
-    if _CLOUD_BOOT_STATUS.get("error"):
-        st.sidebar.error(f"Cloud DB Error: {_CLOUD_BOOT_STATUS['error'][:120]}")
-    else:
-        st.sidebar.success(f"Connected: `{_CLOUD_REPO}`")
-    if is_admin_unlocked() and st.sidebar.button("🔄 Pull Latest from Cloud DB", use_container_width=True, key="btn_cloud_pull"):
-        with st.spinner("Syncing latest files from Cloud DB..."):
-            pulled, err = force_pull_all_from_cloud_db()
-            if err:
-                st.sidebar.error(f"Sync failed: {err}")
-            elif pulled:
-                st.sidebar.success(f"Pulled {len(pulled)} files!")
-                st.rerun()
-            else:
-                st.sidebar.info("No files in Cloud DB yet.")
-else:
-    st.sidebar.warning("Cloud DB not connected (Add GITHUB_TOKEN & GITHUB_DATA_REPO in Secrets)")
-
-st.sidebar.divider()
-st.sidebar.subheader("📦 Parquet Storage Status")
-df_io_master = load_parquet(IO_FILE, norm_color=True)
-df_stock_master = load_parquet(STOCK_FILE, norm_color=True)
-df_reval_master = load_parquet(REVAL_FILE, norm_color=True)
-df_wl_master = load_parquet(WL_FILE)
-df_manual_master = load_parquet(MANUAL_FILE)
-df_upload_logs = load_parquet(LOG_FILE)
-
-for lbl, df_x, fp in [
-    ("Inward/Outward", df_io_master, IO_FILE),
-    ("Current Stock", df_stock_master, STOCK_FILE),
-    ("Revaluation", df_reval_master, REVAL_FILE),
-    ("Weight Loss", df_wl_master, WL_FILE),
-]:
-    st.sidebar.write(f"**{lbl}:** {len(df_x):,} rows ({file_mb(fp)})")
-st.sidebar.write(f"**Expense/Interest:** {len(df_manual_master):,} rows")
-
-active_tpl = find_master_template()
-st.sidebar.divider()
-if active_tpl:
-    st.sidebar.success(f"📑 Pivot Template: Ready ({file_mb(active_tpl)})")
-else:
-    st.sidebar.warning("📑 Pivot Template: Not found (Upload in Reports)")
-
-
-# ==============================================================================
-# MAIN PAGE EXECUTIVE BRAND HEADER & FROZEN TOP NAVIGATION
-# ==============================================================================
-st.markdown(
-    f"""<div class="app-brand-bar">
-        <div class="app-brand-left">
-            <div class="app-brand-logo">{APP_LOGO_SVG}</div>
-            <div>
-                <div class="app-brand-title">Diamond Handlers Analytics</div>
-                <div class="app-brand-sub">Inventory, Ledger &amp; Performance Intelligence</div>
-            </div>
-        </div>
-        <div class="app-brand-pill">Active Period: {escape(selected_month)}</div>
-    </div>""",
-    unsafe_allow_html=True,
-)
-
 MAIN_TABS = [
     "📤 Monthly Upload & Auto-Merge",
     "✍️ Expense & Interest (Manual)",
@@ -2425,6 +2351,150 @@ REPORT_SUB_TABS = [
     "💰 Total Stock & Revaluation",
     "📥 Full Pivot Workbook (.xlsx)",
 ]
+VIEWER_REPORT_TABS = REPORT_SUB_TABS[:6]
+
+df_io_master = load_parquet(IO_FILE, norm_color=True)
+df_stock_master = load_parquet(STOCK_FILE, norm_color=True)
+df_reval_master = load_parquet(REVAL_FILE, norm_color=True)
+df_wl_master = load_parquet(WL_FILE)
+df_manual_master = load_parquet(MANUAL_FILE)
+df_upload_logs = load_parquet(LOG_FILE)
+
+has_io = not df_io_master.empty
+ordered_months = (
+    get_active_ordered_months(df_io_master, df_reval_master, df_wl_master, df_manual_master)
+    if has_io
+    else []
+)
+first_m = ordered_months[0] if ordered_months else MONTHS_LIST[0]
+latest_m = ordered_months[-1] if ordered_months else MONTHS_LIST[0]
+
+is_admin = is_admin_unlocked()
+
+st.session_state.setdefault("sb_month_sel", latest_m if latest_m in MONTHS_LIST else MONTHS_LIST[0])
+st.session_state.setdefault("up_month_sel", st.session_state["sb_month_sel"])
+
+
+def _sync_month(src_key):
+    val = st.session_state[src_key]
+    st.session_state["sb_month_sel"] = val
+    st.session_state["up_month_sel"] = val
+
+
+if is_admin:
+    st.sidebar.subheader("🔐 Admin Mode")
+    st.sidebar.success("🔓 Admin Unlocked")
+    st.sidebar.button(
+        "🔒 Lock & Exit Admin",
+        use_container_width=True,
+        key="btn_lock_admin",
+        on_click=_lock_admin,
+    )
+    st.sidebar.divider()
+    st.sidebar.subheader("⚙️ Global Controls")
+    selected_month = st.sidebar.selectbox(
+        "Select Active Month",
+        MONTHS_LIST,
+        key="sb_month_sel",
+        on_change=_sync_month,
+        args=("sb_month_sel",),
+    )
+    cl_def = (
+        "Nov'2025-26"
+        if selected_month == "Nov'2026-27"
+        else MONTHS_LIST[max(0, MONTHS_LIST.index(selected_month) - 1)]
+    )
+    selected_cl_month = st.sidebar.text_input("Closing / Prev Month (Cl. Month)", value=cl_def)
+    replace_mode = st.sidebar.checkbox(
+        "Replace existing data for selected Month & Status",
+        value=True,
+        help="Prevents duplicates if you re-upload a corrected file.",
+    )
+
+    st.sidebar.divider()
+    st.sidebar.subheader("☁️ Permanent Cloud DB")
+    if _CLOUD_TOKEN and _CLOUD_REPO:
+        if _CLOUD_BOOT_STATUS.get("error"):
+            st.sidebar.error(f"Cloud DB Error: {_CLOUD_BOOT_STATUS['error'][:120]}")
+        else:
+            st.sidebar.success(f"Connected: `{_CLOUD_REPO}`")
+        if st.sidebar.button("🔄 Pull Latest from Cloud DB", use_container_width=True, key="btn_cloud_pull"):
+            with st.spinner("Syncing latest files from Cloud DB..."):
+                pulled, err = force_pull_all_from_cloud_db()
+                if err:
+                    st.sidebar.error(f"Sync failed: {err}")
+                elif pulled:
+                    st.sidebar.success(f"Pulled {len(pulled)} files!")
+                    st.rerun()
+                else:
+                    st.sidebar.info("No files in Cloud DB yet.")
+    else:
+        st.sidebar.warning("Cloud DB not connected (Add GITHUB_TOKEN & GITHUB_DATA_REPO in Secrets)")
+
+    st.sidebar.divider()
+    st.sidebar.subheader("📦 Parquet Storage Status")
+    for lbl, df_x, fp in [
+        ("Inward/Outward", df_io_master, IO_FILE),
+        ("Current Stock", df_stock_master, STOCK_FILE),
+        ("Revaluation", df_reval_master, REVAL_FILE),
+        ("Weight Loss", df_wl_master, WL_FILE),
+    ]:
+        st.sidebar.write(f"**{lbl}:** {len(df_x):,} rows ({file_mb(fp)})")
+    st.sidebar.write(f"**Expense/Interest:** {len(df_manual_master):,} rows")
+
+    active_tpl = find_master_template()
+    st.sidebar.divider()
+    if active_tpl:
+        st.sidebar.success(f"📑 Pivot Template: Ready ({file_mb(active_tpl)})")
+    else:
+        st.sidebar.warning("📑 Pivot Template: Not found (Upload in Reports)")
+else:
+    selected_month = latest_m
+    selected_cl_month = ""
+    replace_mode = True
+    active_tpl = None
+    st.markdown(
+        """<style>
+        header[data-testid="stHeader"],
+        section[data-testid="stSidebar"],
+        div[data-testid="collapsedControl"],
+        div[data-testid="stSidebarCollapsedControl"],
+        button[data-testid="stExpandSidebarButton"] {
+            display: none !important;
+            visibility: hidden !important;
+        }
+        .block-container, div[data-testid="stMainBlockContainer"] {
+            padding: 1.05rem 1.5rem 0 1.5rem !important;
+        }
+        div[class*="st-key-scroll-body-reports-"] {
+            height: calc(100vh - 155px) !important;
+            max-height: calc(100vh - 155px) !important;
+        }
+        </style>""",
+        unsafe_allow_html=True,
+    )
+
+
+# ==============================================================================
+# MAIN PAGE EXECUTIVE BRAND HEADER & ROLE-BASED TOP NAVIGATION
+# ==============================================================================
+st.markdown(
+    f"""<div class="app-brand-bar">
+        <div class="app-brand-left">
+            <div class="app-brand-logo">{APP_LOGO_SVG}</div>
+            <div>
+                <div class="app-brand-title">Diamond Handlers Analytics</div>
+                <div class="app-brand-sub">Inventory, Ledger &amp; Performance Intelligence</div>
+            </div>
+        </div>
+        <div class="app-brand-pill">Active Period: {escape(selected_month)}</div>
+    </div>""",
+    unsafe_allow_html=True,
+)
+
+if not is_admin and _is_admin_url_requested():
+    render_admin_login_screen()
+    st.stop()
 
 
 def _set_main_tab(lbl):
@@ -2435,28 +2505,51 @@ def _set_sub_tab(lbl):
     st.session_state["active_sub_tab"] = lbl
 
 
-if st.session_state.get("active_main_tab") not in MAIN_TABS:
+if is_admin:
+    if st.session_state.get("active_main_tab") not in MAIN_TABS:
+        st.session_state["active_main_tab"] = MAIN_TABS[3]
+    if st.session_state.get("active_sub_tab") not in REPORT_SUB_TABS:
+        st.session_state["active_sub_tab"] = REPORT_SUB_TABS[0]
+
+    with st.container(key="nav-main-bar"):
+        m_cols = st.columns(len(MAIN_TABS))
+        for i, t_lbl in enumerate(MAIN_TABS):
+            m_cols[i].button(
+                t_lbl,
+                key=f"nav_main_btn_{i}",
+                type="primary" if st.session_state["active_main_tab"] == t_lbl else "secondary",
+                use_container_width=True,
+                on_click=_set_main_tab,
+                args=(t_lbl,),
+            )
+
+    active_main = st.session_state["active_main_tab"]
+    if active_main == MAIN_TABS[3]:
+        with st.container(key="nav-sub-bar"):
+            s_cols = st.columns([0.75, 1.35, 1.0, 1.25, 0.65, 1.5, 1.5])
+            for i, s_lbl in enumerate(REPORT_SUB_TABS):
+                s_cols[i].button(
+                    s_lbl,
+                    key=f"nav_sub_btn_{i}",
+                    type="primary" if st.session_state["active_sub_tab"] == s_lbl else "secondary",
+                    use_container_width=True,
+                    on_click=_set_sub_tab,
+                    args=(s_lbl,),
+                )
+        active_sub = st.session_state["active_sub_tab"]
+        scroll_box = st.container(border=False, key=f"scroll-body-reports-{REPORT_SUB_TABS.index(active_sub)}")
+    else:
+        active_sub = None
+        scroll_box = st.container(border=False, key=f"scroll-body-main-{MAIN_TABS.index(active_main)}")
+else:
+    active_main = MAIN_TABS[3]
     st.session_state["active_main_tab"] = MAIN_TABS[3]
-if st.session_state.get("active_sub_tab") not in REPORT_SUB_TABS:
-    st.session_state["active_sub_tab"] = REPORT_SUB_TABS[0]
+    if st.session_state.get("active_sub_tab") not in VIEWER_REPORT_TABS:
+        st.session_state["active_sub_tab"] = VIEWER_REPORT_TABS[0]
 
-with st.container(key="nav-main-bar"):
-    m_cols = st.columns(len(MAIN_TABS))
-    for i, t_lbl in enumerate(MAIN_TABS):
-        m_cols[i].button(
-            t_lbl,
-            key=f"nav_main_btn_{i}",
-            type="primary" if st.session_state["active_main_tab"] == t_lbl else "secondary",
-            use_container_width=True,
-            on_click=_set_main_tab,
-            args=(t_lbl,),
-        )
-
-active_main = st.session_state["active_main_tab"]
-if active_main == MAIN_TABS[3]:
     with st.container(key="nav-sub-bar"):
-        s_cols = st.columns([0.75, 1.35, 1.0, 1.25, 0.65, 1.5, 1.5])
-        for i, s_lbl in enumerate(REPORT_SUB_TABS):
+        s_cols = st.columns([0.8, 1.45, 1.1, 1.35, 0.7, 1.6])
+        for i, s_lbl in enumerate(VIEWER_REPORT_TABS):
             s_cols[i].button(
                 s_lbl,
                 key=f"nav_sub_btn_{i}",
@@ -2466,10 +2559,7 @@ if active_main == MAIN_TABS[3]:
                 args=(s_lbl,),
             )
     active_sub = st.session_state["active_sub_tab"]
-    scroll_box = st.container(border=False, key=f"scroll-body-reports-{REPORT_SUB_TABS.index(active_sub)}")
-else:
-    active_sub = None
-    scroll_box = st.container(border=False, key=f"scroll-body-main-{MAIN_TABS.index(active_main)}")
+    scroll_box = st.container(border=False, key=f"scroll-body-reports-{VIEWER_REPORT_TABS.index(active_sub)}")
 
 
 # ==============================================================================
@@ -2480,8 +2570,6 @@ with scroll_box:
     # TAB 1: MONTHLY UPLOAD, AUTO-MERGE, UPLOAD LOG & RAW FILE BACKUP
     # --------------------------------------------------------------------------
     if active_main == MAIN_TABS[0]:
-        if not render_admin_gate("Monthly Upload & Auto-Merge", "tab1"):
-            st.stop()
         up_h1, up_h2, up_h3 = st.columns([2.5, 1.5, 1.5])
         up_h1.subheader("📤 Upload Monthly Raw Files")
         with up_h2:
@@ -2771,8 +2859,6 @@ with scroll_box:
     # TAB 2: MANUAL EXPENSE & INTEREST ENTRY + MONTH-WISE SUMMARY
     # --------------------------------------------------------------------------
     elif active_main == MAIN_TABS[1]:
-        if not render_admin_gate("Expense & Interest Entry", "tab2"):
-            st.stop()
         if "man_save_msg" in st.session_state:
             st.success(st.session_state.pop("man_save_msg"))
 
@@ -2915,11 +3001,9 @@ with scroll_box:
                 ),
                 unsafe_allow_html=True,
             )
-            
+
         st.divider()
         st.subheader("💾 Merged Data Snapshot Backup & Restore")
-        if not render_admin_gate("Snapshot Backup & Restore", "tab3_snap"):
-            st.stop()
         st.caption("Download a local .zip backup of all merged .parquet files anytime, or upload a .zip snapshot to restore & sync to Cloud DB.")
         with st.container(key="compact-row-snap"):
             st.download_button(
@@ -2946,19 +3030,11 @@ with scroll_box:
     # TAB 4: REPORTS & PIVOT EXPORT (LEDGER + ALL 6 REPORT SUB-TABS)
     # --------------------------------------------------------------------------
     elif active_main == MAIN_TABS[3]:
-        has_io = not df_io_master.empty
         ordered_h = (
             order_values(df_io_master["Handler"].unique(), DEFAULT_HANDLERS)
             if (has_io and "Handler" in df_io_master.columns)
             else []
         )
-        ordered_months = (
-            get_active_ordered_months(df_io_master, df_reval_master, df_wl_master, df_manual_master)
-            if has_io
-            else []
-        )
-        first_m = ordered_months[0] if ordered_months else selected_month
-        latest_m = ordered_months[-1] if ordered_months else selected_month
 
         # SUB-TAB 0: LEDGER
         if active_sub == REPORT_SUB_TABS[0]:
@@ -3340,8 +3416,6 @@ with scroll_box:
 
         # SUB-TAB 6: FULL PIVOT WORKBOOK (.XLSX)
         elif active_sub == REPORT_SUB_TABS[6]:
-          if not render_admin_gate("Full Pivot Workbook (.xlsx)", "tab4_pivot"):
-            st.stop()
             st.caption(
                 "Injects exact 37-col Stock, 23-col Movement, 26-col Revaluation & 25-col Weight Loss "
                 "into Master Template, auto-fixes Sold Fancy-shape formulas, and sets Refresh-On-Load "
@@ -3379,8 +3453,6 @@ with scroll_box:
                 st.warning("Master Template not found yet. Upload your `.xlsx` file ONCE below — it will auto-sync to your Permanent Cloud DB!")
 
             with st.expander("🔄 Upload / Replace Master Pivot Template (.xlsx)", expanded=(active_tpl is None)):
-                if not render_admin_gate("Master Pivot Template Upload", "tab4_tpl"):
-                    st.stop()
                 tpl_up = st.file_uploader("Upload Master Excel Template (.xlsx only)", type=["xlsx"], key="tpl_uploader")
                 if tpl_up is not None and st.session_state.get("last_saved_tpl_sig") != f"{tpl_up.name}:{tpl_up.size}":
                     with st.spinner("Saving Master Template & syncing to Permanent Cloud DB..."):
@@ -3395,3 +3467,4 @@ with scroll_box:
                         else:
                             st.warning(f"Saved locally ({file_mb(TEMPLATE_FILE)}), Cloud DB sync note: {msg}")
                     st.rerun()
+# ==================== END OF PART 2 ====================
