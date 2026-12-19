@@ -328,6 +328,25 @@ st.markdown(
         white-space: nowrap !important;
         font-size: 12.5px !important;
     }
+    /* Admin Security Lock Card (Navy-Cyan Glass) */
+    div[class*="st-key-admin-lock-card-"] {
+        background: linear-gradient(135deg, #111827 0%, #17253b 55%, #0f172a 100%) !important;
+        border: 1px solid rgba(56, 189, 248, 0.38) !important;
+        border-radius: 12px !important;
+        padding: 16px 20px !important;
+        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+    }
+    .admin-lock-hdr {
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: #f0f6fc;
+        margin-bottom: 4px;
+    }
+    .admin-lock-sub {
+        font-size: 0.82rem;
+        color: #94a3b8;
+        margin-bottom: 12px;
+    }
     /* Sleek Scrollbars */
     div[class*="st-key-scroll-body-"]::-webkit-scrollbar,
     .rpt-wrap::-webkit-scrollbar { width: 7px; height: 8px; }
@@ -615,6 +634,63 @@ def sort_by_order(df: pd.DataFrame, col: str, order_list: list, secondary_col: s
         out = out.sort_values("__ord")
     return out.drop(columns="__ord").reset_index(drop=True)
 
+# ==============================================================================
+# DATA SECURITY & ADMIN PASSWORD GATE (STREAMLIT SECRETS)
+# ==============================================================================
+def _get_admin_password() -> str:
+    try:
+        for key in ("ADMIN_PASSWORD", "APP_PASSWORD", "DATA_PASSWORD", "PASSWORD", "admin_password", "password"):
+            val = st.secrets.get(key, "")
+            if isinstance(val, (str, int, float)) and str(val).strip():
+                return str(val).strip()
+    except Exception:
+        pass
+    return ""
+
+
+def is_admin_unlocked() -> bool:
+    return bool(_get_admin_password()) and bool(st.session_state.get("admin_unlocked", False))
+
+
+def _lock_admin():
+    st.session_state["admin_unlocked"] = False
+
+
+def render_admin_gate(section_label: str, key_prefix: str) -> bool:
+    if is_admin_unlocked():
+        return True
+    secret_pwd = _get_admin_password()
+    if not secret_pwd:
+        st.error("🔒 Security active: Streamlit Manage app → Secrets ma `ADMIN_PASSWORD` set karo.")
+        return False
+
+    _, mid, _ = st.columns([1.2, 1.8, 1.2])
+    with mid:
+        with st.container(border=True, key=f"admin-lock-card-{key_prefix}"):
+            st.markdown(
+                f'<div class="admin-lock-hdr">🔒 {escape(section_label)}</div>'
+                '<div class="admin-lock-sub">Data upload, edit, restore &amp; delete mate Admin Password nakho.</div>',
+                unsafe_allow_html=True,
+            )
+            with st.form(key=f"admin_form_{key_prefix}", clear_on_submit=True):
+                entered = st.text_input(
+                    "Admin Password",
+                    type="password",
+                    placeholder="Enter password...",
+                    key=f"admin_inp_{key_prefix}",
+                )
+                submitted = st.form_submit_button(
+                    "🔓 Unlock Data Access",
+                    type="primary",
+                    use_container_width=True,
+                )
+            if submitted:
+                if hmac.compare_digest(str(entered).strip(), secret_pwd):
+                    st.session_state["admin_unlocked"] = True
+                    st.rerun()
+                else:
+                    st.error("❌ Wrong password! Fari try karo.")
+    return False
 
 # ==============================================================================
 # PERMANENT CLOUD DB AUTO-SYNC (PRIVATE GITHUB DATA REPO)
@@ -2253,13 +2329,20 @@ replace_mode = st.sidebar.checkbox(
 )
 
 st.sidebar.divider()
+st.sidebar.subheader("🔐 Data Security")
+if is_admin_unlocked():
+    st.sidebar.success("🔓 Admin Unlocked")
+    st.sidebar.button("🔒 Lock Data Access", use_container_width=True, key="btn_lock_admin", on_click=_lock_admin)
+else:
+    st.sidebar.info("🔒 Data Edit Locked (View-Only)")
+st.sidebar.divider()
 st.sidebar.subheader("☁️ Permanent Cloud DB")
 if _CLOUD_TOKEN and _CLOUD_REPO:
     if _CLOUD_BOOT_STATUS.get("error"):
         st.sidebar.error(f"Cloud DB Error: {_CLOUD_BOOT_STATUS['error'][:120]}")
     else:
         st.sidebar.success(f"Connected: `{_CLOUD_REPO}`")
-    if st.sidebar.button("🔄 Pull Latest from Cloud DB", use_container_width=True, key="btn_cloud_pull"):
+    if is_admin_unlocked() and st.sidebar.button("🔄 Pull Latest from Cloud DB", use_container_width=True, key="btn_cloud_pull"):
         with st.spinner("Syncing latest files from Cloud DB..."):
             pulled, err = force_pull_all_from_cloud_db()
             if err:
@@ -2341,6 +2424,7 @@ def _set_sub_tab(lbl):
 
 
 if st.session_state.get("active_main_tab") not in MAIN_TABS:
+    st.session_state["active_main_tab"] = MAIN_TABS[3]
     st.session_state["active_main_tab"] = MAIN_TABS[0]
 if st.session_state.get("active_sub_tab") not in REPORT_SUB_TABS:
     st.session_state["active_sub_tab"] = REPORT_SUB_TABS[0]
@@ -2385,6 +2469,8 @@ with scroll_box:
     # TAB 1: MONTHLY UPLOAD, AUTO-MERGE, UPLOAD LOG & RAW FILE BACKUP
     # --------------------------------------------------------------------------
     if active_main == MAIN_TABS[0]:
+      if not render_admin_gate("Monthly Upload & Auto-Merge", "tab1"):
+        st.stop()
         up_h1, up_h2, up_h3 = st.columns([2.5, 1.5, 1.5])
         up_h1.subheader("📤 Upload Monthly Raw Files")
         with up_h2:
@@ -2674,6 +2760,8 @@ with scroll_box:
     # TAB 2: MANUAL EXPENSE & INTEREST ENTRY + MONTH-WISE SUMMARY
     # --------------------------------------------------------------------------
     elif active_main == MAIN_TABS[1]:
+      if not render_admin_gate("Expense & Interest Entry", "tab2"):
+         st.stop()
         if "man_save_msg" in st.session_state:
             st.success(st.session_state.pop("man_save_msg"))
 
@@ -2826,6 +2914,8 @@ with scroll_box:
 
         st.divider()
         st.subheader("💾 Merged Data Snapshot Backup & Restore")
+        if not render_admin_gate("Snapshot Backup & Restore", "tab3_snap"):
+          st.stop()
         st.caption("Download a local .zip backup of all merged .parquet files anytime, or upload a .zip snapshot to restore & sync to Cloud DB.")
         with st.container(key="compact-row-snap"):
             st.download_button(
@@ -3283,6 +3373,8 @@ with scroll_box:
                 st.warning("Master Template not found yet. Upload your `.xlsx` file ONCE below — it will auto-sync to your Permanent Cloud DB!")
 
             with st.expander("🔄 Upload / Replace Master Pivot Template (.xlsx)", expanded=(active_tpl is None)):
+              if not render_admin_gate("Master Pivot Template Upload", "tab4_tpl"):
+                st.stop()
                 tpl_up = st.file_uploader("Upload Master Excel Template (.xlsx only)", type=["xlsx"], key="tpl_uploader")
                 if tpl_up is not None and st.session_state.get("last_saved_tpl_sig") != f"{tpl_up.name}:{tpl_up.size}":
                     with st.spinner("Saving Master Template & syncing to Permanent Cloud DB..."):
