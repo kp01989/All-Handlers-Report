@@ -98,6 +98,17 @@ st.markdown(
         height: 2.9rem !important;
         background: transparent !important;
     }
+    /* Hide Top-Right Streamlit Toolbar Buttons (Share, Star, Edit, GitHub, Menu) */
+    header[data-testid="stHeader"] div[data-testid="stToolbar"],
+    div[data-testid="stToolbarActions"],
+    div[data-testid="stActionButton"],
+    div[data-testid="stMainMenu"],
+    div[data-testid="stAppDeployButton"],
+    .stAppDeployButton,
+    #MainMenu {
+        display: none !important;
+        visibility: hidden !important;
+    }
     .block-container, div[data-testid="stMainBlockContainer"] {
         padding: 3.6rem 1.5rem 0 1.5rem !important;
         max-width: 100% !important;
@@ -2904,14 +2915,7 @@ with scroll_box:
                 ),
                 unsafe_allow_html=True,
             )
-            st.download_button(
-                "⬇️ Download Merged Inward & Outward Master (CSV)",
-                data=df_io_master.to_csv(index=False).encode("utf-8"),
-                file_name=f"Master_Inward_Outward_{selected_month.replace(chr(39), '')}.csv",
-                mime="text/csv",
-                key="dl_master_csv",
-            )
-
+            
         st.divider()
         st.subheader("💾 Merged Data Snapshot Backup & Restore")
         if not render_admin_gate("Snapshot Backup & Restore", "tab3_snap"):
