@@ -2246,7 +2246,6 @@ def inject_into_master_template(template_path: str, df_io, df_stock, df_reval, d
             if fn in sh_rep:
                 zout.writestr(item, sh_rep[fn])
             elif fn == "xl/worksheets/sheet10.xml":
-elif fn == "xl/worksheets/sheet10.xml":
                 fixed_s10 = _fix_sold_sheet_fancy_formulas(zin.read(fn).decode("utf-8"))
                 zout.writestr(item, fixed_s10.encode("utf-8"))
             elif fn in tbl_upd:
