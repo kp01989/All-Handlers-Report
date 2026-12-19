@@ -3340,6 +3340,8 @@ with scroll_box:
 
         # SUB-TAB 6: FULL PIVOT WORKBOOK (.XLSX)
         elif active_sub == REPORT_SUB_TABS[6]:
+          if not render_admin_gate("Full Pivot Workbook (.xlsx)", "tab4_pivot"):
+            st.stop()
             st.caption(
                 "Injects exact 37-col Stock, 23-col Movement, 26-col Revaluation & 25-col Weight Loss "
                 "into Master Template, auto-fixes Sold Fancy-shape formulas, and sets Refresh-On-Load "
