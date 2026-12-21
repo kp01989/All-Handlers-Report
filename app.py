@@ -18,39 +18,72 @@ import streamlit as st
 import xlsxwriter
 
 # ==============================================================================
-# CUSTOM SVG BRAND ICON & PAGE CONFIG
+# CUSTOM SVG BRAND ICON (DARK & LIGHT VARIANTS) & PAGE CONFIG
 # ==============================================================================
 APP_LOGO_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <defs>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <linearGradient id="bgGradD" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#0f172a"/>
       <stop offset="100%" stop-color="#1e3a5f"/>
     </linearGradient>
-    <linearGradient id="gemTop" x1="0%" y1="0%" x2="100%" y2="100%">
+    <linearGradient id="gemTopD" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#e0f2fe"/>
       <stop offset="55%" stop-color="#38bdf8"/>
       <stop offset="100%" stop-color="#2563eb"/>
     </linearGradient>
-    <linearGradient id="gemBot" x1="0%" y1="0%" x2="0%" y2="100%">
+    <linearGradient id="gemBotD" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="#60a5fa"/>
       <stop offset="100%" stop-color="#1d4ed8"/>
     </linearGradient>
-    <linearGradient id="barGrad" x1="0%" y1="100%" x2="0%" y2="0%">
+    <linearGradient id="barGradD" x1="0%" y1="100%" x2="0%" y2="0%">
       <stop offset="0%" stop-color="#10b981"/>
       <stop offset="100%" stop-color="#6ee7b7"/>
     </linearGradient>
   </defs>
-  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bgGrad)" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1.8"/>
-  <polygon points="20,14 44,14 54,26 32,52 10,26" fill="url(#gemBot)"/>
-  <polygon points="20,14 44,14 54,26 10,26" fill="url(#gemTop)"/>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bgGradD)" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1.8"/>
+  <polygon points="20,14 44,14 54,26 32,52 10,26" fill="url(#gemBotD)"/>
+  <polygon points="20,14 44,14 54,26 10,26" fill="url(#gemTopD)"/>
   <polygon points="20,14 32,26 10,26" fill="#bae6fd" fill-opacity="0.45"/>
   <polygon points="44,14 32,26 54,26" fill="#0284c7" fill-opacity="0.45"/>
   <polygon points="23,26 41,26 32,52" fill="#93c5fd" fill-opacity="0.28"/>
   <polyline points="10,26 54,26" stroke="#e0f2fe" stroke-opacity="0.65" stroke-width="1.1"/>
   <polyline points="20,14 23,26 32,52 41,26 44,14" fill="none" stroke="#e0f2fe" stroke-opacity="0.5" stroke-width="1"/>
-  <rect x="44" y="45" width="3.5" height="9" rx="1.2" fill="url(#barGrad)"/>
-  <rect x="49.5" y="40" width="3.5" height="14" rx="1.2" fill="url(#barGrad)"/>
-  <rect x="55" y="34" width="3.5" height="20" rx="1.2" fill="url(#barGrad)"/>
+  <rect x="44" y="45" width="3.5" height="9" rx="1.2" fill="url(#barGradD)"/>
+  <rect x="49.5" y="40" width="3.5" height="14" rx="1.2" fill="url(#barGradD)"/>
+  <rect x="55" y="34" width="3.5" height="20" rx="1.2" fill="url(#barGradD)"/>
+</svg>"""
+
+APP_LOGO_SVG_LIGHT = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bgGradL" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#eff6ff"/>
+    </linearGradient>
+    <linearGradient id="gemTopL" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#60a5fa"/>
+      <stop offset="55%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="gemBotL" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#1e40af"/>
+    </linearGradient>
+    <linearGradient id="barGradL" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bgGradL)" stroke="#cbd5e1" stroke-width="1.8"/>
+  <polygon points="20,14 44,14 54,26 32,52 10,26" fill="url(#gemBotL)"/>
+  <polygon points="20,14 44,14 54,26 10,26" fill="url(#gemTopL)"/>
+  <polygon points="20,14 32,26 10,26" fill="#bfdbfe" fill-opacity="0.55"/>
+  <polygon points="44,14 32,26 54,26" fill="#1d4ed8" fill-opacity="0.35"/>
+  <polygon points="23,26 41,26 32,52" fill="#93c5fd" fill-opacity="0.30"/>
+  <polyline points="10,26 54,26" stroke="#eff6ff" stroke-opacity="0.85" stroke-width="1.1"/>
+  <polyline points="20,14 23,26 32,52 41,26 44,14" fill="none" stroke="#eff6ff" stroke-opacity="0.65" stroke-width="1"/>
+  <rect x="44" y="45" width="3.5" height="9" rx="1.2" fill="url(#barGradL)"/>
+  <rect x="49.5" y="40" width="3.5" height="14" rx="1.2" fill="url(#barGradL)"/>
+  <rect x="55" y="34" width="3.5" height="20" rx="1.2" fill="url(#barGradL)"/>
 </svg>"""
 
 _PAGE_ICON_URI = "data:image/svg+xml;base64," + base64.b64encode(
@@ -111,9 +144,27 @@ def _render_theme_switcher(key_suffix: str = "top"):
 
 
 _DARK_VARS = """
+        color-scheme: dark;
+        --background-color: #0b111b;
+        --secondary-background-color: #111927;
+        --text-color: #e6edf3;
+        --primary-color: #2563eb;
+        --gdg-bg-cell: #0f1724;
+        --gdg-bg-cell-medium: #131e30;
+        --gdg-bg-header: #152236;
+        --gdg-bg-header-has-focus: #1d2f4a;
+        --gdg-bg-header-hovered: #1d2f4a;
+        --gdg-text-dark: #e6edf3;
+        --gdg-text-medium: #cbd5e1;
+        --gdg-text-light: #94a3b8;
+        --gdg-text-header: #f1f5f9;
+        --gdg-border-color: #243247;
+        --logo-dark-disp: inline-block;
+        --logo-light-disp: none;
         --app-bg: #0b111b;
         --app-sec-bg: #111927;
         --app-card-bg: #101826;
+        --app-card-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
         --app-input-bg: #131d2e;
         --app-txt: #e6edf3;
         --app-muted: #94a3b8;
@@ -141,6 +192,7 @@ _DARK_VARS = """
         --nav-act-text-shadow: 0 1px 6px rgba(56, 189, 248, 0.22);
         --brand-bg: linear-gradient(135deg, #0d1b2e 0%, #163052 50%, #0d1b2e 100%);
         --brand-border: rgba(56, 189, 248, 0.35);
+        --brand-top-accent: rgba(56, 189, 248, 0.55);
         --brand-shadow: 0 4px 18px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
         --brand-title: #f0f6fc;
         --brand-title-shadow: 0 1px 6px rgba(56, 189, 248, 0.18);
@@ -160,6 +212,8 @@ _DARK_VARS = """
         --lock-shadow: 0 6px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
         --lock-hdr: #f0f6fc;
         --lock-sub: #94a3b8;
+        --alert-bg: #131e30;
+        --alert-border: #2a3e5c;
         /* Dark Executive Financial Table Palette */
         --rpt-outer-bg: #0f1724;
         --rpt-outer-border: #25364f;
@@ -188,14 +242,17 @@ _DARK_VARS = """
         --rpt-gt-col-bg: #16253b;
         --h-plus-bg: #102642;
         --h-plus-txt: #93c5fd;
+        --h-plus-top: #38bdf8;
         --h-plus2-bg: #132d4d;
         --h-plus2-txt: #bfdbfe;
         --h-minus-bg: #2e1621;
         --h-minus-txt: #fda4af;
+        --h-minus-top: #f43f5e;
         --h-minus2-bg: #381b28;
         --h-minus2-txt: #fecdd3;
         --h-neu-bg: #182336;
         --h-neu-txt: #e2e8f0;
+        --h-neu-top: #64748b;
         --h-neu2-bg: #1e2c42;
         --h-neu2-txt: #cbd5e1;
         --c-plus-bg: rgba(56, 189, 248, 0.035);
@@ -220,112 +277,137 @@ _DARK_VARS = """
 """
 
 _LIGHT_VARS = """
-        --app-bg: #ffffff;
+        color-scheme: light;
+        --background-color: #f6f8fb;
+        --secondary-background-color: #ffffff;
+        --text-color: #111827;
+        --primary-color: #2563eb;
+        --gdg-bg-cell: #ffffff;
+        --gdg-bg-cell-medium: #f9fafb;
+        --gdg-bg-header: #f3f4f6;
+        --gdg-bg-header-has-focus: #e5e7eb;
+        --gdg-bg-header-hovered: #e5e7eb;
+        --gdg-text-dark: #111827;
+        --gdg-text-medium: #374151;
+        --gdg-text-light: #6b7280;
+        --gdg-text-header: #111827;
+        --gdg-border-color: #e5e7eb;
+        --logo-dark-disp: none;
+        --logo-light-disp: inline-block;
+        /* Clean White Executive BI Dashboard Theme (Pure White Cards, Crisp Black Text, Sharp Blue/Coral/Emerald Accents) */
+        --app-bg: #f6f8fb;
         --app-sec-bg: #ffffff;
         --app-card-bg: #ffffff;
+        --app-card-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
         --app-input-bg: #ffffff;
-        --app-txt: #000000;
-        --app-muted: #334155;
-        --app-border: #d1d5db;
+        --app-txt: #111827;
+        --app-muted: #4b5563;
+        --app-border: #e5e7eb;
         --app-accent: #2563eb;
         --app-btn-bg: #ffffff;
-        --app-btn-txt: #000000;
-        --app-btn-border: #cbd5e1;
-        --app-btn-hover: #f1f5f9;
-        --app-btn-pri-bg: #dbeafe;
-        --app-btn-pri-txt: #000000;
+        --app-btn-txt: #111827;
+        --app-btn-border: #d1d5db;
+        --app-btn-hover: #f3f4f6;
+        --app-btn-pri-bg: #eff6ff;
+        --app-btn-pri-txt: #1d4ed8;
         --app-btn-pri-border: #2563eb;
-        --app-btn-pri-hover: #bfdbfe;
-        --pill-wrap-bg: #f8fafc;
-        --nav-border: #d1d5db;
-        --nav-text: #1f2937;
-        --nav-hover-text: #000000;
-        --nav-hover-bg: #f1f5f9;
-        --nav-hover-border: #94a3b8;
-        --nav-act-bg: #eff6ff;
-        --nav-act-text: #000000;
-        --nav-act-border: #93c5fd;
+        --app-btn-pri-hover: #dbeafe;
+        --pill-wrap-bg: #ffffff;
+        --nav-border: #e5e7eb;
+        --nav-text: #374151;
+        --nav-hover-text: #111827;
+        --nav-hover-bg: #f3f4f6;
+        --nav-hover-border: #d1d5db;
+        --nav-act-bg: #ffffff;
+        --nav-act-text: #111827;
+        --nav-act-border: #d1d5db;
         --nav-act-accent: #2563eb;
-        --nav-act-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+        --nav-act-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
         --nav-act-text-shadow: none;
         --brand-bg: #ffffff;
-        --brand-border: #d1d5db;
-        --brand-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-        --brand-title: #000000;
+        --brand-border: #e5e7eb;
+        --brand-top-accent: #2563eb;
+        --brand-shadow: 0 1px 5px rgba(15, 23, 42, 0.06);
+        --brand-title: #111827;
         --brand-title-shadow: none;
-        --brand-sub: #374151;
+        --brand-sub: #4b5563;
         --brand-pill-bg: #f8fafc;
         --brand-pill-border: #cbd5e1;
-        --brand-pill-txt: #000000;
-        --scroll-track: #f8fafc;
-        --scroll-border: #d1d5db;
-        --scroll-thumb: #64748b;
-        --scroll-thumb-hover: #0f172a;
-        --slicer-bg: #f8fafc;
-        --slicer-txt: #000000;
+        --brand-pill-txt: #111827;
+        --scroll-track: #f3f4f6;
+        --scroll-border: #e5e7eb;
+        --scroll-thumb: #9ca3af;
+        --scroll-thumb-hover: #374151;
+        --slicer-bg: #ffffff;
+        --slicer-txt: #111827;
         --slicer-accent: #2563eb;
         --lock-bg: #ffffff;
-        --lock-border: #d1d5db;
-        --lock-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
-        --lock-hdr: #000000;
-        --lock-sub: #374151;
-        /* Pure White Light Theme Table Palette (Crisp Black Typography) */
+        --lock-border: #e5e7eb;
+        --lock-shadow: 0 4px 16px rgba(15, 23, 42, 0.07);
+        --lock-hdr: #111827;
+        --lock-sub: #4b5563;
+        --alert-bg: #ffffff;
+        --alert-border: #e5e7eb;
+        /* Pure White Card Tables + Crisp Red/Blue/Slate Accent Top Lines */
         --rpt-outer-bg: #ffffff;
-        --rpt-outer-border: #cbd5e1;
-        --rpt-outer-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        --rpt-outer-border: #e2e8f0;
+        --rpt-outer-shadow: 0 1px 6px rgba(15, 23, 42, 0.06);
         --rpt-title-bg: #ffffff;
-        --rpt-title-txt: #000000;
-        --rpt-title-border: #cbd5e1;
-        --rpt-grid: #e2e8f0;
-        --rpt-grid-strong: #94a3b8;
-        --rpt-txt: #000000;
+        --rpt-title-txt: #111827;
+        --rpt-title-border: #e5e7eb;
+        --rpt-grid: #e5e7eb;
+        --rpt-grid-strong: #cbd5e1;
+        --rpt-txt: #111827;
         --rpt-row-odd: #ffffff;
         --rpt-row-even: #f9fafb;
         --rpt-row-hover: #eff6ff;
-        --rpt-th-bg: #f8fafc;
-        --rpt-th-txt: #000000;
+        --rpt-th-bg: #ffffff;
+        --rpt-th-txt: #111827;
         --rpt-sticky-bg: #ffffff;
         --rpt-sticky-even-bg: #f9fafb;
-        --rpt-sticky-txt: #000000;
+        --rpt-sticky-txt: #111827;
         --rpt-sticky-hdr-bg: #f8fafc;
-        --rpt-sticky-hdr-txt: #000000;
-        --rpt-sticky-shadow: rgba(0, 0, 0, 0.08);
-        --rpt-corner-bg: #f8fafc;
-        --rpt-corner-grad: #f8fafc;
-        --rpt-corner-txt: #000000;
-        --rpt-corner-border: #94a3b8;
+        --rpt-sticky-hdr-txt: #111827;
+        --rpt-sticky-shadow: rgba(15, 23, 42, 0.07);
+        --rpt-corner-bg: #ffffff;
+        --rpt-corner-grad: #ffffff;
+        --rpt-corner-txt: #111827;
+        --rpt-corner-border: #cbd5e1;
         --rpt-gt-col-bg: #f8fafc;
-        --h-plus-bg: #eff6ff;
-        --h-plus-txt: #000000;
-        --h-plus2-bg: #f8fbff;
-        --h-plus2-txt: #000000;
-        --h-minus-bg: #fff1f2;
-        --h-minus-txt: #000000;
-        --h-minus2-bg: #fff8f8;
-        --h-minus2-txt: #000000;
-        --h-neu-bg: #f1f5f9;
-        --h-neu-txt: #000000;
+        --h-plus-bg: #ffffff;
+        --h-plus-txt: #1e40af;
+        --h-plus-top: #2563eb;
+        --h-plus2-bg: #f8fafc;
+        --h-plus2-txt: #111827;
+        --h-minus-bg: #ffffff;
+        --h-minus-txt: #b91c1c;
+        --h-minus-top: #dc2626;
+        --h-minus2-bg: #f8fafc;
+        --h-minus2-txt: #111827;
+        --h-neu-bg: #ffffff;
+        --h-neu-txt: #111827;
+        --h-neu-top: #64748b;
         --h-neu2-bg: #f8fafc;
-        --h-neu2-txt: #000000;
+        --h-neu2-txt: #111827;
         --c-plus-bg: transparent;
         --c-minus-bg: transparent;
-        --c-plus-txt: #1e40af;
-        --c-minus-txt: #b91c1c;
+        --c-plus-txt: #1d4ed8;
+        --c-minus-txt: #dc2626;
         --c-profit-txt: #15803d;
-        --c-neu-txt: #000000;
-        --gt-bg: #f1f5f9;
-        --gt-txt: #000000;
-        --gt-border: #334155;
-        --gt-first-bg: #e2e8f0;
-        --gt-first-txt: #000000;
+        --c-neu-txt: #111827;
+        --gt-bg: #f3f4f6;
+        --gt-txt: #111827;
+        --gt-border: #111827;
+        --gt-first-bg: #e5e7eb;
+        --gt-first-txt: #111827;
         --gt-plus-txt: #1e3a8a;
         --gt-minus-txt: #991b1b;
         --gt-profit-txt: #14532d;
-        --gt-neu-txt: #000000;
-        --log-hdr: #000000;
-        --log-border: #d1d5db;
-        --log-txt: #111827;
-        --log-strong: #000000;
+        --gt-neu-txt: #111827;
+        --log-hdr: #111827;
+        --log-border: #e5e7eb;
+        --log-txt: #1f2937;
+        --log-strong: #111827;
 """
 
 _ACTIVE_UI_THEME = _detect_ui_theme()
@@ -368,18 +450,20 @@ st.markdown(
         font-family: 'Material Symbols Rounded', 'Material Icons' !important;
     }}
 
-    /* Full-App Native Canvas, Sidebar, Header, Cards & Input Theme Sync */
+    /* Full-App Native Canvas, Sidebar, Header, Cards, Metrics, Inputs & Grids Theme Sync */
     html, body, .stApp,
     div[data-testid="stAppViewContainer"],
+    div[data-testid="stAppViewBlockContainer"],
     section[data-testid="stMain"] {{
         background-color: var(--app-bg) !important;
         color: var(--app-txt) !important;
     }}
     section[data-testid="stSidebar"],
-    section[data-testid="stSidebar"] > div {{
+    section[data-testid="stSidebar"] > div,
+    section[data-testid="stSidebar"] div[data-testid="stSidebarContent"] {{
         background-color: var(--app-sec-bg) !important;
         color: var(--app-txt) !important;
-        border-right: 1px solid var(--app-border);
+        border-right: 1px solid var(--app-border) !important;
     }}
     header[data-testid="stHeader"] {{
         height: 2.9rem !important;
@@ -388,44 +472,82 @@ st.markdown(
     }}
     header[data-testid="stHeader"] button,
     header[data-testid="stHeader"] span,
-    header[data-testid="stHeader"] svg {{
+    header[data-testid="stHeader"] svg,
+    div[data-testid="collapsedControl"] button,
+    div[data-testid="stSidebarCollapsedControl"] button {{
         color: var(--app-txt) !important;
     }}
     .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6,
     div[data-testid="stMetricValue"],
+    div[data-testid="stMetricValue"] > div,
     div[data-testid="stWidgetLabel"] p,
+    div[data-testid="stWidgetLabel"] label,
     div[data-testid="stCheckbox"] p,
+    div[data-testid="stCheckbox"] label,
     section[data-testid="stSidebar"] p,
     section[data-testid="stSidebar"] span,
-    div[class*="st-key-scroll-body-"] div[data-testid="stMarkdownContainer"] > p {{
+    section[data-testid="stSidebar"] strong,
+    section[data-testid="stSidebar"] code,
+    div[class*="st-key-scroll-body-"] div[data-testid="stMarkdownContainer"] p,
+    div[class*="st-key-scroll-body-"] div[data-testid="stMarkdownContainer"] strong,
+    div[class*="st-key-scroll-body-"] div[data-testid="stMarkdownContainer"] li {{
         color: var(--app-txt) !important;
     }}
     div[data-testid="stMetricLabel"] p,
-    div[data-testid="stCaptionContainer"] p {{
+    div[data-testid="stCaptionContainer"] p,
+    div[data-testid="stCaptionContainer"] {{
         color: var(--app-muted) !important;
     }}
-    div[class*="st-key-slicer-card-"],
-    div[class*="st-key-weight-card-"],
-    div[data-testid="stExpander"] {{
-        background-color: var(--app-card-bg) !important;
-        border-color: var(--app-border) !important;
-    }}
-    div[data-testid="stExpander"] summary,
-    div[data-testid="stExpander"] summary p {{
+    .stApp code {{
+        background-color: var(--scroll-track) !important;
         color: var(--app-txt) !important;
+        border: 1px solid var(--app-border);
+        border-radius: 4px;
+        padding: 1px 5px;
     }}
-    div[data-testid="stAlert"] {{
+
+    /* Elevated Crisp White/Dark KPI Metric Cards & Bordered Containers */
+    div[data-testid="stMetric"] {{
         background-color: var(--app-card-bg) !important;
         border: 1px solid var(--app-border) !important;
+        border-radius: 10px !important;
+        padding: 12px 16px !important;
+        box-shadow: var(--app-card-shadow) !important;
+    }}
+    div[class*="st-key-scroll-body-"] div[data-testid="stVerticalBlockBorderWrapper"],
+    div[class*="st-key-slicer-card-"],
+    div[class*="st-key-weight-card-"],
+    div[data-testid="stExpander"],
+    div[data-testid="stExpander"] > details {{
+        background-color: var(--app-card-bg) !important;
+        border-color: var(--app-border) !important;
+        border-radius: 10px !important;
+        box-shadow: var(--app-card-shadow) !important;
+    }}
+    div[data-testid="stExpander"] summary,
+    div[data-testid="stExpander"] summary p,
+    div[data-testid="stExpander"] summary svg {{
+        color: var(--app-txt) !important;
+        fill: var(--app-txt) !important;
+    }}
+    div[data-testid="stAlert"],
+    div[data-testid="stAlert"] > div {{
+        background-color: var(--alert-bg) !important;
+        border: 1px solid var(--alert-border) !important;
+        border-radius: 8px !important;
         color: var(--app-txt) !important;
     }}
-    div[data-testid="stAlert"] p {{
+    div[data-testid="stAlert"] p,
+    div[data-testid="stAlert"] code {{
         color: var(--app-txt) !important;
     }}
+
+    /* Inputs, Number Inputs, Selectboxes, File Uploaders & Dropdown Menus */
     div[data-baseweb="input"],
     div[data-baseweb="base-input"],
     div[data-baseweb="select"] > div,
-    div[data-testid="stFileUploader"] section {{
+    div[data-testid="stFileUploader"] section,
+    div[data-testid="stFileUploaderDropzone"] {{
         background-color: var(--app-input-bg) !important;
         border-color: var(--app-border) !important;
         color: var(--app-txt) !important;
@@ -433,24 +555,46 @@ st.markdown(
     div[data-baseweb="input"] input,
     div[data-baseweb="select"] input,
     div[data-baseweb="select"] span,
+    div[data-baseweb="select"] div,
     div[data-testid="stFileUploader"] section small,
-    div[data-testid="stFileUploader"] section span {{
+    div[data-testid="stFileUploader"] section span,
+    div[data-testid="stFileUploader"] section div,
+    div[data-testid="stFileUploaderFileName"] {{
         color: var(--app-txt) !important;
         -webkit-text-fill-color: var(--app-txt) !important;
     }}
+    div[data-baseweb="input"] input::placeholder {{
+        color: var(--app-muted) !important;
+        -webkit-text-fill-color: var(--app-muted) !important;
+    }}
+    div[data-testid="stFileUploader"] button,
+    div[data-testid="stFileUploaderDropzone"] button,
     button[data-testid="stNumberInputStepDown"],
     button[data-testid="stNumberInputStepUp"] {{
         background-color: var(--app-btn-bg) !important;
-        color: var(--app-txt) !important;
-        border-color: var(--app-border) !important;
+        color: var(--app-btn-txt) !important;
+        border: 1px solid var(--app-btn-border) !important;
+    }}
+    div[data-testid="stFileUploader"] svg,
+    div[data-baseweb="select"] svg {{
+        fill: var(--app-muted) !important;
+        color: var(--app-muted) !important;
     }}
     [data-baseweb="popover"],
+    [data-baseweb="popover"] > div,
     [data-baseweb="menu"],
     [role="listbox"] {{
         background-color: var(--app-card-bg) !important;
+        border: 1px solid var(--app-border) !important;
         color: var(--app-txt) !important;
     }}
     [role="option"] {{
+        background-color: var(--app-card-bg) !important;
+        color: var(--app-txt) !important;
+    }}
+    [role="option"]:hover,
+    [role="option"][aria-selected="true"] {{
+        background-color: var(--app-btn-hover) !important;
         color: var(--app-txt) !important;
     }}
     hr {{
@@ -507,7 +651,7 @@ st.markdown(
     section[data-testid="stMain"] {{ overflow-y: hidden !important; }}
     div[data-testid="stMetricValue"] {{ font-size: 1.4rem; }}
 
-    /* Brand Header Bar (Main Page Top — Pure White in Light, Navy Glass in Dark) */
+    /* Brand Header Bar (Pure White Card w/ Top Accent in Light; Navy Glass in Dark) */
     .app-brand-bar {{
         position: relative;
         display: flex;
@@ -519,21 +663,23 @@ st.markdown(
         margin-bottom: 8px;
         background: var(--brand-bg);
         border: 1px solid var(--brand-border);
-        border-radius: 12px;
+        border-top: 3px solid var(--brand-top-accent);
+        border-radius: 10px;
         box-shadow: var(--brand-shadow);
     }}
     .app-brand-left {{ display: flex; align-items: center; gap: 13px; }}
+    .app-brand-logo .logo-dark {{ display: var(--logo-dark-disp); }}
+    .app-brand-logo .logo-light {{ display: var(--logo-light-disp); }}
     .app-brand-logo svg {{
         width: 40px;
         height: 40px;
         display: block;
-        filter: drop-shadow(0 2px 6px rgba(56, 189, 248, 0.25));
     }}
     .app-brand-title {{
         font-size: 1.44rem;
         font-weight: 800;
         color: var(--brand-title);
-        letter-spacing: 0.5px;
+        letter-spacing: 0.45px;
         line-height: 1.15;
         margin: 0;
         text-shadow: var(--brand-title-shadow);
@@ -576,7 +722,7 @@ st.markdown(
         font-size: 12.5px !important;
         font-weight: 600 !important;
         color: var(--nav-text) !important;
-        border-bottom: 2px solid transparent !important;
+        border-bottom: 2.5px solid transparent !important;
         transition: all 0.18s ease;
     }}
     div.st-key-nav-main-bar button p, div.st-key-nav-sub-bar button p {{
@@ -598,7 +744,7 @@ st.markdown(
         font-weight: 700 !important;
         background: var(--nav-act-bg) !important;
         border: 1px solid var(--nav-act-border) !important;
-        border-bottom: 2px solid var(--nav-act-accent) !important;
+        border-bottom: 2.5px solid var(--nav-act-accent) !important;
         box-shadow: var(--nav-act-shadow) !important;
         text-shadow: var(--nav-act-text-shadow);
     }}
@@ -666,6 +812,7 @@ st.markdown(
         font-weight: 700 !important;
         background: var(--nav-act-bg) !important;
         border: 1px solid var(--nav-act-border) !important;
+        border-bottom: 2px solid var(--nav-act-accent) !important;
         box-shadow: var(--nav-act-shadow) !important;
     }}
     div[class*="st-key-theme-pill-"] button[kind="primary"] p,
@@ -857,7 +1004,7 @@ st.markdown(
         background: var(--scroll-track) !important;
     }}
 
-    /* Slicers & Unified Report Tables (Pure White Light / Executive Dark) */
+    /* Slicers & Unified Report Tables (Clean White BI Light / Executive Dark) */
     .slicer-hdr {{
         background: var(--slicer-bg);
         color: var(--slicer-txt);
@@ -889,7 +1036,7 @@ st.markdown(
         letter-spacing: 0.35px;
     }}
     .rpt-title {{ font-size: 14px; padding: 9px 14px; }}
-    .banner-row {{ font-size: 15px; text-align: center; padding: 8px 12px; }}
+    .banner-row {{ font-size: 15px; text-align: center; padding: 9px 12px; }}
     .rpt-wrap {{
         display: block;
         width: 100% !important;
@@ -1012,12 +1159,12 @@ st.markdown(
     }}
     table.xl-rpt td.gt-col {{ background-color: var(--rpt-gt-col-bg) !important; font-weight: 700; }}
 
-    /* Group Header & Value Colours */
-    .h-plus   {{ background: var(--h-plus-bg) !important; color: var(--h-plus-txt) !important; }}
+    /* Group Header & Value Colours (Top Color Accent Line on Clean White in Light Mode) */
+    .h-plus   {{ background: var(--h-plus-bg) !important; color: var(--h-plus-txt) !important; border-top: 2.5px solid var(--h-plus-top) !important; }}
     .h-plus2  {{ background: var(--h-plus2-bg) !important; color: var(--h-plus2-txt) !important; }}
-    .h-minus  {{ background: var(--h-minus-bg) !important; color: var(--h-minus-txt) !important; }}
+    .h-minus  {{ background: var(--h-minus-bg) !important; color: var(--h-minus-txt) !important; border-top: 2.5px solid var(--h-minus-top) !important; }}
     .h-minus2 {{ background: var(--h-minus2-bg) !important; color: var(--h-minus2-txt) !important; }}
-    .h-neu    {{ background: var(--h-neu-bg) !important; color: var(--h-neu-txt) !important; }}
+    .h-neu    {{ background: var(--h-neu-bg) !important; color: var(--h-neu-txt) !important; border-top: 2.5px solid var(--h-neu-top) !important; }}
     .h-neu2   {{ background: var(--h-neu2-bg) !important; color: var(--h-neu2-txt) !important; }}
 
     .c-plus {{ color: var(--c-plus-txt) !important; font-weight: 600; }}
@@ -3037,7 +3184,7 @@ else:
 st.markdown(
     f"""<div class="app-brand-bar">
         <div class="app-brand-left">
-            <div class="app-brand-logo">{APP_LOGO_SVG}</div>
+            <div class="app-brand-logo"><span class="logo-dark">{APP_LOGO_SVG}</span><span class="logo-light">{APP_LOGO_SVG_LIGHT}</span></div>
             <div>
                 <div class="app-brand-title">Diamond Handlers Analytics</div>
                 <div class="app-brand-sub">Inventory, Ledger &amp; Performance Intelligence</div>
