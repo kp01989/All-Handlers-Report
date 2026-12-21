@@ -10,13 +10,13 @@ import urllib.parse
 import urllib.request
 import urllib.error
 from datetime import datetime, timezone, timedelta
+from functools import lru_cache
 from xml.sax.saxutils import escape
 
 import pandas as pd
 import numpy as np
 import streamlit as st
 import streamlit.components.v1 as components
-import xlsxwriter
 
 # ==============================================================================
 # CUSTOM SVG BRAND ICON (DARK & LIGHT VARIANTS) & PAGE CONFIG
@@ -439,24 +439,8 @@ _LIGHT_VARS = """
         --log-strong: #111827;
 """
 
-_ACTIVE_UI_THEME = _detect_ui_theme()
-if _ACTIVE_UI_THEME == "light":
-    _THEME_ROOT_CSS = f":root {{{_LIGHT_VARS}}}"
-elif _ACTIVE_UI_THEME == "dark":
-    _THEME_ROOT_CSS = f":root {{{_DARK_VARS}}}"
-else:
-    _THEME_ROOT_CSS = (
-        f":root {{{_DARK_VARS}}}\n"
-        f"    @media (prefers-color-scheme: light) {{ :root {{{_LIGHT_VARS}}} }}"
-    )
-
-st.markdown(
-    f"""<style>
-    @import url('https://fonts.googleapis.com/css2?family=Questrial&display=swap');
-
-    {_THEME_ROOT_CSS}
-
-    /* Global Century Gothic Font Across Entire App (Icons Safe) */
+_BASE_APP_CSS = """
+/* Global Century Gothic Font Across Entire App (Icons Safe) */
     :root, html, body, .stApp,
     div[data-testid="stAppViewContainer"], div[data-testid="stSidebar"],
     div[data-testid="stHeader"], div[data-testid="stMarkdownContainer"],
@@ -468,44 +452,44 @@ st.markdown(
     .stApp p, .stApp label, .stApp button, .stApp input, .stApp textarea,
     .stApp select, .stApp th, .stApp td, .stApp li,
     [data-baseweb="select"], [data-baseweb="input"], [data-baseweb="popover"],
-    [data-baseweb="menu"], [data-baseweb="tooltip"] {{
+    [data-baseweb="menu"], [data-baseweb="tooltip"] {
         font-family: 'Century Gothic', 'Questrial', 'AppleGothic', sans-serif !important;
         --font: 'Century Gothic', 'Questrial', 'AppleGothic', sans-serif;
         --gdg-font-family: 'Century Gothic', 'Questrial', 'AppleGothic', sans-serif;
-    }}
+    }
     span[data-testid="stIconMaterial"],
     .material-symbols-rounded,
-    .material-icons {{
+    .material-icons {
         font-family: 'Material Symbols Rounded', 'Material Icons' !important;
-    }}
+    }
 
     /* Full-App Native Canvas, Sidebar, Header, Cards, Metrics, Inputs & Grids Theme Sync */
     html, body, .stApp,
     div[data-testid="stAppViewContainer"],
     div[data-testid="stAppViewBlockContainer"],
-    section[data-testid="stMain"] {{
+    section[data-testid="stMain"] {
         background-color: var(--app-bg) !important;
         color: var(--app-txt) !important;
-    }}
+    }
     section[data-testid="stSidebar"],
     section[data-testid="stSidebar"] > div,
-    section[data-testid="stSidebar"] div[data-testid="stSidebarContent"] {{
+    section[data-testid="stSidebar"] div[data-testid="stSidebarContent"] {
         background-color: var(--app-sec-bg) !important;
         color: var(--app-txt) !important;
         border-right: 1px solid var(--app-border) !important;
-    }}
-    header[data-testid="stHeader"] {{
+    }
+    header[data-testid="stHeader"] {
         height: 2.9rem !important;
         background-color: var(--app-bg) !important;
         color: var(--app-txt) !important;
-    }}
+    }
     header[data-testid="stHeader"] button,
     header[data-testid="stHeader"] span,
     header[data-testid="stHeader"] svg,
     div[data-testid="collapsedControl"] button,
-    div[data-testid="stSidebarCollapsedControl"] button {{
+    div[data-testid="stSidebarCollapsedControl"] button {
         color: var(--app-txt) !important;
-    }}
+    }
     .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6,
     div[data-testid="stMetricValue"],
     div[data-testid="stMetricValue"] > div,
@@ -519,68 +503,68 @@ st.markdown(
     section[data-testid="stSidebar"] code,
     div[class*="st-key-scroll-body-"] div[data-testid="stMarkdownContainer"] p,
     div[class*="st-key-scroll-body-"] div[data-testid="stMarkdownContainer"] strong,
-    div[class*="st-key-scroll-body-"] div[data-testid="stMarkdownContainer"] li {{
+    div[class*="st-key-scroll-body-"] div[data-testid="stMarkdownContainer"] li {
         color: var(--app-txt) !important;
-    }}
+    }
     div[data-testid="stMetricLabel"] p,
     div[data-testid="stCaptionContainer"] p,
-    div[data-testid="stCaptionContainer"] {{
+    div[data-testid="stCaptionContainer"] {
         color: var(--app-muted) !important;
-    }}
-    .stApp code {{
+    }
+    .stApp code {
         background-color: var(--scroll-track) !important;
         color: var(--app-txt) !important;
         border: 1px solid var(--app-border);
         border-radius: 4px;
         padding: 1px 5px;
-    }}
+    }
 
     /* Elevated Crisp White/Dark KPI Metric Cards & Bordered Containers */
-    div[data-testid="stMetric"] {{
+    div[data-testid="stMetric"] {
         background-color: var(--app-card-bg) !important;
         border: 1px solid var(--app-border) !important;
         border-radius: 10px !important;
         padding: 12px 16px !important;
         box-shadow: var(--app-card-shadow) !important;
-    }}
+    }
     div[class*="st-key-scroll-body-"] div[data-testid="stVerticalBlockBorderWrapper"],
     div[class*="st-key-slicer-card-"],
     div[class*="st-key-weight-card-"],
     div[data-testid="stExpander"],
-    div[data-testid="stExpander"] > details {{
+    div[data-testid="stExpander"] > details {
         background-color: var(--app-card-bg) !important;
         border-color: var(--app-border) !important;
         border-radius: 10px !important;
         box-shadow: var(--app-card-shadow) !important;
-    }}
+    }
     div[data-testid="stExpander"] summary,
     div[data-testid="stExpander"] summary p,
-    div[data-testid="stExpander"] summary svg {{
+    div[data-testid="stExpander"] summary svg {
         color: var(--app-txt) !important;
         fill: var(--app-txt) !important;
-    }}
+    }
     div[data-testid="stAlert"],
-    div[data-testid="stAlert"] > div {{
+    div[data-testid="stAlert"] > div {
         background-color: var(--alert-bg) !important;
         border: 1px solid var(--alert-border) !important;
         border-radius: 8px !important;
         color: var(--app-txt) !important;
-    }}
+    }
     div[data-testid="stAlert"] p,
-    div[data-testid="stAlert"] code {{
+    div[data-testid="stAlert"] code {
         color: var(--app-txt) !important;
-    }}
+    }
 
     /* Inputs, Number Inputs, Selectboxes, File Uploaders & Dropdown Menus */
     div[data-baseweb="input"],
     div[data-baseweb="base-input"],
     div[data-baseweb="select"] > div,
     div[data-testid="stFileUploader"] section,
-    div[data-testid="stFileUploaderDropzone"] {{
+    div[data-testid="stFileUploaderDropzone"] {
         background-color: var(--app-input-bg) !important;
         border-color: var(--app-border) !important;
         color: var(--app-txt) !important;
-    }}
+    }
     div[data-baseweb="input"] input,
     div[data-baseweb="select"] input,
     div[data-baseweb="select"] span,
@@ -588,100 +572,100 @@ st.markdown(
     div[data-testid="stFileUploader"] section small,
     div[data-testid="stFileUploader"] section span,
     div[data-testid="stFileUploader"] section div,
-    div[data-testid="stFileUploaderFileName"] {{
+    div[data-testid="stFileUploaderFileName"] {
         color: var(--app-txt) !important;
         -webkit-text-fill-color: var(--app-txt) !important;
-    }}
-    div[data-baseweb="input"] input::placeholder {{
+    }
+    div[data-baseweb="input"] input::placeholder {
         color: var(--app-muted) !important;
         -webkit-text-fill-color: var(--app-muted) !important;
-    }}
+    }
     div[data-testid="stFileUploader"] button,
     div[data-testid="stFileUploaderDropzone"] button,
     button[data-testid="stNumberInputStepDown"],
-    button[data-testid="stNumberInputStepUp"] {{
+    button[data-testid="stNumberInputStepUp"] {
         background-color: var(--app-btn-bg) !important;
         color: var(--app-btn-txt) !important;
         border: 1px solid var(--app-btn-border) !important;
-    }}
+    }
     div[data-testid="stFileUploader"] svg,
-    div[data-baseweb="select"] svg {{
+    div[data-baseweb="select"] svg {
         fill: var(--app-muted) !important;
         color: var(--app-muted) !important;
-    }}
+    }
     [data-baseweb="popover"],
     [data-baseweb="popover"] > div,
     [data-baseweb="menu"],
-    [role="listbox"] {{
+    [role="listbox"] {
         background-color: var(--app-card-bg) !important;
         border: 1px solid var(--app-border) !important;
         color: var(--app-txt) !important;
-    }}
-    [role="option"] {{
+    }
+    [role="option"] {
         background-color: var(--app-card-bg) !important;
         color: var(--app-txt) !important;
-    }}
+    }
     [role="option"]:hover,
-    [role="option"][aria-selected="true"] {{
+    [role="option"][aria-selected="true"] {
         background-color: var(--app-btn-hover) !important;
         color: var(--app-txt) !important;
-    }}
-    hr {{
+    }
+    hr {
         border-color: var(--app-border) !important;
-    }}
+    }
 
     /* Native Secondary & Primary Buttons Inside Body & Sidebar */
     div[class*="st-key-scroll-body-"] button[kind="secondary"],
     div[class*="st-key-scroll-body-"] button[data-testid="stBaseButton-secondary"],
     section[data-testid="stSidebar"] button[kind="secondary"],
-    section[data-testid="stSidebar"] button[data-testid="stBaseButton-secondary"] {{
+    section[data-testid="stSidebar"] button[data-testid="stBaseButton-secondary"] {
         background-color: var(--app-btn-bg) !important;
         color: var(--app-btn-txt) !important;
         border: 1px solid var(--app-btn-border) !important;
-    }}
+    }
     div[class*="st-key-scroll-body-"] button[kind="secondary"] p,
     div[class*="st-key-scroll-body-"] button[data-testid="stBaseButton-secondary"] p,
     section[data-testid="stSidebar"] button[kind="secondary"] p,
-    section[data-testid="stSidebar"] button[data-testid="stBaseButton-secondary"] p {{
+    section[data-testid="stSidebar"] button[data-testid="stBaseButton-secondary"] p {
         color: var(--app-btn-txt) !important;
-    }}
+    }
     div[class*="st-key-scroll-body-"] button[kind="secondary"]:hover,
     div[class*="st-key-scroll-body-"] button[data-testid="stBaseButton-secondary"]:hover,
     section[data-testid="stSidebar"] button[kind="secondary"]:hover,
-    section[data-testid="stSidebar"] button[data-testid="stBaseButton-secondary"]:hover {{
+    section[data-testid="stSidebar"] button[data-testid="stBaseButton-secondary"]:hover {
         background-color: var(--app-btn-hover) !important;
         border-color: var(--app-accent) !important;
-    }}
+    }
     div[class*="st-key-scroll-body-"] button[kind="primary"],
     div[class*="st-key-scroll-body-"] button[data-testid="stBaseButton-primary"],
     section[data-testid="stSidebar"] button[kind="primary"],
-    section[data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] {{
+    section[data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] {
         background-color: var(--app-btn-pri-bg) !important;
         color: var(--app-btn-pri-txt) !important;
         border: 1px solid var(--app-btn-pri-border) !important;
-    }}
+    }
     div[class*="st-key-scroll-body-"] button[kind="primary"] p,
     div[class*="st-key-scroll-body-"] button[data-testid="stBaseButton-primary"] p,
     section[data-testid="stSidebar"] button[kind="primary"] p,
-    section[data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] p {{
+    section[data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] p {
         color: var(--app-btn-pri-txt) !important;
-    }}
+    }
     div[class*="st-key-scroll-body-"] button[kind="primary"]:hover,
-    div[class*="st-key-scroll-body-"] button[data-testid="stBaseButton-primary"]:hover {{
+    div[class*="st-key-scroll-body-"] button[data-testid="stBaseButton-primary"]:hover {
         background-color: var(--app-btn-pri-hover) !important;
-    }}
+    }
 
-    .block-container, div[data-testid="stMainBlockContainer"] {{
+    .block-container, div[data-testid="stMainBlockContainer"] {
         padding: 3.6rem 1.5rem 0 1.5rem !important;
         max-width: 100% !important;
         width: 100% !important;
         box-sizing: border-box !important;
-    }}
-    section[data-testid="stMain"] {{ overflow-y: hidden !important; }}
-    div[data-testid="stMetricValue"] {{ font-size: 1.4rem; }}
+    }
+    section[data-testid="stMain"] { overflow-y: hidden !important; }
+    div[data-testid="stMetricValue"] { font-size: 1.4rem; }
 
     /* Brand Header Bar (Pure White Card w/ Top Accent in Light; Navy Glass in Dark) */
-    .app-brand-bar {{
+    .app-brand-bar {
         position: relative;
         display: flex;
         align-items: center;
@@ -695,16 +679,16 @@ st.markdown(
         border-top: 3px solid var(--brand-top-accent);
         border-radius: 10px;
         box-shadow: var(--brand-shadow);
-    }}
-    .app-brand-left {{ display: flex; align-items: center; gap: 13px; }}
-    .app-brand-logo .logo-dark {{ display: var(--logo-dark-disp); }}
-    .app-brand-logo .logo-light {{ display: var(--logo-light-disp); }}
-    .app-brand-logo svg {{
+    }
+    .app-brand-left { display: flex; align-items: center; gap: 13px; }
+    .app-brand-logo .logo-dark { display: var(--logo-dark-disp); }
+    .app-brand-logo .logo-light { display: var(--logo-light-disp); }
+    .app-brand-logo svg {
         width: 40px;
         height: 40px;
         display: block;
-    }}
-    .app-brand-title {{
+    }
+    .app-brand-title {
         font-size: 1.44rem;
         font-weight: 800;
         color: var(--brand-title);
@@ -712,16 +696,16 @@ st.markdown(
         line-height: 1.15;
         margin: 0;
         text-shadow: var(--brand-title-shadow);
-    }}
-    .app-brand-sub {{
+    }
+    .app-brand-sub {
         font-size: 0.76rem;
         color: var(--brand-sub);
         letter-spacing: 0.9px;
         text-transform: uppercase;
         margin-top: 2px;
         font-weight: 600;
-    }}
-    .app-brand-pill {{
+    }
+    .app-brand-pill {
         position: absolute;
         right: 16px;
         background: var(--brand-pill-bg);
@@ -732,25 +716,25 @@ st.markdown(
         padding: 5px 13px;
         border-radius: 20px;
         letter-spacing: 0.35px;
-    }}
-    @keyframes tipLetterShine {{
-        0%   {{ background-position: 100% 0; }}
-        72%  {{ background-position: 0% 0; }}
-        100% {{ background-position: 0% 0; }}
-    }}
-    @keyframes tipFullBlink {{
-        0%, 100% {{
+    }
+    @keyframes tipLetterShine {
+        0%   { background-position: 100% 0; }
+        72%  { background-position: 0% 0; }
+        100% { background-position: 0% 0; }
+    }
+    @keyframes tipFullBlink {
+        0%, 100% {
             opacity: 1;
             box-shadow: var(--tip-shadow-bright);
             filter: brightness(1.08);
-        }}
-        50% {{
+        }
+        50% {
             opacity: 0.42;
             box-shadow: none;
             filter: brightness(0.92);
-        }}
-    }}
-    .app-brand-tip {{
+        }
+    }
+    .app-brand-tip {
         position: absolute;
         left: 16px;
         display: inline-flex;
@@ -767,20 +751,20 @@ st.markdown(
         white-space: nowrap;
         animation: tipFullBlink 2.8s ease-in-out infinite;
         will-change: opacity, box-shadow;
-    }}
-    .app-brand-tip:hover {{
+    }
+    .app-brand-tip:hover {
         animation-play-state: paused;
         opacity: 1 !important;
         box-shadow: var(--tip-shadow-bright);
         filter: brightness(1.12);
-    }}
-    .app-brand-tip .tip-icon {{
+    }
+    .app-brand-tip .tip-icon {
         display: inline-block;
         font-size: 0.92rem;
         line-height: 1;
         filter: var(--tip-icon-glow);
-    }}
-    .app-brand-tip .tip-shine-txt {{
+    }
+    .app-brand-tip .tip-shine-txt {
         display: inline-block;
         background-image: var(--tip-shine-grad);
         background-size: 240% 100%;
@@ -791,32 +775,32 @@ st.markdown(
         color: transparent !important;
         -webkit-text-fill-color: transparent !important;
         animation: tipLetterShine 3.2s linear infinite;
-    }}
-    .app-brand-tip .tip-shine-txt strong {{
+    }
+    .app-brand-tip .tip-shine-txt strong {
         font-weight: 800;
         background: transparent;
         -webkit-text-fill-color: transparent !important;
-    }}
-    @media (max-width: 1240px) {{
-        .app-brand-bar {{
+    }
+    @media (max-width: 1240px) {
+        .app-brand-bar {
             flex-wrap: wrap;
             gap: 8px;
             justify-content: space-between;
-        }}
-        .app-brand-tip, .app-brand-pill {{
+        }
+        .app-brand-tip, .app-brand-pill {
             position: static;
-        }}
-    }}
+        }
+    }
 
     /* Frozen Top Navigation Bars (Adaptive Light / Dark) */
-    div.st-key-nav-main-bar, div.st-key-nav-sub-bar {{
+    div.st-key-nav-main-bar, div.st-key-nav-sub-bar {
         width: 100% !important;
         max-width: 100% !important;
         border-bottom: 1px solid var(--nav-border);
         padding-bottom: 6px;
         margin-bottom: 4px;
-    }}
-    div.st-key-nav-main-bar button, div.st-key-nav-sub-bar button {{
+    }
+    div.st-key-nav-main-bar button, div.st-key-nav-sub-bar button {
         border: 1px solid transparent !important;
         border-radius: 8px !important;
         background: transparent !important;
@@ -827,22 +811,22 @@ st.markdown(
         color: var(--nav-text) !important;
         border-bottom: 2.5px solid transparent !important;
         transition: all 0.18s ease;
-    }}
-    div.st-key-nav-main-bar button p, div.st-key-nav-sub-bar button p {{
+    }
+    div.st-key-nav-main-bar button p, div.st-key-nav-sub-bar button p {
         color: var(--nav-text) !important;
-    }}
-    div.st-key-nav-main-bar button:hover, div.st-key-nav-sub-bar button:hover {{
+    }
+    div.st-key-nav-main-bar button:hover, div.st-key-nav-sub-bar button:hover {
         color: var(--nav-hover-text) !important;
         background: var(--nav-hover-bg) !important;
         border: 1px solid var(--nav-hover-border) !important;
-    }}
-    div.st-key-nav-main-bar button:hover p, div.st-key-nav-sub-bar button:hover p {{
+    }
+    div.st-key-nav-main-bar button:hover p, div.st-key-nav-sub-bar button:hover p {
         color: var(--nav-hover-text) !important;
-    }}
+    }
     div.st-key-nav-main-bar button[kind="primary"],
     div.st-key-nav-main-bar button[data-testid="stBaseButton-primary"],
     div.st-key-nav-sub-bar button[kind="primary"],
-    div.st-key-nav-sub-bar button[data-testid="stBaseButton-primary"] {{
+    div.st-key-nav-sub-bar button[data-testid="stBaseButton-primary"] {
         color: var(--nav-act-text) !important;
         font-weight: 700 !important;
         background: var(--nav-act-bg) !important;
@@ -850,16 +834,16 @@ st.markdown(
         border-bottom: 2.5px solid var(--nav-act-accent) !important;
         box-shadow: var(--nav-act-shadow) !important;
         text-shadow: var(--nav-act-text-shadow);
-    }}
+    }
     div.st-key-nav-main-bar button[kind="primary"] p,
     div.st-key-nav-main-bar button[data-testid="stBaseButton-primary"] p,
     div.st-key-nav-sub-bar button[kind="primary"] p,
-    div.st-key-nav-sub-bar button[data-testid="stBaseButton-primary"] p {{
+    div.st-key-nav-sub-bar button[data-testid="stBaseButton-primary"] p {
         color: var(--nav-act-text) !important;
-    }}
+    }
 
     /* Top-Right Compact Segmented Theme Switcher (System | Light | Dark) */
-    div[class*="st-key-theme-pill-"] {{
+    div[class*="st-key-theme-pill-"] {
         display: flex !important;
         flex-direction: row !important;
         flex-wrap: nowrap !important;
@@ -873,17 +857,17 @@ st.markdown(
         border-radius: 9px !important;
         background: var(--pill-wrap-bg) !important;
         border: 1px solid var(--nav-border) !important;
-    }}
+    }
     div[class*="st-key-theme-pill-"] > div[data-testid="stElementContainer"],
     div[class*="st-key-theme-pill-"] > .element-container,
-    div[class*="st-key-theme-pill-"] div[data-testid="stButton"] {{
+    div[class*="st-key-theme-pill-"] div[data-testid="stButton"] {
         width: auto !important;
         flex: 0 0 auto !important;
         margin: 0 !important;
-    }}
+    }
     div.st-key-nav-main-bar div[class*="st-key-theme-pill-"] button,
     div.st-key-nav-sub-bar div[class*="st-key-theme-pill-"] button,
-    div[class*="st-key-theme-pill-"] button {{
+    div[class*="st-key-theme-pill-"] button {
         width: auto !important;
         min-width: 0 !important;
         min-height: 28px !important;
@@ -898,33 +882,33 @@ st.markdown(
         line-height: 1.1 !important;
         color: var(--nav-text) !important;
         background: transparent !important;
-    }}
+    }
     div.st-key-nav-main-bar div[class*="st-key-theme-pill-"] button:hover,
     div.st-key-nav-sub-bar div[class*="st-key-theme-pill-"] button:hover,
-    div[class*="st-key-theme-pill-"] button:hover {{
+    div[class*="st-key-theme-pill-"] button:hover {
         color: var(--nav-hover-text) !important;
         background: var(--nav-hover-bg) !important;
-    }}
+    }
     div.st-key-nav-main-bar div[class*="st-key-theme-pill-"] button[kind="primary"],
     div.st-key-nav-main-bar div[class*="st-key-theme-pill-"] button[data-testid="stBaseButton-primary"],
     div.st-key-nav-sub-bar div[class*="st-key-theme-pill-"] button[kind="primary"],
     div.st-key-nav-sub-bar div[class*="st-key-theme-pill-"] button[data-testid="stBaseButton-primary"],
     div[class*="st-key-theme-pill-"] button[kind="primary"],
-    div[class*="st-key-theme-pill-"] button[data-testid="stBaseButton-primary"] {{
+    div[class*="st-key-theme-pill-"] button[data-testid="stBaseButton-primary"] {
         color: var(--nav-act-text) !important;
         font-weight: 700 !important;
         background: var(--nav-act-bg) !important;
         border: 1px solid var(--nav-act-border) !important;
         border-bottom: 2px solid var(--nav-act-accent) !important;
         box-shadow: var(--nav-act-shadow) !important;
-    }}
+    }
     div[class*="st-key-theme-pill-"] button[kind="primary"] p,
-    div[class*="st-key-theme-pill-"] button[data-testid="stBaseButton-primary"] p {{
+    div[class*="st-key-theme-pill-"] button[data-testid="stBaseButton-primary"] p {
         color: var(--nav-act-text) !important;
-    }}
+    }
 
     /* Native Freeze Panes + Uniform 100% Table Width */
-    div[class*="st-key-scroll-body-main-"] {{
+    div[class*="st-key-scroll-body-main-"] {
         width: 100% !important;
         max-width: 100% !important;
         box-sizing: border-box !important;
@@ -935,8 +919,8 @@ st.markdown(
         overflow-x: hidden !important;
         padding: 8px 4px 56px 0 !important;
         scrollbar-gutter: stable;
-    }}
-    div[class*="st-key-scroll-body-reports-"] {{
+    }
+    div[class*="st-key-scroll-body-reports-"] {
         width: 100% !important;
         max-width: 100% !important;
         box-sizing: border-box !important;
@@ -947,8 +931,8 @@ st.markdown(
         overflow-x: hidden !important;
         padding: 8px 4px 64px 0 !important;
         scrollbar-gutter: stable;
-    }}
-    div[class*="st-key-scroll-body-"] > * {{ flex-shrink: 0 !important; }}
+    }
+    div[class*="st-key-scroll-body-"] > * { flex-shrink: 0 !important; }
     div[class*="st-key-scroll-body-"] div[data-testid="stVerticalBlockBorderWrapper"],
     div[class*="st-key-scroll-body-"] div[data-testid="stVerticalBlockBorderWrapper"] > div,
     div[class*="st-key-scroll-body-"] div[data-testid="stVerticalBlock"],
@@ -959,93 +943,93 @@ st.markdown(
     div[class*="st-key-scroll-body-"] div[data-testid="stElementContainer"]:has(div[data-testid="stAlert"]),
     div[class*="st-key-scroll-body-"] div[data-testid="stElementContainer"]:has(div[data-testid="stExpander"]),
     div[class*="st-key-scroll-body-"] div[data-testid="stMarkdown"],
-    div[class*="st-key-scroll-body-"] div[data-testid="stMarkdownContainer"] {{
+    div[class*="st-key-scroll-body-"] div[data-testid="stMarkdownContainer"] {
         width: 100% !important;
         max-width: 100% !important;
         min-width: 0 !important;
         box-sizing: border-box !important;
-    }}
+    }
 
     /* Compact Content-Fitted Action Rows, Buttons & Uploaders */
     div[class*="st-key-scroll-body-"] > div[data-testid="stElementContainer"]:has(> div[data-testid="stButton"]),
-    div[class*="st-key-scroll-body-"] > div[data-testid="stElementContainer"]:has(> div[data-testid="stDownloadButton"]) {{
+    div[class*="st-key-scroll-body-"] > div[data-testid="stElementContainer"]:has(> div[data-testid="stDownloadButton"]) {
         width: fit-content !important;
         max-width: 100% !important;
-    }}
+    }
     div[class*="st-key-scroll-body-"] > div[data-testid="stElementContainer"] div[data-testid="stButton"] button,
     div[class*="st-key-scroll-body-"] > div[data-testid="stElementContainer"] div[data-testid="stDownloadButton"] button,
     div[class*="st-key-compact-row-"] div[data-testid="stButton"] button,
-    div[class*="st-key-compact-row-"] div[data-testid="stDownloadButton"] button {{
+    div[class*="st-key-compact-row-"] div[data-testid="stDownloadButton"] button {
         width: auto !important;
         padding: 0.42rem 1.25rem !important;
         border-radius: 8px !important;
         font-weight: 600 !important;
-    }}
-    div[class*="st-key-compact-row-"] {{
+    }
+    div[class*="st-key-compact-row-"] {
         display: flex !important;
         flex-direction: row !important;
         flex-wrap: wrap !important;
         align-items: flex-end !important;
         gap: 14px !important;
         width: 100% !important;
-    }}
+    }
     div[class*="st-key-compact-row-"] > div[data-testid="stElementContainer"],
-    div[class*="st-key-compact-row-"] > .element-container {{
+    div[class*="st-key-compact-row-"] > .element-container {
         width: auto !important;
         max-width: 100% !important;
         flex: 0 0 auto !important;
-    }}
-    div[class*="st-key-compact-row-"] div[data-testid="stFileUploader"] {{
+    }
+    div[class*="st-key-compact-row-"] div[data-testid="stFileUploader"] {
         width: 360px !important;
         max-width: 100% !important;
-    }}
-    div[class*="st-key-compact-row-"] div[data-testid="stFileUploader"] section {{
+    }
+    div[class*="st-key-compact-row-"] div[data-testid="stFileUploader"] section {
         padding: 6px 12px !important;
         min-height: 38px !important;
-    }}
-    div[class*="st-key-scroll-body-"] div[data-testid="stExpander"] div[data-testid="stFileUploader"] {{
+    }
+    div[class*="st-key-scroll-body-"] div[data-testid="stExpander"] div[data-testid="stFileUploader"] {
         max-width: 440px !important;
-    }}
+    }
 
     /* Content-Fitted Slicer Buttons & Header Row (Text Width + Slight Padding) */
-    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] {{
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] {
         display: flex !important;
         flex-direction: row !important;
         flex-wrap: nowrap !important;
         align-items: center !important;
         gap: 8px !important;
         width: 100% !important;
-    }}
-    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] > div[data-testid="stElementContainer"]:has(div[data-testid="stMarkdown"]) {{
+    }
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] > div[data-testid="stElementContainer"]:has(div[data-testid="stMarkdown"]) {
         width: auto !important;
         flex: 1 1 auto !important;
         min-width: 0 !important;
-    }}
-    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] > div[data-testid="stElementContainer"]:has(div[data-testid="stButton"]) {{
+    }
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] > div[data-testid="stElementContainer"]:has(div[data-testid="stButton"]) {
         width: auto !important;
         flex: 0 0 auto !important;
-    }}
-    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] .slicer-hdr {{
+    }
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] .slicer-hdr {
         margin-bottom: 0 !important;
-    }}
-    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-flex-"] {{
+    }
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-flex-"] {
         display: flex !important;
         flex-direction: row !important;
         flex-wrap: wrap !important;
         align-items: center !important;
         gap: 6px !important;
         width: 100% !important;
-    }}
+    }
     div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-flex-"] > div[data-testid="stElementContainer"],
     div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-flex-"] > .element-container,
     div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-flex-"] div[data-testid="stButton"],
-    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] div[data-testid="stButton"] {{
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] div[data-testid="stButton"] {
         width: auto !important;
         max-width: 100% !important;
         flex: 0 0 auto !important;
-    }}
+    }
     div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-flex-"] div[data-testid="stButton"] button,
-    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] div[data-testid="stButton"] button {{
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] div[data-testid="stButton"] button {
         width: auto !important;
         min-width: 0 !important;
         padding: 0.28rem 0.78rem !important;
@@ -1053,39 +1037,39 @@ st.markdown(
         border-radius: 7px !important;
         white-space: nowrap !important;
         font-size: 12.5px !important;
-    }}
+    }
     div[class*="st-key-slicer-flex-"],
-    div[class*="st-key-slicer-flex-"] button {{
+    div[class*="st-key-slicer-flex-"] button {
         user-select: none !important;
         -webkit-user-select: none !important;
-    }}
+    }
     body.slicer-drag-active,
-    body.slicer-drag-active div[class*="st-key-slicer-flex-"] button {{
+    body.slicer-drag-active div[class*="st-key-slicer-flex-"] button {
         cursor: grabbing !important;
         user-select: none !important;
         -webkit-user-select: none !important;
-    }}
-    div[class*="st-key-slicer-flex-"] button.slicer-drag-add {{
+    }
+    div[class*="st-key-slicer-flex-"] button.slicer-drag-add {
         background-color: var(--app-btn-pri-bg) !important;
         color: var(--app-btn-pri-txt) !important;
         border-color: var(--app-accent) !important;
         box-shadow: 0 0 0 2px var(--app-accent) !important;
-    }}
-    div[class*="st-key-slicer-flex-"] button.slicer-drag-add p {{
+    }
+    div[class*="st-key-slicer-flex-"] button.slicer-drag-add p {
         color: var(--app-btn-pri-txt) !important;
-    }}
-    div[class*="st-key-slicer-flex-"] button.slicer-drag-rem {{
+    }
+    div[class*="st-key-slicer-flex-"] button.slicer-drag-rem {
         background-color: var(--app-btn-bg) !important;
         color: var(--app-btn-txt) !important;
         border: 1px dashed var(--app-btn-border) !important;
         opacity: 0.62 !important;
         box-shadow: none !important;
-    }}
-    div[class*="st-key-slicer-flex-"] button.slicer-drag-rem p {{
+    }
+    div[class*="st-key-slicer-flex-"] button.slicer-drag-rem p {
         color: var(--app-btn-txt) !important;
-    }}
+    }
     div.st-key-slicer-drag-bridge,
-    div[data-testid="stElementContainer"]:has(div.st-key-slicer-drag-bridge) {{
+    div[data-testid="stElementContainer"]:has(div.st-key-slicer-drag-bridge) {
         position: fixed !important;
         top: 0 !important;
         left: 0 !important;
@@ -1098,62 +1082,62 @@ st.markdown(
         overflow: hidden !important;
         pointer-events: none !important;
         z-index: -1 !important;
-    }}
+    }
 
     /* Admin Security Lock Card */
-    div[class*="st-key-admin-lock-card-"] {{
+    div[class*="st-key-admin-lock-card-"] {
         background: var(--lock-bg) !important;
         border: 1px solid var(--lock-border) !important;
         border-radius: 12px !important;
         padding: 16px 20px !important;
         box-shadow: var(--lock-shadow) !important;
-    }}
-    .admin-lock-hdr {{
+    }
+    .admin-lock-hdr {
         font-size: 1.05rem;
         font-weight: 700;
         color: var(--lock-hdr);
         margin-bottom: 4px;
-    }}
-    .admin-lock-sub {{
+    }
+    .admin-lock-sub {
         font-size: 0.82rem;
         color: var(--lock-sub);
         margin-bottom: 12px;
-    }}
+    }
 
     /* Always-Visible High-Contrast Scrollbars (Body + Horizontal Table Sliders) */
-    div[class*="st-key-scroll-body-"]::-webkit-scrollbar {{ width: 8px; height: 8px; }}
-    div[class*="st-key-scroll-body-"]::-webkit-scrollbar-track {{ background: var(--scroll-track); }}
-    div[class*="st-key-scroll-body-"]::-webkit-scrollbar-thumb {{
+    div[class*="st-key-scroll-body-"]::-webkit-scrollbar { width: 8px; height: 8px; }
+    div[class*="st-key-scroll-body-"]::-webkit-scrollbar-track { background: var(--scroll-track); }
+    div[class*="st-key-scroll-body-"]::-webkit-scrollbar-thumb {
         background: var(--scroll-thumb);
         border-radius: 6px;
         border: 1px solid var(--scroll-track);
-    }}
-    div[class*="st-key-scroll-body-"]::-webkit-scrollbar-thumb:hover {{ background: var(--scroll-thumb-hover); }}
+    }
+    div[class*="st-key-scroll-body-"]::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); }
 
-    .rpt-wrap::-webkit-scrollbar {{
+    .rpt-wrap::-webkit-scrollbar {
         width: 9px !important;
         height: 12px !important;
         -webkit-appearance: none;
-    }}
-    .rpt-wrap::-webkit-scrollbar-track {{
+    }
+    .rpt-wrap::-webkit-scrollbar-track {
         background: var(--scroll-track) !important;
         border-top: 1px solid var(--scroll-border);
-    }}
-    .rpt-wrap::-webkit-scrollbar-thumb {{
+    }
+    .rpt-wrap::-webkit-scrollbar-thumb {
         background: var(--scroll-thumb) !important;
         border-radius: 6px !important;
         border: 2px solid var(--scroll-track) !important;
         min-width: 44px;
-    }}
-    .rpt-wrap::-webkit-scrollbar-thumb:hover {{
+    }
+    .rpt-wrap::-webkit-scrollbar-thumb:hover {
         background: var(--scroll-thumb-hover) !important;
-    }}
-    .rpt-wrap::-webkit-scrollbar-corner {{
+    }
+    .rpt-wrap::-webkit-scrollbar-corner {
         background: var(--scroll-track) !important;
-    }}
+    }
 
     /* Slicers & Unified Report Tables (Clean White BI Light / Executive Dark) */
-    .slicer-hdr {{
+    .slicer-hdr {
         background: var(--slicer-bg);
         color: var(--slicer-txt);
         font-weight: 700;
@@ -1163,8 +1147,8 @@ st.markdown(
         border-left: 3px solid var(--slicer-accent);
         margin-bottom: 6px;
         letter-spacing: 0.3px;
-    }}
-    .rpt-outer {{
+    }
+    .rpt-outer {
         display: block;
         width: 100% !important;
         max-width: 100% !important;
@@ -1175,17 +1159,17 @@ st.markdown(
         background: var(--rpt-outer-bg);
         margin-bottom: 22px;
         box-shadow: var(--rpt-outer-shadow);
-    }}
-    .rpt-title, .banner-row {{
+    }
+    .rpt-title, .banner-row {
         background: var(--rpt-title-bg);
         color: var(--rpt-title-txt);
         font-weight: 700;
         border-bottom: 1px solid var(--rpt-title-border);
         letter-spacing: 0.35px;
-    }}
-    .rpt-title {{ font-size: 14px; padding: 9px 14px; }}
-    .banner-row {{ font-size: 15px; text-align: center; padding: 9px 12px; }}
-    .rpt-wrap {{
+    }
+    .rpt-title { font-size: 14px; padding: 9px 14px; }
+    .banner-row { font-size: 15px; text-align: center; padding: 9px 12px; }
+    .rpt-wrap {
         display: block;
         width: 100% !important;
         max-width: 100% !important;
@@ -1195,50 +1179,50 @@ st.markdown(
         scrollbar-gutter: stable;
         scrollbar-width: auto;
         scrollbar-color: var(--scroll-thumb) var(--scroll-track);
-    }}
-    .rpt-wrap.rpt-wrap-wide {{
+    }
+    .rpt-wrap.rpt-wrap-wide {
         overflow-x: scroll !important;
         overflow-y: auto !important;
         max-height: 68vh;
-    }}
+    }
 
-    table.xl-rpt, table.xl-wide {{
+    table.xl-rpt, table.xl-wide {
         border-collapse: separate;
         border-spacing: 0;
         color: var(--rpt-txt);
         font-variant-numeric: tabular-nums;
-    }}
-    table.xl-rpt {{ font-size: 12.5px; width: 100% !important; min-width: 100% !important; }}
-    table.xl-wide {{ font-size: 12px; width: max-content; min-width: 100% !important; }}
-    table.xl-wide thead {{
+    }
+    table.xl-rpt { font-size: 12.5px; width: 100% !important; min-width: 100% !important; }
+    table.xl-wide { font-size: 12px; width: max-content; min-width: 100% !important; }
+    table.xl-wide thead {
         position: sticky;
         top: 0;
         z-index: 6;
-    }}
+    }
     table.xl-rpt th, table.xl-rpt td,
-    table.xl-wide th, table.xl-wide td {{
+    table.xl-wide th, table.xl-wide td {
         border-right: 1px solid var(--rpt-grid);
         border-bottom: 1px solid var(--rpt-grid);
         text-align: right;
         white-space: nowrap;
-    }}
-    table.xl-rpt th, table.xl-rpt td {{ padding: 6.5px 11px; }}
-    table.xl-wide th, table.xl-wide td {{ padding: 5.5px 9px; }}
-    table.xl-rpt th, table.xl-wide th {{
+    }
+    table.xl-rpt th, table.xl-rpt td { padding: 6.5px 11px; }
+    table.xl-wide th, table.xl-wide td { padding: 5.5px 9px; }
+    table.xl-rpt th, table.xl-wide th {
         background: var(--rpt-th-bg);
         color: var(--rpt-th-txt);
         text-align: center;
         font-weight: 700;
-    }}
+    }
     table.xl-rpt thead tr:last-child th,
     table.xl-wide thead tr:last-child th,
-    table.xl-wide thead th[rowspan="2"] {{
+    table.xl-wide thead th[rowspan="2"] {
         border-bottom: 2px solid var(--rpt-grid-strong);
-    }}
+    }
 
     /* Sticky First Column — Data Cells */
     table.xl-rpt td:first-child,
-    table.xl-wide td:first-child {{
+    table.xl-wide td:first-child {
         position: sticky;
         left: 0;
         z-index: 4;
@@ -1248,15 +1232,15 @@ st.markdown(
         background: var(--rpt-sticky-bg) !important;
         border-right: 2px solid var(--rpt-grid-strong);
         box-shadow: -4px 0 0 0 var(--rpt-sticky-bg), 2px 0 5px var(--rpt-sticky-shadow);
-    }}
+    }
     table.xl-rpt tbody tr:nth-child(even) td:first-child,
-    table.xl-wide tbody tr:nth-child(even) td:first-child {{
+    table.xl-wide tbody tr:nth-child(even) td:first-child {
         background: var(--rpt-sticky-even-bg) !important;
         box-shadow: -4px 0 0 0 var(--rpt-sticky-even-bg), 2px 0 5px var(--rpt-sticky-shadow);
-    }}
+    }
 
     /* Standard Report Tables First Column Header (Stock Summary, Sold, Reval) */
-    table.xl-rpt thead th:first-child {{
+    table.xl-rpt thead th:first-child {
         position: sticky;
         left: 0;
         z-index: 5;
@@ -1266,11 +1250,11 @@ st.markdown(
         color: var(--rpt-sticky-hdr-txt) !important;
         border-right: 2px solid var(--rpt-grid-strong);
         box-shadow: -4px 0 0 0 var(--rpt-sticky-hdr-bg), 2px 0 5px var(--rpt-sticky-shadow);
-    }}
+    }
 
     /* Top-Left Corner Dimension Header (Goods In-Out & Ledger) */
     table.xl-wide thead tr th.dim-corner,
-    table.xl-wide thead tr th.dim-corner:first-child {{
+    table.xl-wide thead tr th.dim-corner:first-child {
         position: sticky;
         left: 0;
         z-index: 9;
@@ -1286,46 +1270,46 @@ st.markdown(
         border-right: 2px solid var(--rpt-corner-border) !important;
         border-bottom: 2px solid var(--rpt-corner-border) !important;
         box-shadow: -4px 0 0 0 var(--rpt-corner-bg), 2px 0 6px var(--rpt-sticky-shadow) !important;
-    }}
+    }
 
     /* Zebra Rows + Subtle Column Group Tints + Crisp Hover */
     table.xl-rpt tbody tr:nth-child(odd) td,
-    table.xl-wide tbody tr:nth-child(odd) td {{ background-color: var(--rpt-row-odd); }}
+    table.xl-wide tbody tr:nth-child(odd) td { background-color: var(--rpt-row-odd); }
     table.xl-rpt tbody tr:nth-child(even) td,
-    table.xl-wide tbody tr:nth-child(even) td {{ background-color: var(--rpt-row-even); }}
-    table.xl-wide tbody tr td.c-plus {{ background-image: linear-gradient(var(--c-plus-bg), var(--c-plus-bg)); }}
-    table.xl-wide tbody tr td.c-minus {{ background-image: linear-gradient(var(--c-minus-bg), var(--c-minus-bg)); }}
+    table.xl-wide tbody tr:nth-child(even) td { background-color: var(--rpt-row-even); }
+    table.xl-wide tbody tr td.c-plus { background-image: linear-gradient(var(--c-plus-bg), var(--c-plus-bg)); }
+    table.xl-wide tbody tr td.c-minus { background-image: linear-gradient(var(--c-minus-bg), var(--c-minus-bg)); }
     table.xl-wide tbody tr td.c-curr,
-    table.xl-wide tbody tr td.c-curr-tint {{ background-image: linear-gradient(var(--c-curr-bg), var(--c-curr-bg)); }}
+    table.xl-wide tbody tr td.c-curr-tint { background-image: linear-gradient(var(--c-curr-bg), var(--c-curr-bg)); }
     table.xl-rpt tbody tr:hover td,
-    table.xl-wide tbody tr:hover td {{
+    table.xl-wide tbody tr:hover td {
         background-color: var(--rpt-row-hover) !important;
         background-image: none !important;
-    }}
+    }
     table.xl-rpt tbody tr:hover td:first-child,
-    table.xl-wide tbody tr:hover td:first-child {{
+    table.xl-wide tbody tr:hover td:first-child {
         background: var(--rpt-row-hover) !important;
         box-shadow: -4px 0 0 0 var(--rpt-row-hover), 2px 0 5px var(--rpt-sticky-shadow);
-    }}
-    table.xl-rpt td.gt-col {{ background-color: var(--rpt-gt-col-bg) !important; font-weight: 700; }}
+    }
+    table.xl-rpt td.gt-col { background-color: var(--rpt-gt-col-bg) !important; font-weight: 700; }
 
     /* Group Header & Value Colours (Top Color Accent Line on Clean White in Light Mode) */
-    .h-plus   {{ background: var(--h-plus-bg) !important; color: var(--h-plus-txt) !important; border-top: 2.5px solid var(--h-plus-top) !important; }}
-    .h-plus2  {{ background: var(--h-plus2-bg) !important; color: var(--h-plus2-txt) !important; }}
-    .h-minus  {{ background: var(--h-minus-bg) !important; color: var(--h-minus-txt) !important; border-top: 2.5px solid var(--h-minus-top) !important; }}
-    .h-minus2 {{ background: var(--h-minus2-bg) !important; color: var(--h-minus2-txt) !important; }}
-    .h-neu    {{ background: var(--h-neu-bg) !important; color: var(--h-neu-txt) !important; border-top: 2.5px solid var(--h-neu-top) !important; }}
-    .h-neu2   {{ background: var(--h-neu2-bg) !important; color: var(--h-neu2-txt) !important; }}
-    .h-curr   {{ background: var(--h-curr-bg) !important; color: var(--h-curr-txt) !important; border-top: 2.5px solid var(--h-curr-top) !important; }}
-    .h-curr2  {{ background: var(--h-curr2-bg) !important; color: var(--h-curr2-txt) !important; }}
+    .h-plus   { background: var(--h-plus-bg) !important; color: var(--h-plus-txt) !important; border-top: 2.5px solid var(--h-plus-top) !important; }
+    .h-plus2  { background: var(--h-plus2-bg) !important; color: var(--h-plus2-txt) !important; }
+    .h-minus  { background: var(--h-minus-bg) !important; color: var(--h-minus-txt) !important; border-top: 2.5px solid var(--h-minus-top) !important; }
+    .h-minus2 { background: var(--h-minus2-bg) !important; color: var(--h-minus2-txt) !important; }
+    .h-neu    { background: var(--h-neu-bg) !important; color: var(--h-neu-txt) !important; border-top: 2.5px solid var(--h-neu-top) !important; }
+    .h-neu2   { background: var(--h-neu2-bg) !important; color: var(--h-neu2-txt) !important; }
+    .h-curr   { background: var(--h-curr-bg) !important; color: var(--h-curr-txt) !important; border-top: 2.5px solid var(--h-curr-top) !important; }
+    .h-curr2  { background: var(--h-curr2-bg) !important; color: var(--h-curr2-txt) !important; }
 
-    .c-plus {{ color: var(--c-plus-txt) !important; font-weight: 600; }}
-    .c-minus, .val-neg {{ color: var(--c-minus-txt) !important; font-weight: 600; }}
-    .c-curr {{ color: var(--c-curr-txt) !important; font-weight: 600; }}
-    .c-profit, .val-pos {{ color: var(--c-profit-txt) !important; font-weight: 700; }}
-    .c-neu {{ color: var(--c-neu-txt) !important; font-weight: 500; }}
+    .c-plus { color: var(--c-plus-txt) !important; font-weight: 600; }
+    .c-minus, .val-neg { color: var(--c-minus-txt) !important; font-weight: 600; }
+    .c-curr { color: var(--c-curr-txt) !important; font-weight: 600; }
+    .c-profit, .val-pos { color: var(--c-profit-txt) !important; font-weight: 700; }
+    .c-neu { color: var(--c-neu-txt) !important; font-weight: 500; }
 
-    tr.gt-row td {{
+    tr.gt-row td {
         background: var(--gt-bg) !important;
         background-image: none !important;
         color: var(--gt-txt) !important;
@@ -1333,21 +1317,45 @@ st.markdown(
         font-size: 12.5px;
         border-top: 2px solid var(--gt-border) !important;
         border-bottom: 2px solid var(--gt-border) !important;
-    }}
+    }
     table.xl-rpt tr.gt-row td:first-child,
-    table.xl-wide tr.gt-row td:first-child {{
+    table.xl-wide tr.gt-row td:first-child {
         background: var(--gt-first-bg) !important;
         color: var(--gt-first-txt) !important;
         box-shadow: -4px 0 0 0 var(--gt-first-bg), 2px 0 5px var(--rpt-sticky-shadow);
-    }}
-    tr.gt-row td.c-plus {{ color: var(--gt-plus-txt) !important; }}
-    tr.gt-row td.c-minus, tr.gt-row td.val-neg {{ color: var(--gt-minus-txt) !important; }}
-    tr.gt-row td.c-curr {{ color: var(--gt-curr-txt) !important; }}
-    tr.gt-row td.c-profit, tr.gt-row td.val-pos {{ color: var(--gt-profit-txt) !important; }}
-    tr.gt-row td.c-neu {{ color: var(--gt-neu-txt) !important; }}
-    </style>""",
-    unsafe_allow_html=True,
-)
+    }
+    tr.gt-row td.c-plus { color: var(--gt-plus-txt) !important; }
+    tr.gt-row td.c-minus, tr.gt-row td.val-neg { color: var(--gt-minus-txt) !important; }
+    tr.gt-row td.c-curr { color: var(--gt-curr-txt) !important; }
+    tr.gt-row td.c-profit, tr.gt-row td.val-pos { color: var(--gt-profit-txt) !important; }
+    tr.gt-row td.c-neu { color: var(--gt-neu-txt) !important; }
+"""
+
+
+@lru_cache(maxsize=4)
+def _build_theme_style_tag(theme_mode: str) -> str:
+    if theme_mode == "light":
+        root_css = f":root {{{_LIGHT_VARS}}}"
+    elif theme_mode == "dark":
+        root_css = f":root {{{_DARK_VARS}}}"
+    else:
+        root_css = f":root {{{_DARK_VARS}}}\n@media (prefers-color-scheme: light) {{:root {{{_LIGHT_VARS}}}}}"
+    raw_css = (
+        "@import url('https://fonts.googleapis.com/css2?family=Questrial&display=swap');\n"
+        + root_css
+        + "\n"
+        + _BASE_APP_CSS
+    )
+    # Strip CSS comments & collapse excess whitespace while keeping calc() operator spacing intact
+    compact = re.sub(r"/\*.*?\*/", "", raw_css, flags=re.DOTALL)
+    compact = re.sub(r"[ \t]*\n[ \t]*", " ", compact)
+    compact = re.sub(r"\s{2,}", " ", compact)
+    compact = re.sub(r"\s*([{};,])\s*", r"\1", compact)
+    return f"<style>{compact.strip()}</style>"
+
+
+_ACTIVE_UI_THEME = _detect_ui_theme()
+st.markdown(_build_theme_style_tag(_ACTIVE_UI_THEME), unsafe_allow_html=True)
 
 # ==============================================================================
 # CONSTANTS & MASTER DEFINITIONS
@@ -1468,6 +1476,13 @@ LEDGER_SUM_COLS = [
     "tp_p", "tp_w", "tp_a", "sa_p", "sa_w", "sa_a", "tm_p", "tm_w", "tm_a",
     "wl_w", "exp_a", "int_a", "rev_a", "ce_p", "ce_w", "ce_a", "cc_a", "pl_a",
 ]
+_CATEGORICAL_COLS = (
+    "Handler", "Month", "Cl. Month", "Status", "Status Type",
+    "Shape", "Shape Group", "Color", "Colour", "Clarity",
+    "Cut", "Cut Group", "Cut_G", "Polish", "Symmetry", "Fluo",
+    "Size", "Size Group", "Age Group", "Stock Status",
+    "Table Black", "Side Black", "Tinge Status", "Milky", "Lab", "Out Month",
+)
 
 
 # ==============================================================================
@@ -1489,7 +1504,7 @@ def order_values(values, preferred_order: list, include_extra: bool = True) -> l
 
 def sort_by_order(df: pd.DataFrame, col: str, order_list: list, secondary_col: str = None, sec_asc: bool = True) -> pd.DataFrame:
     ord_map = {v: i for i, v in enumerate(order_list)}
-    out = df.assign(__ord=df[col].map(ord_map).fillna(999))
+    out = df.assign(__ord=df[col].astype(str).map(ord_map).fillna(999))
     if secondary_col:
         out = out.sort_values(["__ord", secondary_col], ascending=[True, sec_asc])
     else:
@@ -1725,7 +1740,7 @@ def force_pull_all_from_cloud_db() -> tuple:
             if f in remote_map
             and _gh_download(token, repo, f"{DATA_DIR}/{f}", os.path.join(DATA_DIR, f))
         ]
-        _cached_parquet.clear()
+        _clear_all_data_caches()
         hydrate_from_cloud_db_once.clear()
         return pulled, ""
     except Exception as e:
@@ -2276,8 +2291,38 @@ def read_excel_smart(uploaded_file, preferred_sheet=None, header=0) -> pd.DataFr
     return pd.read_excel(bio, sheet_name=sheet, header=header, engine=engine)
 
 
-@st.cache_data(show_spinner=False)
-def _cached_parquet(path: str, mtime: float, norm_color: bool = False) -> pd.DataFrame:
+def _file_sig(path: str):
+    try:
+        st_info = os.stat(path)
+        return (st_info.st_mtime, st_info.st_size)
+    except OSError:
+        return None
+
+
+def _clear_all_data_caches():
+    _cached_parquet.clear()
+    for fn_name in (
+        "_cached_master_meta",
+        "_cached_sales_bundle",
+        "_cached_ledger_html",
+        "_cached_gio_static_html",
+        "_cached_gio_filtered_html",
+        "_cached_stock_summary_html",
+        "_cached_reval_opts",
+        "_cached_reval_html",
+        "_cached_sold_search_result",
+        "_cached_sold_breakdown_html",
+        "_cached_total_pl_bundle",
+        "_cached_audit_bundle",
+        "_cached_snapshot_zip",
+    ):
+        fn = globals().get(fn_name)
+        if fn is not None and hasattr(fn, "clear"):
+            fn.clear()
+
+
+@st.cache_resource(show_spinner=False)
+def _cached_parquet(path: str, file_sig, norm_color: bool = False) -> pd.DataFrame:
     df = pd.read_parquet(path)
     if df.empty:
         return df
@@ -2288,27 +2333,43 @@ def _cached_parquet(path: str, mtime: float, norm_color: bool = False) -> pd.Dat
         col = "Colour" if "Colour" in df.columns else ("Color" if "Color" in df.columns else None)
         if col:
             df = normalize_master_colors(df, col)
+    # Compress low-cardinality string columns to category for 60%+ lower RAM & faster groupby/isin
+    n_rows = len(df)
+    if n_rows >= 200:
+        max_card = max(64, n_rows // 2)
+        for col in _CATEGORICAL_COLS:
+            if col in df.columns and not isinstance(df[col].dtype, pd.CategoricalDtype):
+                if df[col].nunique(dropna=False) <= max_card:
+                    df[col] = df[col].astype("category")
     return df
 
 
 def load_parquet(path: str, norm_color: bool = False) -> pd.DataFrame:
-    if not os.path.exists(path):
+    sig = _file_sig(path)
+    if sig is None:
         return pd.DataFrame()
-    return _cached_parquet(path, os.path.getmtime(path), norm_color)
+    return _cached_parquet(path, sig, norm_color)
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _read_local_file_bytes(path: str, file_sig) -> bytes:
+    with open(path, "rb") as fp:
+        return fp.read()
 
 
 def save_parquet(df: pd.DataFrame, path: str, sync_cloud: bool = True) -> tuple:
     df_out = df.copy()
-    for col in df_out.select_dtypes(include=["object", "string"]).columns:
+    for col in df_out.select_dtypes(include=["object", "string", "category"]).columns:
         df_out[col] = df_out[col].astype(str).replace({"nan": "", "None": ""})
     df_out.to_parquet(path, index=False, compression="lz4")
-    _cached_parquet.clear()
+    _clear_all_data_caches()
     if sync_cloud and _CLOUD_TOKEN and _CLOUD_REPO:
         return cloud_db_push_file(path)
     return True, "Saved locally"
 
 
-def build_parquet_snapshot_zip() -> bytes:
+@st.cache_data(show_spinner=False, max_entries=2)
+def _cached_snapshot_zip(all_sigs: tuple) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for fn in PARQUET_SNAPSHOT_FILES:
@@ -2316,6 +2377,11 @@ def build_parquet_snapshot_zip() -> bytes:
             if os.path.exists(fp):
                 zf.write(fp, arcname=fn)
     return buf.getvalue()
+
+
+def build_parquet_snapshot_zip() -> bytes:
+    sigs = tuple(_file_sig(os.path.join(DATA_DIR, fn)) for fn in PARQUET_SNAPSHOT_FILES)
+    return _cached_snapshot_zip(sigs)
 
 
 def restore_parquet_snapshot_zip(zip_bytes: bytes) -> list:
@@ -2330,7 +2396,7 @@ def restore_parquet_snapshot_zip(zip_bytes: bytes) -> list:
                 if _CLOUD_TOKEN and _CLOUD_REPO:
                     cloud_db_push_file(tp)
                 restored.append(bn)
-    _cached_parquet.clear()
+    _clear_all_data_caches()
     return restored
 
 
@@ -2638,14 +2704,15 @@ def upsert_master(
 ) -> pd.DataFrame:
     if existing_df.empty:
         return new_df.reset_index(drop=True)
-    if replace_matching:
-        drop_idx = pd.Series(False, index=existing_df.index)
-        for row_vals in new_df[keys].drop_duplicates().itertuples(index=False, name=None):
-            cond = pd.Series(True, index=existing_df.index)
-            for k, v in zip(keys, row_vals):
-                cond &= existing_df[k].astype(str) == str(v)
-            drop_idx |= cond
-        existing_df = existing_df.loc[~drop_idx]
+    if replace_matching and keys:
+        if len(keys) == 1:
+            k = keys[0]
+            new_vals = set(new_df[k].astype(str).unique())
+            existing_df = existing_df.loc[~existing_df[k].astype(str).isin(new_vals)]
+        else:
+            ex_mi = pd.MultiIndex.from_arrays([existing_df[k].astype(str) for k in keys])
+            nw_mi = pd.MultiIndex.from_arrays([new_df[k].astype(str) for k in keys]).unique()
+            existing_df = existing_df.loc[~ex_mi.isin(nw_mi)]
     return pd.concat([existing_df, new_df], ignore_index=True)
 
 
@@ -2669,100 +2736,135 @@ def get_active_ordered_months(df_io, df_reval, df_wl, df_manual) -> list:
     return [m for m in ordered_all if m in active_set] or ordered_all
 
 
-def build_ledger_table(df_io, df_reval, df_wl, df_manual, month_label, handlers_order, df_stock=None):
-    m_io = df_io[df_io["Month"] == month_label]
-    cl_io = df_io[(df_io["Cl. Month"] == month_label) & (df_io["Status"] == "Opening")]
-    cl_exp = df_io[(df_io["Month"] == month_label) & (df_io["Status"] == "Closing")]
-    piv = m_io.pivot_table(
-        index="Handler",
-        columns="Status",
-        values=["Pcs", "Weight", "Cost Amount $", "Sale/Sold Amount $"],
-        aggfunc="sum",
-        fill_value=0.0,
-    )
+def _precompute_ledger_maps(df_io, df_reval, df_wl, df_manual, df_stock=None):
+    # Single-pass grouped aggregations across all months (avoids N*3 scans of df_io)
+    io_agg = {}
+    if df_io is not None and not df_io.empty:
+        g_io = df_io.groupby(["Month", "Handler", "Status"], sort=False, observed=True)[
+            ["Pcs", "Weight", "Cost Amount $", "Sale/Sold Amount $"]
+        ].sum()
+        for (m, h, st_k), row in zip(g_io.index, g_io.itertuples(index=False, name=None)):
+            io_agg[(str(m), str(h), str(st_k))] = row
 
-    cl_cost_map = cl_io.groupby("Handler", sort=False)["Cost Amount $"].sum().to_dict() if not cl_io.empty else {}
-    cl_wt_map = cl_io.groupby("Handler", sort=False)["Weight"].sum().to_dict() if not cl_io.empty else {}
-    if not cl_exp.empty and "Handler" in cl_exp.columns:
-        cl_g = cl_exp.groupby("Handler", sort=False)[["Cost Amount $", "Weight"]].sum()
-        for h, row in cl_g.iterrows():
-            if float(row["Cost Amount $"]) != 0.0:
-                cl_cost_map[h] = float(row["Cost Amount $"])
-            if float(row["Weight"]) != 0.0:
-                cl_wt_map[h] = float(row["Weight"])
+    cl_op_cost, cl_op_wt = {}, {}
+    if df_io is not None and not df_io.empty:
+        op_mask = df_io["Status"] == "Opening"
+        if op_mask.any():
+            g_cl = df_io.loc[op_mask].groupby(["Cl. Month", "Handler"], sort=False, observed=True)[
+                ["Cost Amount $", "Weight"]
+            ].sum()
+            for (cm, h), (ca, wt) in zip(g_cl.index, g_cl.itertuples(index=False, name=None)):
+                k = (str(cm), str(h))
+                cl_op_cost[k] = float(ca)
+                cl_op_wt[k] = float(wt)
 
-    if not cl_cost_map and df_stock is not None and not df_stock.empty and "Handler" in df_stock.columns:
-        stk_m = df_stock[df_stock["Month"] == month_label] if "Month" in df_stock.columns else df_stock
-        if not stk_m.empty:
-            ac = next((c for c in ["Cost Amount $", "Cost Amount$", "Cost Amt$", "Amount $"] if c in stk_m.columns), None)
-            wc = next((c for c in ["Weight", "Cts", "WT", "Carat"] if c in stk_m.columns), None)
-            if ac:
-                s_a = stk_m[ac] if pd.api.types.is_numeric_dtype(stk_m[ac]) else clean_numeric(stk_m[ac])
-                cl_cost_map = {
-                    h: float(v)
-                    for h, v in s_a.groupby(stk_m["Handler"], sort=False).sum().items()
-                    if float(v) != 0.0
-                }
-            if wc:
-                s_w = stk_m[wc] if pd.api.types.is_numeric_dtype(stk_m[wc]) else clean_numeric(stk_m[wc])
-                cl_wt_map = s_w.groupby(stk_m["Handler"], sort=False).sum().to_dict()
+    stk_cost_by_m, stk_wt_by_m = {}, {}
+    if df_stock is not None and not df_stock.empty and "Handler" in df_stock.columns:
+        ac = next((c for c in ["Cost Amount $", "Cost Amount$", "Cost Amt$", "Amount $"] if c in df_stock.columns), None)
+        wc = next((c for c in ["Weight", "Cts", "WT", "Carat"] if c in df_stock.columns), None)
+        has_m = "Month" in df_stock.columns
+        grp_cols = ["Month", "Handler"] if has_m else ["Handler"]
+        if ac:
+            s_a = df_stock[ac] if pd.api.types.is_numeric_dtype(df_stock[ac]) else clean_numeric(df_stock[ac])
+            g_sa = s_a.groupby([df_stock[c] for c in grp_cols], sort=False, observed=True).sum()
+            for idx_k, v in g_sa.items():
+                fv = float(v)
+                if fv != 0.0:
+                    mk, hk = (str(idx_k[0]), str(idx_k[1])) if has_m else ("__ALL__", str(idx_k))
+                    stk_cost_by_m.setdefault(mk, {})[hk] = fv
+        if wc:
+            s_w = df_stock[wc] if pd.api.types.is_numeric_dtype(df_stock[wc]) else clean_numeric(df_stock[wc])
+            g_sw = s_w.groupby([df_stock[c] for c in grp_cols], sort=False, observed=True).sum()
+            for idx_k, v in g_sw.items():
+                mk, hk = (str(idx_k[0]), str(idx_k[1])) if has_m else ("__ALL__", str(idx_k))
+                stk_wt_by_m.setdefault(mk, {})[hk] = float(v)
 
-    rev_map = (
-        df_reval.loc[df_reval["Month"] == month_label].groupby("Handler", sort=False)["PL Amount$"].sum().to_dict()
-        if (not df_reval.empty and "PL Amount$" in df_reval.columns)
-        else {}
-    )
-    wl_map = (
-        df_wl.loc[df_wl["Month"] == month_label].groupby("Handler", sort=False)["Loss Cts."].sum().to_dict()
-        if (not df_wl.empty and "Loss Cts." in df_wl.columns)
-        else {}
-    )
-    man_m = df_manual[df_manual["Month"] == month_label] if not df_manual.empty else pd.DataFrame()
-    exp_map = man_m.set_index("Handler")["Expense ($)"].to_dict() if not man_m.empty else {}
-    int_map = man_m.set_index("Handler")["Interest ($)"].to_dict() if not man_m.empty else {}
+    rev_by_mh = {}
+    if df_reval is not None and not df_reval.empty and "PL Amount$" in df_reval.columns:
+        g_rv = df_reval.groupby(["Month", "Handler"], sort=False, observed=True)["PL Amount$"].sum()
+        rev_by_mh = {(str(m), str(h)): float(v) for (m, h), v in g_rv.items()}
 
-    def _v(h, metric, status):
-        if h in piv.index and (metric, status) in piv.columns:
-            return float(piv.loc[h, (metric, status)])
-        return 0.0
+    wl_by_mh = {}
+    if df_wl is not None and not df_wl.empty and "Loss Cts." in df_wl.columns:
+        g_wl = df_wl.groupby(["Month", "Handler"], sort=False, observed=True)["Loss Cts."].sum()
+        wl_by_mh = {(str(m), str(h)): float(v) for (m, h), v in g_wl.items()}
 
+    exp_by_mh, int_by_mh = {}, {}
+    if df_manual is not None and not df_manual.empty:
+        for r in df_manual[["Month", "Handler", "Expense ($)", "Interest ($)"]].itertuples(index=False, name=None):
+            k = (str(r[0]), str(r[1]))
+            exp_by_mh[k] = float(r[2])
+            int_by_mh[k] = float(r[3])
+
+    return io_agg, cl_op_cost, cl_op_wt, stk_cost_by_m, stk_wt_by_m, rev_by_mh, wl_by_mh, exp_by_mh, int_by_mh
+
+
+def _build_ledger_month_from_maps(maps, month_label: str, handlers_order: list) -> pd.DataFrame:
+    io_agg, cl_op_cost, cl_op_wt, stk_cost_by_m, stk_wt_by_m, rev_by_mh, wl_by_mh, exp_by_mh, int_by_mh = maps
+    m = str(month_label)
+    cl_cost_map = {h: cl_op_cost[(m, h)] for h in handlers_order if (m, h) in cl_op_cost}
+    cl_wt_map = {h: cl_op_wt[(m, h)] for h in handlers_order if (m, h) in cl_op_wt}
+
+    # Explicit Closing rows override Opening(Cl.Month) where non-zero
+    for h in handlers_order:
+        rec = io_agg.get((m, h, "Closing"))
+        if rec is not None:
+            if float(rec[2]) != 0.0:
+                cl_cost_map[h] = float(rec[2])
+            if float(rec[1]) != 0.0:
+                cl_wt_map[h] = float(rec[1])
+
+    if not cl_cost_map:
+        if m in stk_cost_by_m:
+            cl_cost_map = dict(stk_cost_by_m[m])
+            cl_wt_map = dict(stk_wt_by_m.get(m, {}))
+        elif "__ALL__" in stk_cost_by_m:
+            cl_cost_map = dict(stk_cost_by_m["__ALL__"])
+            cl_wt_map = dict(stk_wt_by_m.get("__ALL__", {}))
+
+    _ZERO4 = (0.0, 0.0, 0.0, 0.0)
     rows = []
     for h in handlers_order:
-        op_p, op_w, op_a = _v(h, "Pcs", "Opening"), _v(h, "Weight", "Opening"), _v(h, "Cost Amount $", "Opening")
-        pu_p, pu_w, pu_a = _v(h, "Pcs", "Purchase"), _v(h, "Weight", "Purchase"), _v(h, "Cost Amount $", "Purchase")
-        in_p, in_w, in_a = _v(h, "Pcs", "New Inward"), _v(h, "Weight", "New Inward"), _v(h, "Cost Amount $", "New Inward")
-        tp_p, tp_w, tp_a = _v(h, "Pcs", "Transfer (+)"), _v(h, "Weight", "Transfer (+)"), _v(h, "Cost Amount $", "Transfer (+)")
-        sa_p, sa_w, sa_a = _v(h, "Pcs", "Sales Invoice"), _v(h, "Weight", "Sales Invoice"), _v(h, "Sale/Sold Amount $", "Sales Invoice")
-        tm_p, tm_w, tm_a = _v(h, "Pcs", "Transfer (-)"), _v(h, "Weight", "Transfer (-)"), _v(h, "Sale/Sold Amount $", "Transfer (-)")
-        wl_w = float(wl_map.get(h, 0.0))
-        exp_a = float(exp_map.get(h, 0.0))
-        int_a = float(int_map.get(h, 0.0))
-        rev_a = float(rev_map.get(h, 0.0))
+        op_p, op_w, op_a, _ = io_agg.get((m, h, "Opening"), _ZERO4)
+        pu_p, pu_w, pu_a, _ = io_agg.get((m, h, "Purchase"), _ZERO4)
+        in_p, in_w, in_a, _ = io_agg.get((m, h, "New Inward"), _ZERO4)
+        tp_p, tp_w, tp_a, _ = io_agg.get((m, h, "Transfer (+)"), _ZERO4)
+        sa_p, sa_w, _, sa_a = io_agg.get((m, h, "Sales Invoice"), _ZERO4)
+        tm_p, tm_w, _, tm_a = io_agg.get((m, h, "Transfer (-)"), _ZERO4)
+        wl_w = wl_by_mh.get((m, h), 0.0)
+        exp_a = exp_by_mh.get((m, h), 0.0)
+        int_a = int_by_mh.get((m, h), 0.0)
+        rev_a = rev_by_mh.get((m, h), 0.0)
 
         ce_p = op_p + pu_p + in_p + tp_p - sa_p - tm_p
         ce_w = op_w + pu_w + in_w + tp_w - sa_w - tm_w - wl_w
         ce_a = op_a + pu_a + in_a + tp_a - sa_a - tm_a - exp_a + int_a
-        cc_a = float(cl_cost_map.get(h, 0.0))
-        cc_w = float(cl_wt_map.get(h, ce_w))
+        cc_a = cl_cost_map.get(h, 0.0)
+        cc_w = cl_wt_map.get(h, ce_w)
         pl_a = (cc_a - ce_a) if cc_a > 0 else 0.0
         inflow_a = op_a + pu_a + in_a + tp_a
 
         rows.append({
             "Handler": h,
-            "op_p": op_p, "op_w": op_w, "op_r": op_a / op_w if op_w else 0.0, "op_a": op_a,
-            "pu_p": pu_p, "pu_w": pu_w, "pu_r": pu_a / pu_w if pu_w else 0.0, "pu_a": pu_a,
-            "in_p": in_p, "in_w": in_w, "in_r": in_a / in_w if in_w else 0.0, "in_a": in_a,
-            "tp_p": tp_p, "tp_w": tp_w, "tp_r": tp_a / tp_w if tp_w else 0.0, "tp_a": tp_a,
-            "sa_p": sa_p, "sa_w": sa_w, "sa_r": sa_a / sa_w if sa_w else 0.0, "sa_a": sa_a,
-            "tm_p": tm_p, "tm_w": tm_w, "tm_r": tm_a / tm_w if tm_w else 0.0, "tm_a": tm_a,
+            "op_p": float(op_p), "op_w": float(op_w), "op_r": op_a / op_w if op_w else 0.0, "op_a": float(op_a),
+            "pu_p": float(pu_p), "pu_w": float(pu_w), "pu_r": pu_a / pu_w if pu_w else 0.0, "pu_a": float(pu_a),
+            "in_p": float(in_p), "in_w": float(in_w), "in_r": in_a / in_w if in_w else 0.0, "in_a": float(in_a),
+            "tp_p": float(tp_p), "tp_w": float(tp_w), "tp_r": tp_a / tp_w if tp_w else 0.0, "tp_a": float(tp_a),
+            "sa_p": float(sa_p), "sa_w": float(sa_w), "sa_r": sa_a / sa_w if sa_w else 0.0, "sa_a": float(sa_a),
+            "tm_p": float(tm_p), "tm_w": float(tm_w), "tm_r": tm_a / tm_w if tm_w else 0.0, "tm_a": float(tm_a),
             "wl_w": wl_w, "exp_a": exp_a, "int_a": int_a, "rev_a": rev_a,
-            "ce_p": ce_p, "ce_w": ce_w, "ce_r": ce_a / ce_w if ce_w else 0.0, "ce_a": ce_a,
+            "ce_p": float(ce_p), "ce_w": float(ce_w), "ce_r": ce_a / ce_w if ce_w else 0.0, "ce_a": float(ce_a),
             "cc_r": cc_a / cc_w if cc_w else 0.0, "cc_a": cc_a,
             "pl_a": pl_a,
             "pl_pct": (pl_a / cc_a * 100.0) if cc_a else 0.0,
             "sale_pct": ((sa_a + tm_a) / inflow_a * 100.0) if inflow_a else 0.0,
         })
     return _append_ledger_total(pd.DataFrame(rows))
+
+
+def build_ledger_table(df_io, df_reval, df_wl, df_manual, month_label, handlers_order, df_stock=None):
+    maps = _precompute_ledger_maps(df_io, df_reval, df_wl, df_manual, df_stock=df_stock)
+    return _build_ledger_month_from_maps(maps, month_label, handlers_order)
 
 
 def _append_ledger_total(df_res: pd.DataFrame, total_label: str = "Total") -> pd.DataFrame:
@@ -2777,12 +2879,13 @@ def _append_ledger_total(df_res: pd.DataFrame, total_label: str = "Total") -> pd
 
 
 def build_all_months_ledgers(df_io, df_reval, df_wl, df_manual, handlers_order, ordered_months, df_stock=None):
+    maps = _precompute_ledger_maps(df_io, df_reval, df_wl, df_manual, df_stock=df_stock)
     per_month_dfs = {
-        m: build_ledger_table(df_io, df_reval, df_wl, df_manual, m, handlers_order, df_stock=df_stock)
+        m: _build_ledger_month_from_maps(maps, m, handlers_order)
         for m in ordered_months
     }
     all_rows = pd.concat([df[df["Handler"] != "Total"] for df in per_month_dfs.values()], ignore_index=True)
-    grp_h = all_rows.groupby("Handler", as_index=False, sort=False)[LEDGER_SUM_COLS].sum()
+    grp_h = all_rows.groupby("Handler", as_index=False, sort=False, observed=True)[LEDGER_SUM_COLS].sum()
     grp_h = sort_by_order(grp_h, "Handler", handlers_order)
     for pfx in ("op", "pu", "in", "tp", "sa", "tm", "ce"):
         grp_h[f"{pfx}_r"] = np.where(grp_h[f"{pfx}_w"] > 0, grp_h[f"{pfx}_a"] / grp_h[f"{pfx}_w"], 0.0)
@@ -2856,8 +2959,12 @@ def _fast_group_sums(fr: pd.DataFrame, group_col: str, val_cols: list) -> dict:
     present = [v for v in val_cols if v in fr.columns]
     if not present:
         return {v: {} for v in val_cols}
-    grp = fr.groupby(group_col, sort=False)[present].sum()
-    return {v: (grp[v].to_dict() if v in grp.columns else {}) for v in val_cols}
+    grp = fr.groupby(group_col, sort=False, observed=True)[present].sum()
+    idx_str = grp.index.astype(str)
+    return {
+        v: (dict(zip(idx_str, grp[v].to_numpy())) if v in grp.columns else {})
+        for v in val_cols
+    }
 
 
 def build_gio_section(
@@ -3083,10 +3190,18 @@ def _col_letter(n: int) -> str:
 def build_stock_pivot_df(df_stk: pd.DataFrame, group_col: str, custom_order=None) -> pd.DataFrame:
     if df_stk.empty or group_col not in df_stk.columns:
         return pd.DataFrame()
-    keys = df_stk[group_col].fillna("").astype(str).str.strip().replace("", "(blank)")
+    col_s = df_stk[group_col]
+    if isinstance(col_s.dtype, pd.CategoricalDtype):
+        cats = [str(c).strip() or "(blank)" for c in col_s.cat.categories]
+        if len(cats) == len(set(cats)) and not col_s.isna().any():
+            keys = col_s.cat.rename_categories(cats)
+        else:
+            keys = col_s.astype(str).str.strip().replace({"": "(blank)", "nan": "(blank)", "None": "(blank)"})
+    else:
+        keys = col_s.fillna("").astype(str).str.strip().replace("", "(blank)")
     pcs_col = "Pcs" if "Pcs" in df_stk.columns else "Stone ID"
     pcs_agg = "sum" if pcs_col == "Pcs" else "count"
-    g = df_stk.groupby(keys, sort=False).agg(
+    g = df_stk.groupby(keys, sort=False, observed=True).agg(
         Stones=(pcs_col, pcs_agg),
         Weight=("Weight", "sum"),
         Amount=("Cost Amount $", "sum"),
@@ -3098,6 +3213,7 @@ def build_stock_pivot_df(df_stk: pd.DataFrame, group_col: str, custom_order=None
     else:
         g = g.sort_values("Amount", ascending=False).reset_index(drop=True)
     g = g[[group_col, "Stones", "Weight", "$/Cts", "Amount"]].rename(columns={"Amount": "Cost Amount $"})
+    g[group_col] = g[group_col].astype(str)
     if group_col == "Size Group":
         g[group_col] = g[group_col].map(format_size_label)
 
@@ -3118,7 +3234,7 @@ def build_sold_breakdown_df(
 ) -> pd.DataFrame:
     if s_filt.empty:
         return pd.DataFrame()
-    g = s_filt.groupby(grp_col, as_index=False, sort=False).agg(
+    g = s_filt.groupby(grp_col, as_index=False, sort=False, observed=True).agg(
         Pcs=("Pcs", "sum"),
         Weight=("Weight", "sum"),
         Sold_Amt=("Sale/Sold Amount $", "sum"),
@@ -3130,6 +3246,7 @@ def build_sold_breakdown_df(
     g[rate_col] = np.where(g["Weight"] > 0, g["Sold_Amt"] / g["Weight"], 0.0)
     g[diff_col] = np.where(g["Cost_Amt"] > 0, ((g["Sold_Amt"] - g["Cost_Amt"]) / g["Cost_Amt"]) * 100.0, 0.0)
     g = sort_by_order(g, grp_col, ord_list)
+    g[grp_col] = g[grp_col].astype(str)
     if grp_col == "Size":
         g[grp_col] = g[grp_col].map(format_size_label)
 
@@ -3173,8 +3290,10 @@ def _mk_xl_fmt(wb, bg=None, fg="#000000", bold=False, align="right", nf=None):
 
 
 def build_monthly_merged_excel(months_filter: list, df_io, df_stock, df_reval, df_wl, df_manual, df_logs) -> bytes:
+    import xlsxwriter
+
     output = io.BytesIO()
-    wb = xlsxwriter.Workbook(output, {"in_memory": True, "nan_inf_to_errors": True})
+    wb = xlsxwriter.Workbook(output, {"in_memory": True, "constant_memory": True, "nan_inf_to_errors": True})
     hdr_f = _mk_xl_fmt(wb, "#1F4E78", "#FFFFFF", True, "center")
     txt_f = _mk_xl_fmt(wb, align="left")
     num_f = _mk_xl_fmt(wb, nf="#,##0.00")
@@ -3424,6 +3543,479 @@ REPORT_SUB_TABS = [
 ]
 VIEWER_REPORT_TABS = REPORT_SUB_TABS[:6]
 
+@st.cache_data(show_spinner=False, max_entries=8)
+def _cached_master_meta(io_sig, rev_sig, wl_sig, man_sig) -> dict:
+    df_io = load_parquet(IO_FILE, norm_color=True)
+    df_rev = load_parquet(REVAL_FILE, norm_color=True)
+    df_wl = load_parquet(WL_FILE)
+    df_man = load_parquet(MANUAL_FILE)
+    if df_io.empty:
+        return {
+            "ordered_months": [],
+            "ordered_h": [],
+            "days_el": 15,
+            "gio_dims": {},
+        }
+    ord_m = get_active_ordered_months(df_io, df_rev, df_wl, df_man)
+    ord_h = order_values(df_io["Handler"].unique(), DEFAULT_HANDLERS) if "Handler" in df_io.columns else []
+    days_el = _calc_sales_days(df_io)
+    gio_dims = {
+        "Shape": order_values(df_io["Shape"].unique(), SHAPE_ORDER),
+        "Size": order_values(df_io["Size"].unique(), SIZE_ORDER_GIO, include_extra=False),
+        "Color": order_values(df_io["Color"].unique(), COLOR_ORDER),
+        "Clarity": order_values(df_io["Clarity"].unique(), CLARITY_ORDER, include_extra=False),
+        "Cut Group": order_values(df_io["Cut Group"].unique(), CUT_GROUP_ORDER, include_extra=False),
+        "Fluo": order_values(df_io["Fluo"].unique(), FLUO_ORDER, include_extra=False),
+    }
+    return {
+        "ordered_months": ord_m,
+        "ordered_h": ord_h,
+        "days_el": days_el,
+        "gio_dims": gio_dims,
+    }
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _cached_ledger_html(io_sig, stk_sig, rev_sig, wl_sig, man_sig, latest_m_lbl: str) -> str:
+    df_io = load_parquet(IO_FILE, norm_color=True)
+    if df_io.empty:
+        return ""
+    df_stk = load_parquet(STOCK_FILE, norm_color=True)
+    df_rev = load_parquet(REVAL_FILE, norm_color=True)
+    df_wl = load_parquet(WL_FILE)
+    df_man = load_parquet(MANUAL_FILE)
+    meta = _cached_master_meta(io_sig, rev_sig, wl_sig, man_sig)
+    ord_m, ord_h = meta["ordered_months"], meta["ordered_h"]
+    per_month_dfs, df_all_h, df_all_m = build_all_months_ledgers(
+        df_io, df_rev, df_wl, df_man, ord_h, ord_m, df_stock=df_stk
+    )
+    parts = [
+        render_excel_ledger_html(
+            per_month_dfs[m], m, banner_text=(f"Ledger Updated till {latest_m_lbl}" if idx == 0 else None)
+        )
+        for idx, m in enumerate(ord_m)
+    ]
+    if len(ord_m) > 1:
+        parts.append(render_excel_ledger_html(df_all_h, "All Handlers"))
+        parts.append(render_excel_ledger_html(df_all_m, "All Months"))
+    return "".join(parts)
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _cached_gio_static_html(io_sig, stk_sig, rev_sig, wl_sig, man_sig, first_m_lbl: str, latest_m_lbl: str) -> str:
+    df_io = load_parquet(IO_FILE, norm_color=True)
+    if df_io.empty:
+        return ""
+    df_stk = load_parquet(STOCK_FILE, norm_color=True)
+    df_rev = load_parquet(REVAL_FILE, norm_color=True)
+    df_man = load_parquet(MANUAL_FILE)
+    meta = _cached_master_meta(io_sig, rev_sig, wl_sig, man_sig)
+    ord_m, ord_h, days_el, dims = meta["ordered_months"], meta["ordered_h"], meta["days_el"], meta["gio_dims"]
+    gio_sections = [
+        ("Month", "Month", ord_m, True, f"Goods In-Out Summary — Updated till {latest_m_lbl} (Days: {days_el})"),
+        ("Handler", "Handler", ord_h, True, None),
+        ("Shape", "Shape", dims["Shape"], False, None),
+        ("Size", "Size", dims["Size"], False, None),
+        ("Color", "Color", dims["Color"], False, None),
+        ("Clarity", "Clarity", dims["Clarity"], False, None),
+        ("Cut Group", "Cut Group", dims["Cut Group"], False, None),
+        ("Fluorescence", "Fluo", dims["Fluo"], False, None),
+    ]
+    parts = []
+    for title_s, dim_s, ord_s, inc_e, ban_s in gio_sections:
+        df_s = build_gio_section(
+            df_io, df_stk, df_rev, df_man,
+            dim_s, ord_s, first_m_lbl, days_el, include_expense=inc_e,
+        )
+        parts.append(render_gio_html(df_s, title_s, include_expense=inc_e, banner_text=ban_s))
+    return "".join(parts)
+
+
+@st.cache_data(show_spinner=False, max_entries=32)
+def _cached_gio_filtered_html(
+    io_sig, stk_sig, rev_sig, wl_sig, man_sig, first_m_lbl: str,
+    sel_gh_t: tuple, sel_gm_t: tuple, min_w, max_w,
+) -> str:
+    df_io = load_parquet(IO_FILE, norm_color=True)
+    if df_io.empty:
+        return ""
+    df_stk = load_parquet(STOCK_FILE, norm_color=True)
+    df_rev = load_parquet(REVAL_FILE, norm_color=True)
+    df_man = load_parquet(MANUAL_FILE)
+    meta = _cached_master_meta(io_sig, rev_sig, wl_sig, man_sig)
+    gio_hs = build_gio_section(
+        df_io, df_stk, df_rev, df_man,
+        "Size", meta["gio_dims"]["Size"], first_m_lbl, meta["days_el"],
+        filter_handler=list(sel_gh_t), filter_month=list(sel_gm_t), hide_empty=True,
+        min_weight=min_w, max_weight=max_w,
+    )
+    if gio_hs.empty:
+        return ""
+    hl = ", ".join(sel_gh_t) if sel_gh_t else "All Handlers"
+    ml = ", ".join(sel_gm_t) if sel_gm_t else "All Months"
+    wl_lbl = format_weight_range_label(min_w, max_w)
+    wt_suf = f" | {wl_lbl}" if wl_lbl else ""
+    return render_gio_html(gio_hs, f"Size — {hl} ({ml}{wt_suf})")
+
+
+@st.cache_data(show_spinner=False, max_entries=24)
+def _cached_stock_summary_html(stk_sig, sel_sh_t: tuple, min_w, max_w) -> tuple:
+    df_stk = load_parquet(STOCK_FILE, norm_color=True)
+    if df_stk.empty:
+        return [], ""
+    stk_h = order_values(df_stk["Handler"].unique(), DEFAULT_HANDLERS)
+    stk_df = df_stk[df_stk["Handler"].isin(sel_sh_t)] if sel_sh_t else df_stk
+    stk_df = apply_weight_range(stk_df, "Weight", min_w, max_w)
+    if stk_df.empty:
+        return stk_h, ""
+    stk_fmt = {"Stones": "int", "Weight": "wt", "$/Cts": "cur", "Cost Amount $": "cur"}
+    p_defs = [
+        ("1. Stock Status wise Summary", "Stock Status", None),
+        ("2. Size Group wise Summary", "Size Group", SIZE_LABELS),
+        ("3. Color wise Summary", "Color", COLOR_ORDER),
+        ("4. Clarity wise Summary", "Clarity", CLARITY_ORDER),
+        ("5. Cut Group wise Summary", "Cut Group", CUT_GROUP_ORDER),
+        ("6. Fluorescence wise Summary", "Fluo", FLUO_ORDER),
+        ("7. Age Group wise Summary", "Age Group", AGE_LABELS),
+        ("8. Table Black wise Summary", "Table Black", None),
+        ("9. Side Black wise Summary", "Side Black", None),
+        ("10. Tinge Status wise Summary", "Tinge Status", None),
+        ("11. Milky wise Summary", "Milky", None),
+    ]
+    parts = []
+    for title_t, grp_c, ord_c in p_defs:
+        td = build_stock_pivot_df(stk_df, grp_c, ord_c)
+        if not td.empty:
+            parts.append(render_styled_report_table(td, title_t, stk_fmt))
+    return stk_h, "".join(parts)
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _cached_reval_opts(rev_sig) -> tuple:
+    df_rev = load_parquet(REVAL_FILE, norm_color=True)
+    if df_rev.empty:
+        return [], [], [], None
+    rev_h = order_values(df_rev["Handler"].unique(), DEFAULT_HANDLERS)
+    rev_m = (
+        order_values(df_rev["Month"].unique(), MONTHS_LIST, include_extra=False)
+        if "Month" in df_rev.columns
+        else []
+    )
+    shp_col = "Shape" if "Shape" in df_rev.columns else ("Shape Group" if "Shape Group" in df_rev.columns else None)
+    rev_s = (
+        order_values(df_rev[shp_col].astype(str).str.strip().unique(), SHAPE_ORDER)
+        if shp_col
+        else []
+    )
+    return rev_h, rev_m, rev_s, shp_col
+
+
+@st.cache_data(show_spinner=False, max_entries=32)
+def _cached_reval_html(rev_sig, sel_rh_t: tuple, sel_rm_t: tuple, sel_rs_t: tuple, min_w, max_w, sel_m_lbl: str):
+    df_rev = load_parquet(REVAL_FILE, norm_color=True)
+    if df_rev.empty:
+        return "empty", ""
+    _, _, _, shp_col = _cached_reval_opts(rev_sig)
+    mask_r = np.ones(len(df_rev), dtype=bool)
+    if sel_rh_t:
+        mask_r &= df_rev["Handler"].isin(sel_rh_t).to_numpy()
+    if sel_rm_t and "Month" in df_rev.columns:
+        mask_r &= df_rev["Month"].isin(sel_rm_t).to_numpy()
+    if sel_rs_t and shp_col:
+        mask_r &= df_rev[shp_col].astype(str).str.strip().isin(sel_rs_t).to_numpy()
+    rev_df = df_rev.loc[mask_r]
+    rev_wt_c = "Dia. Cts" if "Dia. Cts" in rev_df.columns else ("Weight" if "Weight" in rev_df.columns else None)
+    if rev_wt_c:
+        rev_df = apply_weight_range(rev_df, rev_wt_c, min_w, max_w)
+    if rev_df.empty:
+        return "empty", ""
+    cc = "Colour" if "Colour" in rev_df.columns else ("Color" if "Color" in rev_df.columns else None)
+    if cc and "Clarity" in rev_df.columns and "PL Amount$" in rev_df.columns:
+        mat = rev_df.pivot_table(
+            index=cc, columns="Clarity", values="PL Amount$", aggfunc="sum", fill_value=0.0, observed=True
+        )
+        mat.index = mat.index.astype(str)
+        mat.columns = mat.columns.astype(str)
+        mat = mat.reindex(
+            index=order_values(mat.index, COLOR_ORDER),
+            columns=order_values(mat.columns, CLARITY_ORDER),
+            fill_value=0.0,
+        )
+        mat["Grand Total"] = mat.sum(axis=1)
+        mat.loc["Grand Total"] = mat.sum(axis=0)
+        md = mat.reset_index().rename(columns={cc: "Colour", "index": "Colour"})
+        nc_m = [c for c in md.columns if c != "Colour"]
+        html = render_styled_report_table(
+            md,
+            f"Stock Revaluation Analysis — Colour × Clarity ({sel_m_lbl})",
+            {c: "cur" for c in nc_m},
+            set(nc_m),
+            highlight_total_col=True,
+        )
+        return "html", html
+    return "df", rev_df.head(100)
+
+
+@st.cache_resource(show_spinner=False)
+def _cached_sales_bundle(io_sig) -> dict:
+    df_io = load_parquet(IO_FILE, norm_color=True)
+    if df_io.empty:
+        return {"sdf": pd.DataFrame(), "opts": {}, "so_h": []}
+    sdf = df_io[df_io["Status"] == "Sales Invoice"]
+    if sdf.empty:
+        return {"sdf": pd.DataFrame(), "opts": {}, "so_h": []}
+    if "Rap Total" not in sdf.columns:
+        sdf = sdf.assign(**{"Rap Total": np.round(sdf["Weight"] * sdf["Rap $"], 2)})
+    opts = {
+        "Shape": order_values(sdf["Shape"].unique(), SHAPE_ORDER, include_extra=False),
+        "Color": order_values(sdf["Color"].unique(), COLOR_ORDER, include_extra=False),
+        "Clarity": order_values(sdf["Clarity"].unique(), CLARITY_ORDER, include_extra=False),
+        "Cut Group": order_values(sdf["Cut Group"].unique(), CUT_GROUP_ORDER, include_extra=False),
+        "Fluo": order_values(sdf["Fluo"].unique(), FLUO_ORDER, include_extra=False),
+    }
+    so_h = order_values(sdf["Handler"].unique(), DEFAULT_HANDLERS, include_extra=False)
+    return {"sdf": sdf, "opts": opts, "so_h": so_h}
+
+
+@st.cache_data(show_spinner=False, max_entries=64)
+def _cached_sold_search_result(
+    io_sig, ord_m_t: tuple,
+    sr_sh_t: tuple, sr_cl_t: tuple, sr_cr_t: tuple, sr_ct_t: tuple, sr_fl_t: tuple,
+    min_w, max_w,
+) -> tuple:
+    sdf = _cached_sales_bundle(io_sig)["sdf"]
+    if sdf.empty:
+        return "", []
+    q = apply_weight_range(sdf, "Weight", min_w, max_w)
+    if sr_sh_t:
+        q = q[q["Shape"].isin(sr_sh_t)]
+    if sr_cl_t:
+        q = q[q["Color"].isin(sr_cl_t)]
+    if sr_cr_t:
+        q = q[q["Clarity"].isin(sr_cr_t)]
+    if sr_fl_t:
+        q = q[q["Fluo"].isin(sr_fl_t)]
+    if sr_ct_t and (not sr_sh_t or "RBC" in sr_sh_t):
+        q = q[q["Cut Group"].isin(sr_ct_t)]
+
+    q_m = q[q["Month"].isin(ord_m_t)].groupby("Month", sort=False, observed=True)[
+        ["Pcs", "Weight", "Sale/Sold Amount $", "Rap Total"]
+    ].sum()
+    q_m.index = q_m.index.astype(str)
+
+    def _fmt_sr(p, c, a, rt):
+        return [
+            f"{p:,.0f}",
+            f"{c:,.2f}",
+            f"$ {a / c:,.2f}" if c > 0 else "",
+            f"$ {a:,.2f}",
+            f"{((a / rt) * 100.0 - 100.0):,.2f}%" if rt > 0 else "",
+        ]
+
+    sr_rows = {"Metric": ["PCS", "CTS", "Avg. Price $/Cts", "AMOUNT $", "Avg. Sold Disc. %"]}
+    monthly_rates = []
+    for m in ord_m_t:
+        if m in q_m.index:
+            p, c, a, rt = [float(q_m.loc[m, col]) for col in ("Pcs", "Weight", "Sale/Sold Amount $", "Rap Total")]
+            if c > 0:
+                monthly_rates.append((m, a / c))
+        else:
+            p = c = a = rt = 0.0
+        sr_rows[m] = _fmt_sr(p, c, a, rt)
+    sr_rows["Grand Total"] = _fmt_sr(
+        float(q_m["Pcs"].sum()),
+        float(q_m["Weight"].sum()),
+        float(q_m["Sale/Sold Amount $"].sum()),
+        float(q_m["Rap Total"].sum()),
+    )
+    html = render_styled_report_table(
+        pd.DataFrame(sr_rows), "Search Result wise Monthly Sold Goods", highlight_total_col=True
+    )
+    return html, monthly_rates
+
+
+@st.cache_data(show_spinner=False, max_entries=32)
+def _cached_sold_breakdown_html(io_sig, sel_soh_t: tuple, min_w, max_w) -> str:
+    sdf = _cached_sales_bundle(io_sig)["sdf"]
+    if sdf.empty:
+        return ""
+    sf = sdf[sdf["Handler"].isin(sel_soh_t)] if sel_soh_t else sdf
+    sf = apply_weight_range(sf, "Weight", min_w, max_w)
+    if sf.empty:
+        return ""
+    brk_specs = [
+        ("1. Monthly Selling Summary", "Month", MONTHS_LIST, "Avg. Sold Disc. %", "Avg. Price $/Cts", "Cost to Sold Amt. $ Diff."),
+        ("2. Shape wise Sold", "Shape", SHAPE_ORDER, "Avg. Sold Disc. %", "Avg. Price $/Cts", "Cost to Sale Diff %"),
+        ("3. Size wise Sold", "Size", SIZE_ORDER_GIO, "Avg. Sold Disc. %", "Avg. Price $/Cts", "Cost to Sale Diff %"),
+        ("4. Color wise Sold", "Color", COLOR_ORDER, "Avg. Sold Disc. %", "Avg. Price $/Cts", "Cost to Sale Diff %"),
+        ("5. Clarity wise Sold", "Clarity", CLARITY_ORDER, "Avg. Sold Disc. %", "Avg. Price $/Cts", "Cost to Sale Diff %"),
+    ]
+    parts = []
+    for t_lbl, c_grp, ord_l, d_c, r_c, df_c in brk_specs:
+        df_st = build_sold_breakdown_df(sf, c_grp, ord_l, d_c, r_c, df_c)
+        fmt_m = {
+            "Pcs": "int", "Weight": "wt", "Avg. Size": "wt",
+            d_c: "pct", r_c: "cur", "Sold Amount $": "cur",
+            "Cost Amount $": "cur", df_c: "pct",
+        }
+        parts.append(render_styled_report_table(df_st, t_lbl, fmt_m, {d_c, df_c}))
+    return "".join(parts)
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _cached_total_pl_bundle(io_sig, rev_sig, wl_sig, man_sig, latest_m_lbl: str) -> tuple:
+    df_io = load_parquet(IO_FILE, norm_color=True)
+    if df_io.empty:
+        return "", 0.0, 0.0
+    df_rev = load_parquet(REVAL_FILE, norm_color=True)
+    df_man = load_parquet(MANUAL_FILE)
+    ord_h = _cached_master_meta(io_sig, rev_sig, wl_sig, man_sig)["ordered_h"]
+
+    out_g = df_io[df_io["Status Type"] == "Outward"].groupby("Handler", sort=False, observed=True)[
+        ["Pcs", "Weight", "Cost Amount $", "Sale/Sold Amount $"]
+    ].sum()
+    out_g.index = out_g.index.astype(str)
+    rev_m = (
+        {
+            str(k): float(v)
+            for k, v in df_rev.groupby("Handler", sort=False, observed=True)["PL Amount$"].sum().items()
+        }
+        if (not df_rev.empty and "PL Amount$" in df_rev.columns)
+        else {}
+    )
+    exp_t = (
+        float(df_man["Expense ($)"].sum())
+        if (not df_man.empty and "Expense ($)" in df_man.columns)
+        else 0.0
+    )
+
+    pl_rows = []
+    for h in ord_h:
+        if h in out_g.index:
+            pcs, wt, cost, sold = [float(out_g.loc[h, c]) for c in ("Pcs", "Weight", "Cost Amount $", "Sale/Sold Amount $")]
+        else:
+            pcs = wt = cost = sold = 0.0
+        srev = rev_m.get(h, 0.0)
+        if pcs > 0 or abs(srev) > 0:
+            pl = sold - cost
+            plc = pl + srev
+            pl_rows.append({
+                "Handler": h,
+                "Pcs": pcs,
+                "Weight": wt,
+                "Cost Amount $": cost,
+                "Sold Amount $": sold,
+                "P/L Amount": pl,
+                "P/L %": (pl / cost * 100.0) if cost else 0.0,
+                "Stock Revaluation $(+/-)": srev,
+                "Profit Margin Impact %": (srev / sold * 100.0) if sold else 0.0,
+                "P/L Comp With S.REV $": plc,
+                "Per(%)": (plc / sold * 100.0) if sold else 0.0,
+            })
+
+    df_pl = pd.DataFrame(pl_rows)
+    if df_pl.empty:
+        return "", 0.0, exp_t
+
+    gc = df_pl["Cost Amount $"].sum()
+    gs = df_pl["Sold Amount $"].sum()
+    gr = df_pl["Stock Revaluation $(+/-)"].sum()
+    gp = gs - gc
+    gcomp = gp + gr
+    df_pl = pd.concat(
+        [
+            df_pl,
+            pd.DataFrame([{
+                "Handler": "Grand Total",
+                "Pcs": df_pl["Pcs"].sum(),
+                "Weight": df_pl["Weight"].sum(),
+                "Cost Amount $": gc,
+                "Sold Amount $": gs,
+                "P/L Amount": gp,
+                "P/L %": (gp / gc * 100.0) if gc else 0.0,
+                "Stock Revaluation $(+/-)": gr,
+                "Profit Margin Impact %": (gr / gs * 100.0) if gs else 0.0,
+                "P/L Comp With S.REV $": gcomp,
+                "Per(%)": (gcomp / gs * 100.0) if gs else 0.0,
+            }]),
+        ],
+        ignore_index=True,
+    )
+    pl_fmt = {
+        "Pcs": "int", "Weight": "wt", "Cost Amount $": "cur", "Sold Amount $": "cur",
+        "P/L Amount": "cur", "P/L %": "pct", "Stock Revaluation $(+/-)": "cur",
+        "Profit Margin Impact %": "pct", "P/L Comp With S.REV $": "cur", "Per(%)": "pct",
+    }
+    pl_signed = {
+        "P/L Amount", "P/L %", "Stock Revaluation $(+/-)",
+        "Profit Margin Impact %", "P/L Comp With S.REV $", "Per(%)",
+    }
+    html = render_styled_report_table(
+        df_pl,
+        f"LAXMI DIAMOND PVT. LTD. — Total Stock & Revaluation P/L (Updated till {latest_m_lbl})",
+        pl_fmt,
+        pl_signed,
+    )
+    return html, float(gcomp), exp_t
+
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def _cached_audit_bundle(io_sig) -> dict:
+    df_io = load_parquet(IO_FILE, norm_color=True)
+    if df_io.empty:
+        return {}
+    mh = int((df_io["Handler"].astype(str).str.strip() == "").sum())
+    zr = int((df_io["Rap $"] <= 0).sum())
+    dp = int(df_io.duplicated(subset=["Month", "Status", "Stone ID"]).sum())
+    stbl = df_io.groupby(["Month", "Status", "Status Type"], as_index=False, sort=False, observed=True).agg(
+        Pcs=("Pcs", "sum"),
+        Weight=("Weight", "sum"),
+        Cost_Amt=("Cost Amount $", "sum"),
+        Sold_Amt=("Sale/Sold Amount $", "sum"),
+    )
+    stbl["Month"] = stbl["Month"].astype(str)
+    stbl["Status"] = stbl["Status"].astype(str)
+    stbl["Status Type"] = stbl["Status Type"].astype(str)
+    stbl["__mo"] = stbl["Month"].map({m: i for i, m in enumerate(MONTHS_LIST)}).fillna(999)
+    stbl["__so"] = stbl["Status"].map({s: i for i, s in enumerate(STATUS_ORDER)}).fillna(999)
+    stbl = stbl.sort_values(["__mo", "__so", "Status"]).drop(columns=["__mo", "__so"]).reset_index(drop=True)
+    stbl_disp = pd.concat(
+        [
+            stbl,
+            pd.DataFrame([{
+                "Month": "Grand Total",
+                "Status": "",
+                "Status Type": "",
+                "Pcs": stbl["Pcs"].sum(),
+                "Weight": stbl["Weight"].sum(),
+                "Cost_Amt": stbl["Cost_Amt"].sum(),
+                "Sold_Amt": stbl["Sold_Amt"].sum(),
+            }]),
+        ],
+        ignore_index=True,
+    )
+    return {
+        "rows": len(df_io),
+        "cts": float(df_io["Weight"].sum()),
+        "cost": float(df_io["Cost Amount $"].sum()),
+        "sold": float(df_io["Sale/Sold Amount $"].sum()),
+        "mh": mh,
+        "zr": zr,
+        "dp": dp,
+        "html": render_styled_report_table(
+            stbl_disp,
+            "Breakdown by Month & Status",
+            {"Pcs": "int", "Weight": "wt", "Cost_Amt": "cur", "Sold_Amt": "cur"},
+        ),
+    }
+
+
+_IO_SIG = _file_sig(IO_FILE)
+_STK_SIG = _file_sig(STOCK_FILE)
+_REV_SIG = _file_sig(REVAL_FILE)
+_WL_SIG = _file_sig(WL_FILE)
+_MAN_SIG = _file_sig(MANUAL_FILE)
+
 df_io_master = load_parquet(IO_FILE, norm_color=True)
 df_stock_master = load_parquet(STOCK_FILE, norm_color=True)
 df_reval_master = load_parquet(REVAL_FILE, norm_color=True)
@@ -3432,11 +4024,8 @@ df_manual_master = load_parquet(MANUAL_FILE)
 df_upload_logs = load_parquet(LOG_FILE)
 
 has_io = not df_io_master.empty
-ordered_months = (
-    get_active_ordered_months(df_io_master, df_reval_master, df_wl_master, df_manual_master)
-    if has_io
-    else []
-)
+_meta = _cached_master_meta(_IO_SIG, _REV_SIG, _WL_SIG, _MAN_SIG) if has_io else {"ordered_months": [], "ordered_h": [], "days_el": 15, "gio_dims": {}}
+ordered_months = _meta["ordered_months"]
 first_m = ordered_months[0] if ordered_months else MONTHS_LIST[0]
 latest_m = ordered_months[-1] if ordered_months else MONTHS_LIST[0]
 
@@ -3558,7 +4147,7 @@ else:
 # ==============================================================================
 st.markdown(
     f"""<div class="app-brand-bar">
-        <div class="app-brand-tip"><span class="tip-icon">💡</span><span class="tip-shine-txt">Tip: Always choose <strong><u>Dark Theme</u></strong> for the best viewing experience</span></div>
+        <div class="app-brand-tip"><span class="tip-icon">💡</span><span class="tip-shine-txt">Tip: Always choose <strong>Dark Theme</strong> for the best viewing experience</span></div>
         <div class="app-brand-left">
             <div class="app-brand-logo"><span class="logo-dark">{APP_LOGO_SVG}</span><span class="logo-light">{APP_LOGO_SVG_LIGHT}</span></div>
             <div>
@@ -3648,7 +4237,11 @@ else:
     scroll_box = st.container(border=False, key=f"scroll-body-reports-{VIEWER_REPORT_TABS.index(active_sub)}")
 
 
-_mount_slicer_drag_bridge()
+if active_main == MAIN_TABS[1] or (
+    active_main == MAIN_TABS[3]
+    and active_sub in (REPORT_SUB_TABS[1], REPORT_SUB_TABS[2], REPORT_SUB_TABS[3], REPORT_SUB_TABS[4])
+):
+    _mount_slicer_drag_bridge()
 
 
 # ==============================================================================
@@ -3862,9 +4455,9 @@ with scroll_box:
                             rc[8].button("—", key=f"no_dl_{oi}_{r_idx}", disabled=True, help="Re-upload once to enable download")
                         else:
                             lrp = os.path.join(RAW_DIR, sk)
-                            if os.path.exists(lrp) and (auto_ready or r_skey == sk):
-                                with open(lrp, "rb") as fp:
-                                    rb = fp.read()
+                            lrp_sig = _file_sig(lrp)
+                            if lrp_sig is not None and ((auto_ready and lrp_sig[1] <= 2 * 1024 * 1024) or r_skey == sk):
+                                rb = _read_local_file_bytes(lrp, lrp_sig)
                                 rc[8].download_button(
                                     "⬇️", data=rb, file_name=ofn, mime="application/octet-stream",
                                     key=f"row_dl_{oi}_{sk}", help=f"Download {ofn}",
@@ -4008,7 +4601,7 @@ with scroll_box:
             m_lbl_disp = ", ".join(sel_man_m) if sel_man_m else "All Months"
 
             def _man_grp(col_g, ord_g):
-                g = man_filt.groupby(col_g, as_index=False, sort=False)[["Expense ($)", "Interest ($)"]].sum()
+                g = man_filt.groupby(col_g, as_index=False, sort=False, observed=True)[["Expense ($)", "Interest ($)"]].sum()
                 g = sort_by_order(g, col_g, ord_g, secondary_col=col_g)
                 tot_row = {
                     col_g: "Grand Total",
@@ -4044,52 +4637,21 @@ with scroll_box:
         if df_io_master.empty:
             st.info("No data uploaded yet. Go to Upload tab or restore a .zip snapshot below.")
         else:
+            aud = _cached_audit_bundle(_IO_SIG)
             m1, m2, m3, m4 = st.columns(4)
-            m1.metric("Total Merged Rows", f"{len(df_io_master):,}")
-            m2.metric("Total Carats", f"{df_io_master['Weight'].sum():,.2f}")
-            m3.metric("Total Cost ($)", f"${df_io_master['Cost Amount $'].sum():,.2f}")
-            m4.metric("Total Sale/Sold ($)", f"${df_io_master['Sale/Sold Amount $'].sum():,.2f}")
+            m1.metric("Total Merged Rows", f"{aud['rows']:,}")
+            m2.metric("Total Carats", f"{aud['cts']:,.2f}")
+            m3.metric("Total Cost ($)", f"${aud['cost']:,.2f}")
+            m4.metric("Total Sale/Sold ($)", f"${aud['sold']:,.2f}")
 
-            mh = (df_io_master["Handler"].astype(str).str.strip() == "").sum()
-            zr = (df_io_master["Rap $"] <= 0).sum()
-            dp = df_io_master.duplicated(subset=["Month", "Status", "Stone ID"]).sum()
-            if mh or zr or dp:
-                st.warning(f"Data Audit Alerts — Missing Handler: {mh:,} | Zero Rap $: {zr:,} | Duplicate Stone IDs: {dp:,}")
+            if aud["mh"] or aud["zr"] or aud["dp"]:
+                st.warning(
+                    f"Data Audit Alerts — Missing Handler: {aud['mh']:,} | Zero Rap $: {aud['zr']:,} | Duplicate Stone IDs: {aud['dp']:,}"
+                )
             else:
                 st.success("All Data Quality Checks Passed (Zero duplicates, zero missing handlers).")
 
-            stbl = df_io_master.groupby(["Month", "Status", "Status Type"], as_index=False, sort=False).agg(
-                Pcs=("Pcs", "sum"),
-                Weight=("Weight", "sum"),
-                Cost_Amt=("Cost Amount $", "sum"),
-                Sold_Amt=("Sale/Sold Amount $", "sum"),
-            )
-            stbl["__mo"] = stbl["Month"].map({m: i for i, m in enumerate(MONTHS_LIST)}).fillna(999)
-            stbl["__so"] = stbl["Status"].map({s: i for i, s in enumerate(STATUS_ORDER)}).fillna(999)
-            stbl = stbl.sort_values(["__mo", "__so", "Status"]).drop(columns=["__mo", "__so"]).reset_index(drop=True)
-            stbl_disp = pd.concat(
-                [
-                    stbl,
-                    pd.DataFrame([{
-                        "Month": "Grand Total",
-                        "Status": "",
-                        "Status Type": "",
-                        "Pcs": stbl["Pcs"].sum(),
-                        "Weight": stbl["Weight"].sum(),
-                        "Cost_Amt": stbl["Cost_Amt"].sum(),
-                        "Sold_Amt": stbl["Sold_Amt"].sum(),
-                    }]),
-                ],
-                ignore_index=True,
-            )
-            st.markdown(
-                render_styled_report_table(
-                    stbl_disp,
-                    "Breakdown by Month & Status",
-                    {"Pcs": "int", "Weight": "wt", "Cost_Amt": "cur", "Sold_Amt": "cur"},
-                ),
-                unsafe_allow_html=True,
-            )
+            st.markdown(aud["html"], unsafe_allow_html=True)
 
         st.divider()
         st.subheader("💾 Merged Data Snapshot Backup & Restore")
@@ -4119,57 +4681,27 @@ with scroll_box:
     # TAB 4: REPORTS & PIVOT EXPORT (LEDGER + ALL 6 REPORT SUB-TABS)
     # --------------------------------------------------------------------------
     elif active_main == MAIN_TABS[3]:
-        ordered_h = (
-            order_values(df_io_master["Handler"].unique(), DEFAULT_HANDLERS)
-            if (has_io and "Handler" in df_io_master.columns)
-            else []
-        )
+        ordered_h = _meta["ordered_h"]
 
         # SUB-TAB 0: LEDGER
         if active_sub == REPORT_SUB_TABS[0]:
             if not has_io:
                 st.info("Upload monthly files in Tab 1 to generate the Ledger automatically.")
             else:
-                per_month_dfs, df_all_h, df_all_m = build_all_months_ledgers(
-                    df_io_master, df_reval_master, df_wl_master, df_manual_master,
-                    ordered_h, ordered_months, df_stock=df_stock_master,
+                st.markdown(
+                    _cached_ledger_html(_IO_SIG, _STK_SIG, _REV_SIG, _WL_SIG, _MAN_SIG, latest_m),
+                    unsafe_allow_html=True,
                 )
-                for idx, m in enumerate(ordered_months):
-                    banner = f"Ledger Updated till {latest_m}" if idx == 0 else None
-                    st.markdown(render_excel_ledger_html(per_month_dfs[m], m, banner_text=banner), unsafe_allow_html=True)
-                if len(ordered_months) > 1:
-                    st.markdown(render_excel_ledger_html(df_all_h, "All Handlers"), unsafe_allow_html=True)
-                    st.markdown(render_excel_ledger_html(df_all_m, "All Months"), unsafe_allow_html=True)
 
         # SUB-TAB 1: GOODS IN-OUT SUMMARY
         elif active_sub == REPORT_SUB_TABS[1]:
             if not has_io:
                 st.info("Upload monthly data in Tab 1 to view Goods In-Out Summary.")
             else:
-                days_el = _calc_sales_days(df_io_master)
-                shapes_p = order_values(df_io_master["Shape"].unique(), SHAPE_ORDER)
-                sizes_p = order_values(df_io_master["Size"].unique(), SIZE_ORDER_GIO, include_extra=False)
-                colors_p = order_values(df_io_master["Color"].unique(), COLOR_ORDER)
-                clar_p = order_values(df_io_master["Clarity"].unique(), CLARITY_ORDER, include_extra=False)
-                cuts_p = order_values(df_io_master["Cut Group"].unique(), CUT_GROUP_ORDER, include_extra=False)
-                fluos_p = order_values(df_io_master["Fluo"].unique(), FLUO_ORDER, include_extra=False)
-
-                gio_sections = [
-                    ("Month", "Month", ordered_months, True, f"Goods In-Out Summary — Updated till {latest_m} (Days: {days_el})"),
-                    ("Handler", "Handler", ordered_h, True, None),
-                    ("Shape", "Shape", shapes_p, False, None),
-                    ("Size", "Size", sizes_p, False, None),
-                    ("Color", "Color", colors_p, False, None),
-                    ("Clarity", "Clarity", clar_p, False, None),
-                    ("Cut Group", "Cut Group", cuts_p, False, None),
-                    ("Fluorescence", "Fluo", fluos_p, False, None),
-                ]
-                for title_s, dim_s, ord_s, inc_e, ban_s in gio_sections:
-                    df_s = build_gio_section(
-                        df_io_master, df_stock_master, df_reval_master, df_manual_master,
-                        dim_s, ord_s, first_m, days_el, include_expense=inc_e,
-                    )
-                    st.markdown(render_gio_html(df_s, title_s, include_expense=inc_e, banner_text=ban_s), unsafe_allow_html=True)
+                st.markdown(
+                    _cached_gio_static_html(_IO_SIG, _STK_SIG, _REV_SIG, _WL_SIG, _MAN_SIG, first_m, latest_m),
+                    unsafe_allow_html=True,
+                )
 
                 st.markdown("#### 🎛️ Handler × Month × Weight Slicers (Controls Size Breakdown Below)")
                 sc1, sc2 = st.columns([3, 2])
@@ -4179,199 +4711,97 @@ with scroll_box:
                     sel_gm = render_slicer("Month", ordered_months, "slicer_gio_month", cols_per_row=3)
                     sel_g_min, sel_g_max = render_weight_range_filter("gio_wt", "Weight Range (Cts)")
 
-                hl = ", ".join(sel_gh) if sel_gh else "All Handlers"
-                ml = ", ".join(sel_gm) if sel_gm else "All Months"
-                wl_lbl = format_weight_range_label(sel_g_min, sel_g_max)
-                wt_suf = f" | {wl_lbl}" if wl_lbl else ""
-
-                gio_hs = build_gio_section(
-                    df_io_master, df_stock_master, df_reval_master, df_manual_master,
-                    "Size", sizes_p, first_m, days_el,
-                    filter_handler=sel_gh, filter_month=sel_gm, hide_empty=True,
-                    min_weight=sel_g_min, max_weight=sel_g_max,
+                gio_hs_html = _cached_gio_filtered_html(
+                    _IO_SIG, _STK_SIG, _REV_SIG, _WL_SIG, _MAN_SIG, first_m,
+                    tuple(sel_gh), tuple(sel_gm), sel_g_min, sel_g_max,
                 )
-                if gio_hs.empty:
+                if not gio_hs_html:
+                    hl = ", ".join(sel_gh) if sel_gh else "All Handlers"
+                    ml = ", ".join(sel_gm) if sel_gm else "All Months"
+                    wl_lbl = format_weight_range_label(sel_g_min, sel_g_max)
+                    wt_suf = f" | {wl_lbl}" if wl_lbl else ""
                     st.info(f"No data available for {hl} in {ml}{wt_suf}.")
                 else:
-                    st.markdown(render_gio_html(gio_hs, f"Size — {hl} ({ml}{wt_suf})"), unsafe_allow_html=True)
+                    st.markdown(gio_hs_html, unsafe_allow_html=True)
 
         # SUB-TAB 2: STOCK SUMMARY
         elif active_sub == REPORT_SUB_TABS[2]:
             if df_stock_master.empty:
                 st.info("Upload Current / Closing Stock in Tab 1 (Box #2) to view Stock Summary.")
             else:
-                stk_h = order_values(df_stock_master["Handler"].unique(), DEFAULT_HANDLERS)
+                stk_h, _ = _cached_stock_summary_html(_STK_SIG, (), None, None)
                 stk_s1, stk_s2 = st.columns([3, 2])
                 with stk_s1:
                     sel_sh = render_slicer("Handler Slicer (Controls All 11 Stock Summary Tables)", stk_h, "slicer_stk_handler", cols_per_row=4)
                 with stk_s2:
                     sel_s_min, sel_s_max = render_weight_range_filter("stk_wt", "Weight Range (Cts)")
 
-                stk_df = df_stock_master[df_stock_master["Handler"].isin(sel_sh)] if sel_sh else df_stock_master
-                stk_df = apply_weight_range(stk_df, "Weight", sel_s_min, sel_s_max)
-                if stk_df.empty:
+                _, stk_html = _cached_stock_summary_html(_STK_SIG, tuple(sel_sh), sel_s_min, sel_s_max)
+                if not stk_html:
                     st.info("No Stock records match the selected Handler / Weight filters.")
                 else:
-                    stk_fmt = {"Stones": "int", "Weight": "wt", "$/Cts": "cur", "Cost Amount $": "cur"}
-                    p_defs = [
-                        ("1. Stock Status wise Summary", "Stock Status", None),
-                        ("2. Size Group wise Summary", "Size Group", SIZE_LABELS),
-                        ("3. Color wise Summary", "Color", COLOR_ORDER),
-                        ("4. Clarity wise Summary", "Clarity", CLARITY_ORDER),
-                        ("5. Cut Group wise Summary", "Cut Group", CUT_GROUP_ORDER),
-                        ("6. Fluorescence wise Summary", "Fluo", FLUO_ORDER),
-                        ("7. Age Group wise Summary", "Age Group", AGE_LABELS),
-                        ("8. Table Black wise Summary", "Table Black", None),
-                        ("9. Side Black wise Summary", "Side Black", None),
-                        ("10. Tinge Status wise Summary", "Tinge Status", None),
-                        ("11. Milky wise Summary", "Milky", None),
-                    ]
-                    for title_t, grp_c, ord_c in p_defs:
-                        td = build_stock_pivot_df(stk_df, grp_c, ord_c)
-                        if not td.empty:
-                            st.markdown(render_styled_report_table(td, title_t, stk_fmt), unsafe_allow_html=True)
+                    st.markdown(stk_html, unsafe_allow_html=True)
 
         # SUB-TAB 3: REVALUATION BREAKUP
         elif active_sub == REPORT_SUB_TABS[3]:
             if df_reval_master.empty:
                 st.info("Upload Stock Revaluation in Tab 1 (Box #8) to view Revaluation Breakup.")
             else:
+                rev_h, rev_m, rev_s, shp_col = _cached_reval_opts(_REV_SIG)
                 rs1, rs2 = st.columns([3, 2])
                 with rs1:
-                    rev_h = order_values(df_reval_master["Handler"].unique(), DEFAULT_HANDLERS)
                     sel_rh = render_slicer("Handler Slicer", rev_h, "slicer_rev_handler", cols_per_row=4)
                 with rs2:
-                    rev_m = (
-                        order_values(df_reval_master["Month"].unique(), MONTHS_LIST, include_extra=False)
-                        if "Month" in df_reval_master.columns
-                        else []
-                    )
                     sel_rm = render_slicer("Month Slicer", rev_m, "slicer_rev_month", cols_per_row=3) if rev_m else []
 
                 rs3, rs4 = st.columns([3, 2])
                 with rs3:
-                    shp_col = "Shape" if "Shape" in df_reval_master.columns else ("Shape Group" if "Shape Group" in df_reval_master.columns else None)
-                    if shp_col:
-                        shp_s = df_reval_master[shp_col].fillna("").astype(str).str.strip()
-                        rev_s = order_values(shp_s.unique(), SHAPE_ORDER)
-                        sel_rs = render_slicer("Shape Slicer", rev_s, "slicer_rev_shape", cols_per_row=5)
-                    else:
-                        shp_s, sel_rs = None, []
+                    sel_rs = render_slicer("Shape Slicer", rev_s, "slicer_rev_shape", cols_per_row=5) if shp_col else []
                 with rs4:
                     sel_r_min, sel_r_max = render_weight_range_filter("rev_wt", "Weight Range (Cts)")
 
-                mask_r = pd.Series(True, index=df_reval_master.index)
-                if sel_rh:
-                    mask_r &= df_reval_master["Handler"].isin(sel_rh)
-                if sel_rm and "Month" in df_reval_master.columns:
-                    mask_r &= df_reval_master["Month"].isin(sel_rm)
-                if sel_rs and shp_s is not None:
-                    mask_r &= shp_s.isin(sel_rs)
-                rev_df = df_reval_master.loc[mask_r]
-                rev_wt_c = "Dia. Cts" if "Dia. Cts" in rev_df.columns else ("Weight" if "Weight" in rev_df.columns else None)
-                if rev_wt_c:
-                    rev_df = apply_weight_range(rev_df, rev_wt_c, sel_r_min, sel_r_max)
-
-                if rev_df.empty:
+                r_kind, r_payload = _cached_reval_html(
+                    _REV_SIG, tuple(sel_rh), tuple(sel_rm), tuple(sel_rs), sel_r_min, sel_r_max, selected_month
+                )
+                if r_kind == "empty":
                     st.info("No Revaluation records match the selected filters.")
+                elif r_kind == "html":
+                    st.markdown(r_payload, unsafe_allow_html=True)
                 else:
-                    cc = "Colour" if "Colour" in rev_df.columns else ("Color" if "Color" in rev_df.columns else None)
-                    if cc and "Clarity" in rev_df.columns and "PL Amount$" in rev_df.columns:
-                        mat = rev_df.pivot_table(index=cc, columns="Clarity", values="PL Amount$", aggfunc="sum", fill_value=0.0)
-                        mat = mat.reindex(
-                            index=order_values(mat.index, COLOR_ORDER),
-                            columns=order_values(mat.columns, CLARITY_ORDER),
-                            fill_value=0.0,
-                        )
-                        mat["Grand Total"] = mat.sum(axis=1)
-                        mat.loc["Grand Total"] = mat.sum(axis=0)
-                        md = mat.reset_index().rename(columns={cc: "Colour"})
-                        nc_m = [c for c in md.columns if c != "Colour"]
-                        st.markdown(
-                            render_styled_report_table(
-                                md,
-                                f"Stock Revaluation Analysis — Colour × Clarity ({selected_month})",
-                                {c: "cur" for c in nc_m},
-                                set(nc_m),
-                                highlight_total_col=True,
-                            ),
-                            unsafe_allow_html=True,
-                        )
-                    else:
-                        st.dataframe(rev_df.head(100), use_container_width=True, hide_index=True)
+                    st.dataframe(r_payload, use_container_width=True, hide_index=True)
 
         # SUB-TAB 4: SOLD
         elif active_sub == REPORT_SUB_TABS[4]:
             if not has_io:
                 st.info("Upload Sales Invoice data in Tab 1 to view Sold Analysis.")
             else:
-                sdf = df_io_master[df_io_master["Status"] == "Sales Invoice"]
-                if sdf.empty:
+                s_bundle = _cached_sales_bundle(_IO_SIG)
+                if s_bundle["sdf"].empty:
                     st.info("No Sales Invoice rows found yet.")
                 else:
-                    if "Rap Total" not in sdf.columns:
-                        sdf = sdf.assign(**{"Rap Total": np.round(sdf["Weight"] * sdf["Rap $"], 2)})
+                    sr_opts = s_bundle["opts"]
                     st.markdown("#### 🔍 Search Result wise Monthly Sold Goods")
                     sr1, sr2, sr3 = st.columns([2, 1.4, 2])
                     with sr1:
-                        sr_sh = render_slicer("Shape", order_values(sdf["Shape"].unique(), SHAPE_ORDER, include_extra=False), "sr_shape", cols_per_row=4)
+                        sr_sh = render_slicer("Shape", sr_opts["Shape"], "sr_shape", cols_per_row=4)
                     with sr2:
                         sr_min_w, sr_max_w = render_weight_range_filter("sr_wt", "Weight Range (Cts)")
                     with sr3:
-                        sr_cl = render_slicer("Color", order_values(sdf["Color"].unique(), COLOR_ORDER, include_extra=False), "sr_color", cols_per_row=5)
+                        sr_cl = render_slicer("Color", sr_opts["Color"], "sr_color", cols_per_row=5)
                     sr4, sr5, sr6 = st.columns(3)
                     with sr4:
-                        sr_cr = render_slicer("Clarity", order_values(sdf["Clarity"].unique(), CLARITY_ORDER, include_extra=False), "sr_clarity", cols_per_row=4)
+                        sr_cr = render_slicer("Clarity", sr_opts["Clarity"], "sr_clarity", cols_per_row=4)
                     with sr5:
-                        sr_ct = render_slicer("Cut Group (RBC only)", order_values(sdf["Cut Group"].unique(), CUT_GROUP_ORDER, include_extra=False), "sr_cut", cols_per_row=3)
+                        sr_ct = render_slicer("Cut Group (RBC only)", sr_opts["Cut Group"], "sr_cut", cols_per_row=3)
                     with sr6:
-                        sr_fl = render_slicer("Fluo", order_values(sdf["Fluo"].unique(), FLUO_ORDER, include_extra=False), "sr_fluo", cols_per_row=3)
+                        sr_fl = render_slicer("Fluo", sr_opts["Fluo"], "sr_fluo", cols_per_row=3)
 
-                    q = apply_weight_range(sdf, "Weight", sr_min_w, sr_max_w)
-                    if sr_sh:
-                        q = q[q["Shape"].isin(sr_sh)]
-                    if sr_cl:
-                        q = q[q["Color"].isin(sr_cl)]
-                    if sr_cr:
-                        q = q[q["Clarity"].isin(sr_cr)]
-                    if sr_fl:
-                        q = q[q["Fluo"].isin(sr_fl)]
-                    if sr_ct and (not sr_sh or "RBC" in sr_sh):
-                        q = q[q["Cut Group"].isin(sr_ct)]
-
-                    q_m = q[q["Month"].isin(ordered_months)].groupby("Month", sort=False)[
-                        ["Pcs", "Weight", "Sale/Sold Amount $", "Rap Total"]
-                    ].sum()
-
-                    def _fmt_sr(p, c, a, rt):
-                        return [
-                            f"{p:,.0f}",
-                            f"{c:,.2f}",
-                            f"$ {a / c:,.2f}" if c > 0 else "",
-                            f"$ {a:,.2f}",
-                            f"{((a / rt) * 100.0 - 100.0):,.2f}%" if rt > 0 else "",
-                        ]
-
-                    sr_rows = {"Metric": ["PCS", "CTS", "Avg. Price $/Cts", "AMOUNT $", "Avg. Sold Disc. %"]}
-                    monthly_rates = []
-                    for m in ordered_months:
-                        if m in q_m.index:
-                            p, c, a, rt = [float(q_m.loc[m, col]) for col in ("Pcs", "Weight", "Sale/Sold Amount $", "Rap Total")]
-                            if c > 0:
-                                monthly_rates.append((m, a / c))
-                        else:
-                            p = c = a = rt = 0.0
-                        sr_rows[m] = _fmt_sr(p, c, a, rt)
-                    sr_rows["Grand Total"] = _fmt_sr(
-                        float(q_m["Pcs"].sum()),
-                        float(q_m["Weight"].sum()),
-                        float(q_m["Sale/Sold Amount $"].sum()),
-                        float(q_m["Rap Total"].sum()),
+                    sr_html, monthly_rates = _cached_sold_search_result(
+                        _IO_SIG, tuple(ordered_months),
+                        tuple(sr_sh), tuple(sr_cl), tuple(sr_cr), tuple(sr_ct), tuple(sr_fl),
+                        sr_min_w, sr_max_w,
                     )
-                    st.markdown(
-                        render_styled_report_table(pd.DataFrame(sr_rows), "Search Result wise Monthly Sold Goods", highlight_total_col=True),
-                        unsafe_allow_html=True,
-                    )
+                    st.markdown(sr_html, unsafe_allow_html=True)
 
                     if monthly_rates:
                         hi_m, hi_v = max(monthly_rates, key=lambda x: x[1])
@@ -4383,121 +4813,29 @@ with scroll_box:
                     st.divider()
                     sh1, sh2 = st.columns([3, 2])
                     with sh1:
-                        so_h = order_values(sdf["Handler"].unique(), DEFAULT_HANDLERS, include_extra=False)
-                        sel_soh = render_slicer("Handler Slicer (Controls All Sold Breakdown Tables Below)", so_h, "slicer_sold_handler", cols_per_row=4)
+                        sel_soh = render_slicer(
+                            "Handler Slicer (Controls All Sold Breakdown Tables Below)",
+                            s_bundle["so_h"], "slicer_sold_handler", cols_per_row=4,
+                        )
                     with sh2:
                         sel_so_min, sel_so_max = render_weight_range_filter("sold_brk_wt", "Weight Range (Cts)")
 
-                    sf = sdf[sdf["Handler"].isin(sel_soh)] if sel_soh else sdf
-                    sf = apply_weight_range(sf, "Weight", sel_so_min, sel_so_max)
-                    if sf.empty:
+                    brk_html = _cached_sold_breakdown_html(_IO_SIG, tuple(sel_soh), sel_so_min, sel_so_max)
+                    if not brk_html:
                         st.info("No Sold records match the selected Handler / Weight filters.")
                     else:
-                        brk_specs = [
-                            ("1. Monthly Selling Summary", "Month", MONTHS_LIST, "Avg. Sold Disc. %", "Avg. Price $/Cts", "Cost to Sold Amt. $ Diff."),
-                            ("2. Shape wise Sold", "Shape", SHAPE_ORDER, "Avg. Sold Disc. %", "Avg. Price $/Cts", "Cost to Sale Diff %"),
-                            ("3. Size wise Sold", "Size", SIZE_ORDER_GIO, "Avg. Sold Disc. %", "Avg. Price $/Cts", "Cost to Sale Diff %"),
-                            ("4. Color wise Sold", "Color", COLOR_ORDER, "Avg. Sold Disc. %", "Avg. Price $/Cts", "Cost to Sale Diff %"),
-                            ("5. Clarity wise Sold", "Clarity", CLARITY_ORDER, "Avg. Sold Disc. %", "Avg. Price $/Cts", "Cost to Sale Diff %"),
-                        ]
-                        for t_lbl, c_grp, ord_l, d_c, r_c, df_c in brk_specs:
-                            df_st = build_sold_breakdown_df(sf, c_grp, ord_l, d_c, r_c, df_c)
-                            fmt_m = {
-                                "Pcs": "int", "Weight": "wt", "Avg. Size": "wt",
-                                d_c: "pct", r_c: "cur", "Sold Amount $": "cur",
-                                "Cost Amount $": "cur", df_c: "pct",
-                            }
-                            st.markdown(render_styled_report_table(df_st, t_lbl, fmt_m, {d_c, df_c}), unsafe_allow_html=True)
+                        st.markdown(brk_html, unsafe_allow_html=True)
 
         # SUB-TAB 5: TOTAL STOCK & REVALUATION
         elif active_sub == REPORT_SUB_TABS[5]:
             if not has_io:
                 st.info("Upload monthly data in Tab 1 to view Total Stock & Revaluation P/L.")
             else:
-                out_g = df_io_master[df_io_master["Status Type"] == "Outward"].groupby("Handler", sort=False)[
-                    ["Pcs", "Weight", "Cost Amount $", "Sale/Sold Amount $"]
-                ].sum()
-                rev_m = (
-                    df_reval_master.groupby("Handler", sort=False)["PL Amount$"].sum().to_dict()
-                    if (not df_reval_master.empty and "PL Amount$" in df_reval_master.columns)
-                    else {}
-                )
-                exp_t = (
-                    float(df_manual_master["Expense ($)"].sum())
-                    if (not df_manual_master.empty and "Expense ($)" in df_manual_master.columns)
-                    else 0.0
-                )
-
-                pl_rows = []
-                for h in ordered_h:
-                    if h in out_g.index:
-                        pcs, wt, cost, sold = [float(out_g.loc[h, c]) for c in ("Pcs", "Weight", "Cost Amount $", "Sale/Sold Amount $")]
-                    else:
-                        pcs = wt = cost = sold = 0.0
-                    srev = float(rev_m.get(h, 0.0))
-                    if pcs > 0 or abs(srev) > 0:
-                        pl = sold - cost
-                        plc = pl + srev
-                        pl_rows.append({
-                            "Handler": h,
-                            "Pcs": pcs,
-                            "Weight": wt,
-                            "Cost Amount $": cost,
-                            "Sold Amount $": sold,
-                            "P/L Amount": pl,
-                            "P/L %": (pl / cost * 100.0) if cost else 0.0,
-                            "Stock Revaluation $(+/-)": srev,
-                            "Profit Margin Impact %": (srev / sold * 100.0) if sold else 0.0,
-                            "P/L Comp With S.REV $": plc,
-                            "Per(%)": (plc / sold * 100.0) if sold else 0.0,
-                        })
-
-                df_pl = pd.DataFrame(pl_rows)
-                if df_pl.empty:
+                pl_html, gcomp, exp_t = _cached_total_pl_bundle(_IO_SIG, _REV_SIG, _WL_SIG, _MAN_SIG, latest_m)
+                if not pl_html:
                     st.info("No Outward / Revaluation entries found yet.")
                 else:
-                    gc = df_pl["Cost Amount $"].sum()
-                    gs = df_pl["Sold Amount $"].sum()
-                    gr = df_pl["Stock Revaluation $(+/-)"].sum()
-                    gp = gs - gc
-                    gcomp = gp + gr
-                    df_pl = pd.concat(
-                        [
-                            df_pl,
-                            pd.DataFrame([{
-                                "Handler": "Grand Total",
-                                "Pcs": df_pl["Pcs"].sum(),
-                                "Weight": df_pl["Weight"].sum(),
-                                "Cost Amount $": gc,
-                                "Sold Amount $": gs,
-                                "P/L Amount": gp,
-                                "P/L %": (gp / gc * 100.0) if gc else 0.0,
-                                "Stock Revaluation $(+/-)": gr,
-                                "Profit Margin Impact %": (gr / gs * 100.0) if gs else 0.0,
-                                "P/L Comp With S.REV $": gcomp,
-                                "Per(%)": (gcomp / gs * 100.0) if gs else 0.0,
-                            }]),
-                        ],
-                        ignore_index=True,
-                    )
-                    pl_fmt = {
-                        "Pcs": "int", "Weight": "wt", "Cost Amount $": "cur", "Sold Amount $": "cur",
-                        "P/L Amount": "cur", "P/L %": "pct", "Stock Revaluation $(+/-)": "cur",
-                        "Profit Margin Impact %": "pct", "P/L Comp With S.REV $": "cur", "Per(%)": "pct",
-                    }
-                    pl_signed = {
-                        "P/L Amount", "P/L %", "Stock Revaluation $(+/-)",
-                        "Profit Margin Impact %", "P/L Comp With S.REV $", "Per(%)",
-                    }
-                    st.markdown(
-                        render_styled_report_table(
-                            df_pl,
-                            f"LAXMI DIAMOND PVT. LTD. — Total Stock & Revaluation P/L (Updated till {latest_m})",
-                            pl_fmt,
-                            pl_signed,
-                        ),
-                        unsafe_allow_html=True,
-                    )
+                    st.markdown(pl_html, unsafe_allow_html=True)
                     k1, k2, k3 = st.columns(3)
                     k1.metric("P/L Comp With S.REV $", f"$ {gcomp:,.2f}")
                     k2.metric("Total Expenses", f"$ {exp_t:,.2f}")
