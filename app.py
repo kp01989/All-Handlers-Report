@@ -65,9 +65,26 @@ st.set_page_config(
 )
 
 # ==============================================================================
-# ADAPTIVE LIGHT / DARK THEME, CENTURY GOTHIC FONT & NATIVE FREEZE PANES CSS
+# ADAPTIVE SYSTEM / LIGHT / DARK THEME ENGINE & NATIVE FREEZE PANES CSS
 # ==============================================================================
+THEME_MODES = [
+    ("system", "💻 System", "Match system / browser theme"),
+    ("light", "☀️ Light", "Switch to Light theme"),
+    ("dark", "🌙 Dark", "Switch to Dark theme"),
+]
+
+st.session_state.setdefault("ui_theme_mode", "system")
+
+
+def _set_ui_theme(mode: str):
+    if mode in ("system", "light", "dark"):
+        st.session_state["ui_theme_mode"] = mode
+
+
 def _detect_ui_theme() -> str:
+    chosen = str(st.session_state.get("ui_theme_mode", "system")).strip().lower()
+    if chosen in ("light", "dark"):
+        return chosen
     try:
         theme_obj = getattr(st.context, "theme", None)
         if theme_obj is not None:
@@ -79,7 +96,36 @@ def _detect_ui_theme() -> str:
     return "auto"
 
 
+def _render_theme_switcher(key_suffix: str = "top"):
+    cur = st.session_state.get("ui_theme_mode", "system")
+    with st.container(key=f"theme-pill-{key_suffix}"):
+        for mode_val, lbl, tip in THEME_MODES:
+            st.button(
+                lbl,
+                key=f"btn_theme_{mode_val}_{key_suffix}",
+                type="primary" if cur == mode_val else "secondary",
+                help=tip,
+                on_click=_set_ui_theme,
+                args=(mode_val,),
+            )
+
+
 _DARK_VARS = """
+        --app-bg: #0e1117;
+        --app-sec-bg: #161b22;
+        --app-card-bg: #11161f;
+        --app-input-bg: #161b22;
+        --app-txt: #e6edf3;
+        --app-muted: #94a3b8;
+        --app-border: #30363d;
+        --app-accent: #38bdf8;
+        --app-btn-bg: #161b22;
+        --app-btn-txt: #e6edf3;
+        --app-btn-border: #30363d;
+        --app-btn-hover: #1f2937;
+        --app-btn-pri-bg: #2563eb;
+        --app-btn-pri-hover: #1d4ed8;
+        --pill-wrap-bg: rgba(15, 23, 42, 0.72);
         --nav-border: #30363d;
         --nav-text: #94a3b8;
         --nav-hover-text: #f0f6fc;
@@ -159,6 +205,21 @@ _DARK_VARS = """
 """
 
 _LIGHT_VARS = """
+        --app-bg: #f4f7fb;
+        --app-sec-bg: #e9eff7;
+        --app-card-bg: #ffffff;
+        --app-input-bg: #ffffff;
+        --app-txt: #0f172a;
+        --app-muted: #475569;
+        --app-border: #cbd5e1;
+        --app-accent: #2563eb;
+        --app-btn-bg: #ffffff;
+        --app-btn-txt: #1e293b;
+        --app-btn-border: #cbd5e1;
+        --app-btn-hover: #e2e8f0;
+        --app-btn-pri-bg: #1e4672;
+        --app-btn-pri-hover: #163254;
+        --pill-wrap-bg: #e2e8f0;
         --nav-border: #cbd5e1;
         --nav-text: #475569;
         --nav-hover-text: #0f172a;
@@ -277,6 +338,112 @@ st.markdown(
         font-family: 'Material Symbols Rounded', 'Material Icons' !important;
     }}
 
+    /* Full-App Native Canvas, Sidebar, Cards & Input Theme Sync */
+    html, body, .stApp,
+    div[data-testid="stAppViewContainer"],
+    section[data-testid="stMain"] {{
+        background-color: var(--app-bg) !important;
+        color: var(--app-txt) !important;
+    }}
+    section[data-testid="stSidebar"],
+    section[data-testid="stSidebar"] > div {{
+        background-color: var(--app-sec-bg) !important;
+        color: var(--app-txt) !important;
+        border-right: 1px solid var(--app-border);
+    }}
+    .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6,
+    div[data-testid="stMetricValue"],
+    div[data-testid="stWidgetLabel"] p,
+    div[data-testid="stCheckbox"] p,
+    section[data-testid="stSidebar"] p,
+    section[data-testid="stSidebar"] span,
+    div[class*="st-key-scroll-body-"] div[data-testid="stMarkdownContainer"] > p {{
+        color: var(--app-txt) !important;
+    }}
+    div[data-testid="stMetricLabel"] p,
+    div[data-testid="stCaptionContainer"] p {{
+        color: var(--app-muted) !important;
+    }}
+    div[class*="st-key-slicer-card-"],
+    div[class*="st-key-weight-card-"],
+    div[data-testid="stExpander"] {{
+        background-color: var(--app-card-bg) !important;
+        border-color: var(--app-border) !important;
+    }}
+    div[data-testid="stExpander"] summary,
+    div[data-testid="stExpander"] summary p {{
+        color: var(--app-txt) !important;
+    }}
+    div[data-baseweb="input"],
+    div[data-baseweb="base-input"],
+    div[data-baseweb="select"] > div,
+    div[data-testid="stFileUploader"] section {{
+        background-color: var(--app-input-bg) !important;
+        border-color: var(--app-border) !important;
+        color: var(--app-txt) !important;
+    }}
+    div[data-baseweb="input"] input,
+    div[data-baseweb="select"] input,
+    div[data-baseweb="select"] span,
+    div[data-testid="stFileUploader"] section small,
+    div[data-testid="stFileUploader"] section span {{
+        color: var(--app-txt) !important;
+        -webkit-text-fill-color: var(--app-txt) !important;
+    }}
+    button[data-testid="stNumberInputStepDown"],
+    button[data-testid="stNumberInputStepUp"] {{
+        background-color: var(--app-btn-bg) !important;
+        color: var(--app-txt) !important;
+        border-color: var(--app-border) !important;
+    }}
+    [data-baseweb="popover"],
+    [data-baseweb="menu"],
+    [role="listbox"] {{
+        background-color: var(--app-card-bg) !important;
+        color: var(--app-txt) !important;
+    }}
+    [role="option"] {{
+        color: var(--app-txt) !important;
+    }}
+    hr {{
+        border-color: var(--app-border) !important;
+    }}
+
+    /* Native Secondary & Primary Buttons Inside Body & Sidebar */
+    div[class*="st-key-scroll-body-"] button[kind="secondary"],
+    div[class*="st-key-scroll-body-"] button[data-testid="stBaseButton-secondary"],
+    section[data-testid="stSidebar"] button[kind="secondary"],
+    section[data-testid="stSidebar"] button[data-testid="stBaseButton-secondary"] {{
+        background-color: var(--app-btn-bg) !important;
+        color: var(--app-btn-txt) !important;
+        border: 1px solid var(--app-btn-border) !important;
+    }}
+    div[class*="st-key-scroll-body-"] button[kind="secondary"]:hover,
+    div[class*="st-key-scroll-body-"] button[data-testid="stBaseButton-secondary"]:hover,
+    section[data-testid="stSidebar"] button[kind="secondary"]:hover,
+    section[data-testid="stSidebar"] button[data-testid="stBaseButton-secondary"]:hover {{
+        background-color: var(--app-btn-hover) !important;
+        border-color: var(--app-accent) !important;
+    }}
+    div[class*="st-key-scroll-body-"] button[kind="primary"],
+    div[class*="st-key-scroll-body-"] button[data-testid="stBaseButton-primary"],
+    section[data-testid="stSidebar"] button[kind="primary"],
+    section[data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] {{
+        background-color: var(--app-btn-pri-bg) !important;
+        color: #ffffff !important;
+        border: 1px solid var(--app-btn-pri-bg) !important;
+    }}
+    div[class*="st-key-scroll-body-"] button[kind="primary"] p,
+    div[class*="st-key-scroll-body-"] button[data-testid="stBaseButton-primary"] p,
+    section[data-testid="stSidebar"] button[kind="primary"] p,
+    section[data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] p {{
+        color: #ffffff !important;
+    }}
+    div[class*="st-key-scroll-body-"] button[kind="primary"]:hover,
+    div[class*="st-key-scroll-body-"] button[data-testid="stBaseButton-primary"]:hover {{
+        background-color: var(--app-btn-pri-hover) !important;
+    }}
+
     header[data-testid="stHeader"] {{
         height: 2.9rem !important;
         background: transparent !important;
@@ -378,6 +545,76 @@ st.markdown(
         border-bottom: 2px solid var(--nav-act-accent) !important;
         box-shadow: var(--nav-act-shadow) !important;
         text-shadow: 0 1px 6px rgba(56, 189, 248, 0.22);
+    }}
+    div.st-key-nav-main-bar button[kind="primary"] p,
+    div.st-key-nav-main-bar button[data-testid="stBaseButton-primary"] p,
+    div.st-key-nav-sub-bar button[kind="primary"] p,
+    div.st-key-nav-sub-bar button[data-testid="stBaseButton-primary"] p {{
+        color: var(--nav-act-text) !important;
+    }}
+
+    /* Top-Right Compact Segmented Theme Switcher (System | Light | Dark) */
+    div[class*="st-key-theme-pill-"] {{
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        justify-content: flex-end !important;
+        gap: 3px !important;
+        width: fit-content !important;
+        max-width: 100% !important;
+        margin-left: auto !important;
+        padding: 3px !important;
+        border-radius: 9px !important;
+        background: var(--pill-wrap-bg) !important;
+        border: 1px solid var(--nav-border) !important;
+    }}
+    div[class*="st-key-theme-pill-"] > div[data-testid="stElementContainer"],
+    div[class*="st-key-theme-pill-"] > .element-container,
+    div[class*="st-key-theme-pill-"] div[data-testid="stButton"] {{
+        width: auto !important;
+        flex: 0 0 auto !important;
+        margin: 0 !important;
+    }}
+    div.st-key-nav-main-bar div[class*="st-key-theme-pill-"] button,
+    div.st-key-nav-sub-bar div[class*="st-key-theme-pill-"] button,
+    div[class*="st-key-theme-pill-"] button {{
+        width: auto !important;
+        min-width: 0 !important;
+        min-height: 28px !important;
+        height: 28px !important;
+        padding: 2px 8px !important;
+        font-size: 11.5px !important;
+        font-weight: 600 !important;
+        border-radius: 6px !important;
+        border: 1px solid transparent !important;
+        border-bottom: 1px solid transparent !important;
+        white-space: nowrap !important;
+        line-height: 1.1 !important;
+        color: var(--nav-text) !important;
+        background: transparent !important;
+    }}
+    div.st-key-nav-main-bar div[class*="st-key-theme-pill-"] button:hover,
+    div.st-key-nav-sub-bar div[class*="st-key-theme-pill-"] button:hover,
+    div[class*="st-key-theme-pill-"] button:hover {{
+        color: var(--nav-hover-text) !important;
+        background: var(--nav-hover-bg) !important;
+    }}
+    div.st-key-nav-main-bar div[class*="st-key-theme-pill-"] button[kind="primary"],
+    div.st-key-nav-main-bar div[class*="st-key-theme-pill-"] button[data-testid="stBaseButton-primary"],
+    div.st-key-nav-sub-bar div[class*="st-key-theme-pill-"] button[kind="primary"],
+    div.st-key-nav-sub-bar div[class*="st-key-theme-pill-"] button[data-testid="stBaseButton-primary"],
+    div[class*="st-key-theme-pill-"] button[kind="primary"],
+    div[class*="st-key-theme-pill-"] button[data-testid="stBaseButton-primary"] {{
+        color: var(--nav-act-text) !important;
+        font-weight: 700 !important;
+        background: var(--nav-act-bg) !important;
+        border: 1px solid var(--nav-act-border) !important;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22) !important;
+    }}
+    div[class*="st-key-theme-pill-"] button[kind="primary"] p,
+    div[class*="st-key-theme-pill-"] button[data-testid="stBaseButton-primary"] p {{
+        color: var(--nav-act-text) !important;
     }}
 
     /* Native Freeze Panes + Uniform 100% Table Width */
@@ -1108,7 +1345,7 @@ def render_slicer(title: str, options: list, state_key: str, cols_per_row: int =
     sel_set = set(selected)
     badge = f" ({len(selected)} selected)" if selected else " (All)"
 
-    with st.container(border=True):
+    with st.container(border=True, key=f"slicer-card-{state_key}"):
         with st.container(key=f"slicer-top-{state_key}"):
             st.markdown(f'<div class="slicer-hdr">🎛️ {title}{badge}</div>', unsafe_allow_html=True)
             st.button(
@@ -1134,7 +1371,7 @@ def render_weight_range_filter(state_prefix: str, title: str = "Weight Range (Ct
     lbl_r = format_weight_range_label(st.session_state.get(k_min), st.session_state.get(k_max))
     badge = f" ({lbl_r})" if lbl_r else " (All)"
 
-    with st.container(border=True):
+    with st.container(border=True, key=f"weight-card-{state_prefix}"):
         with st.container(key=f"slicer-top-{state_prefix}"):
             st.markdown(f'<div class="slicer-hdr">⚖️ {title}{badge}</div>', unsafe_allow_html=True)
             st.button(
@@ -2692,6 +2929,9 @@ st.markdown(
 )
 
 if not is_admin and _is_admin_url_requested():
+    _, t_col = st.columns([5, 1.8])
+    with t_col:
+        _render_theme_switcher("login")
     render_admin_login_screen()
     st.stop()
 
@@ -2711,7 +2951,7 @@ if is_admin:
         st.session_state["active_sub_tab"] = REPORT_SUB_TABS[0]
 
     with st.container(key="nav-main-bar"):
-        m_cols = st.columns(len(MAIN_TABS))
+        m_cols = st.columns([1.25, 1.25, 1.05, 1.15, 1.35], vertical_alignment="center")
         for i, t_lbl in enumerate(MAIN_TABS):
             m_cols[i].button(
                 t_lbl,
@@ -2721,6 +2961,8 @@ if is_admin:
                 on_click=_set_main_tab,
                 args=(t_lbl,),
             )
+        with m_cols[-1]:
+            _render_theme_switcher("admin")
 
     active_main = st.session_state["active_main_tab"]
     if active_main == MAIN_TABS[3]:
@@ -2747,7 +2989,7 @@ else:
         st.session_state["active_sub_tab"] = VIEWER_REPORT_TABS[0]
 
     with st.container(key="nav-sub-bar"):
-        s_cols = st.columns([0.8, 1.45, 1.1, 1.35, 0.7, 1.6])
+        s_cols = st.columns([0.72, 1.38, 1.02, 1.28, 0.62, 1.52, 1.55], vertical_alignment="center")
         for i, s_lbl in enumerate(VIEWER_REPORT_TABS):
             s_cols[i].button(
                 s_lbl,
@@ -2757,6 +2999,8 @@ else:
                 on_click=_set_sub_tab,
                 args=(s_lbl,),
             )
+        with s_cols[-1]:
+            _render_theme_switcher("viewer")
     active_sub = st.session_state["active_sub_tab"]
     scroll_box = st.container(border=False, key=f"scroll-body-reports-{VIEWER_REPORT_TABS.index(active_sub)}")
 
