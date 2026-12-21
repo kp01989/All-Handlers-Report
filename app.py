@@ -15,6 +15,7 @@ from xml.sax.saxutils import escape
 import pandas as pd
 import numpy as np
 import streamlit as st
+import streamlit.components.v1 as components
 import xlsxwriter
 
 # ==============================================================================
@@ -997,6 +998,51 @@ st.markdown(
         white-space: nowrap !important;
         font-size: 12.5px !important;
     }}
+    div[class*="st-key-slicer-flex-"],
+    div[class*="st-key-slicer-flex-"] button {{
+        user-select: none !important;
+        -webkit-user-select: none !important;
+    }}
+    body.slicer-drag-active,
+    body.slicer-drag-active div[class*="st-key-slicer-flex-"] button {{
+        cursor: grabbing !important;
+        user-select: none !important;
+        -webkit-user-select: none !important;
+    }}
+    div[class*="st-key-slicer-flex-"] button.slicer-drag-add {{
+        background-color: var(--app-btn-pri-bg) !important;
+        color: var(--app-btn-pri-txt) !important;
+        border-color: var(--app-accent) !important;
+        box-shadow: 0 0 0 2px var(--app-accent) !important;
+    }}
+    div[class*="st-key-slicer-flex-"] button.slicer-drag-add p {{
+        color: var(--app-btn-pri-txt) !important;
+    }}
+    div[class*="st-key-slicer-flex-"] button.slicer-drag-rem {{
+        background-color: var(--app-btn-bg) !important;
+        color: var(--app-btn-txt) !important;
+        border: 1px dashed var(--app-btn-border) !important;
+        opacity: 0.62 !important;
+        box-shadow: none !important;
+    }}
+    div[class*="st-key-slicer-flex-"] button.slicer-drag-rem p {{
+        color: var(--app-btn-txt) !important;
+    }}
+    div.st-key-slicer-drag-bridge,
+    div[data-testid="stElementContainer"]:has(div.st-key-slicer-drag-bridge) {{
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 1px !important;
+        height: 1px !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        opacity: 0 !important;
+        overflow: hidden !important;
+        pointer-events: none !important;
+        z-index: -1 !important;
+    }}
 
     /* Admin Security Lock Card */
     div[class*="st-key-admin-lock-card-"] {{
@@ -1637,6 +1683,227 @@ _CLOUD_BOOT_STATUS = hydrate_from_cloud_db_once(_CLOUD_TOKEN, _CLOUD_REPO)
 # ==============================================================================
 # UI HELPERS: SLICERS, WEIGHT RANGE FILTER, FAST HTML TABLES & UPLOAD LOGS
 # ==============================================================================
+_SLICER_DRAG_JS = """<script>
+(function () {
+    const win = window.parent;
+    const doc = win && win.document;
+    if (!doc) return;
+
+    if (typeof win.__slicerDragCleanup === "function") {
+        try { win.__slicerDragCleanup(); } catch (e) {}
+    }
+
+    const FLEX_SEL = 'div[class*="st-key-slicer-flex-"]';
+    const KEY_PREFIX = "st-key-slicer-flex-";
+    let drag = null;
+    let suppressClickUntil = 0;
+
+    function getStateKey(flexEl) {
+        if (!flexEl || !flexEl.classList) return "";
+        for (const cls of flexEl.classList) {
+            if (cls.startsWith(KEY_PREFIX)) {
+                return cls.slice(KEY_PREFIX.length);
+            }
+        }
+        return "";
+    }
+
+    function isBtnSelected(btn) {
+        const k = (btn.getAttribute("kind") || "").toLowerCase();
+        const t = (btn.getAttribute("data-testid") || "").toLowerCase();
+        return k === "primary" || t.includes("primary");
+    }
+
+    function getBtnLabel(btn) {
+        return (btn.innerText || btn.textContent || "").trim();
+    }
+
+    function applyPreview(btn, action) {
+        btn.classList.remove("slicer-drag-add", "slicer-drag-rem");
+        btn.classList.add(action === "add" ? "slicer-drag-add" : "slicer-drag-rem");
+    }
+
+    function clearPreviews(flexEl) {
+        if (!flexEl) return;
+        flexEl.querySelectorAll("button.slicer-drag-add, button.slicer-drag-rem").forEach((b) => {
+            b.classList.remove("slicer-drag-add", "slicer-drag-rem");
+        });
+    }
+
+    function buttonAtPoint(flexEl, x, y) {
+        const el = doc.elementFromPoint(x, y);
+        if (!el || !el.closest) return null;
+        const btn = el.closest("button");
+        return (btn && flexEl.contains(btn)) ? btn : null;
+    }
+
+    function touchButtonsAlongSegment(flexEl, x1, y1, x2, y2) {
+        const dist = Math.hypot(x2 - x1, y2 - y1);
+        const steps = Math.max(1, Math.min(20, Math.ceil(dist / 12)));
+        const hit = [];
+        for (let i = 1; i <= steps; i++) {
+            const px = x1 + ((x2 - x1) * i) / steps;
+            const py = y1 + ((y2 - y1) * i) / steps;
+            const b = buttonAtPoint(flexEl, px, py);
+            if (b && !hit.includes(b)) hit.push(b);
+        }
+        return hit;
+    }
+
+    function commitPayload(stateKey, values) {
+        const inp = doc.querySelector('div.st-key-slicer-drag-bridge input');
+        if (!inp) return false;
+        const payload = JSON.stringify({ k: stateKey, v: values, t: Date.now() });
+        try { inp.focus({ preventScroll: true }); } catch (e) {}
+        const proto = win.HTMLInputElement && win.HTMLInputElement.prototype;
+        const desc = proto ? Object.getOwnPropertyDescriptor(proto, "value") : null;
+        if (desc && desc.set) {
+            desc.set.call(inp, payload);
+        } else {
+            inp.value = payload;
+        }
+        inp.dispatchEvent(new win.Event("input", { bubbles: true }));
+        win.setTimeout(() => {
+            inp.dispatchEvent(new win.KeyboardEvent("keydown", {
+                key: "Enter", code: "Enter", keyCode: 13, which: 13,
+                bubbles: true, cancelable: true
+            }));
+            inp.dispatchEvent(new win.Event("change", { bubbles: true }));
+            try { inp.blur(); } catch (e) {}
+        }, 25);
+        return true;
+    }
+
+    function onMouseDown(e) {
+        if (e.button !== 0) return;
+        const flexEl = e.target && e.target.closest && e.target.closest(FLEX_SEL);
+        if (!flexEl) return;
+        const stateKey = getStateKey(flexEl);
+        if (!stateKey) return;
+        const startBtn = e.target.closest("button");
+        const insideBtn = (startBtn && flexEl.contains(startBtn)) ? startBtn : null;
+        const action = insideBtn ? (isBtnSelected(insideBtn) ? "remove" : "add") : "add";
+        const touched = new Set();
+        if (insideBtn) touched.add(insideBtn);
+        drag = {
+            flexEl,
+            stateKey,
+            startBtn: insideBtn,
+            action,
+            touched,
+            dragged: false,
+            lastX: e.clientX,
+            lastY: e.clientY,
+        };
+    }
+
+    function onMouseMove(e) {
+        if (!drag) return;
+        if ((e.buttons & 1) === 0) {
+            finishDrag();
+            return;
+        }
+        const hits = touchButtonsAlongSegment(drag.flexEl, drag.lastX, drag.lastY, e.clientX, e.clientY);
+        drag.lastX = e.clientX;
+        drag.lastY = e.clientY;
+        for (const b of hits) {
+            if (b !== drag.startBtn) {
+                if (!drag.dragged) {
+                    drag.dragged = true;
+                    doc.body.classList.add("slicer-drag-active");
+                    if (drag.startBtn) applyPreview(drag.startBtn, drag.action);
+                }
+            }
+            if (drag.dragged && !drag.touched.has(b)) {
+                drag.touched.add(b);
+                applyPreview(b, drag.action);
+            } else if (drag.dragged) {
+                applyPreview(b, drag.action);
+            }
+        }
+    }
+
+    function finishDrag() {
+        if (!drag) return;
+        const cur = drag;
+        drag = null;
+        doc.body.classList.remove("slicer-drag-active");
+        if (!cur.dragged || cur.touched.size === 0) {
+            clearPreviews(cur.flexEl);
+            return;
+        }
+        suppressClickUntil = Date.now() + 260;
+        const allBtns = Array.from(cur.flexEl.querySelectorAll("button"));
+        const nextVals = [];
+        for (const b of allBtns) {
+            const lbl = getBtnLabel(b);
+            if (!lbl) continue;
+            const nowOn = cur.touched.has(b) ? (cur.action === "add") : isBtnSelected(b);
+            if (nowOn) nextVals.push(lbl);
+        }
+        commitPayload(cur.stateKey, nextVals);
+        win.setTimeout(() => clearPreviews(cur.flexEl), 1200);
+    }
+
+    function onDocClick(e) {
+        if (Date.now() < suppressClickUntil) {
+            const flexEl = e.target && e.target.closest && e.target.closest(FLEX_SEL);
+            if (flexEl) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        }
+    }
+
+    function onDragStart(e) {
+        if (e.target && e.target.closest && e.target.closest(FLEX_SEL)) {
+            e.preventDefault();
+        }
+    }
+
+    doc.addEventListener("mousedown", onMouseDown, true);
+    win.addEventListener("mousemove", onMouseMove, true);
+    win.addEventListener("mouseup", finishDrag, true);
+    doc.addEventListener("click", onDocClick, true);
+    doc.addEventListener("dragstart", onDragStart, true);
+
+    win.__slicerDragCleanup = function () {
+        doc.removeEventListener("mousedown", onMouseDown, true);
+        win.removeEventListener("mousemove", onMouseMove, true);
+        win.removeEventListener("mouseup", finishDrag, true);
+        doc.removeEventListener("click", onDocClick, true);
+        doc.removeEventListener("dragstart", onDragStart, true);
+        doc.body.classList.remove("slicer-drag-active");
+    };
+})();
+</script>"""
+
+
+def _apply_drag_slicer_payload():
+    raw = str(st.session_state.get("__slicer_drag_payload", "")).strip()
+    if not raw:
+        return
+    try:
+        obj = json.loads(raw)
+        sk = str(obj.get("k", "")).strip()
+        vals = obj.get("v", [])
+        if sk and isinstance(vals, list):
+            st.session_state[sk] = [str(x) for x in vals if str(x).strip()]
+    except Exception:
+        pass
+
+
+def _mount_slicer_drag_bridge():
+    with st.container(key="slicer-drag-bridge"):
+        st.text_input(
+            "__slicer_drag_sync",
+            key="__slicer_drag_payload",
+            label_visibility="collapsed",
+            on_change=_apply_drag_slicer_payload,
+        )
+        components.html(_SLICER_DRAG_JS, height=0, width=0)
+
+
 def _toggle_slicer_opt(state_key: str, opt: str):
     cur = list(st.session_state.get(state_key, []))
     if opt in cur:
@@ -3323,6 +3590,9 @@ else:
             _render_theme_switcher("viewer")
     active_sub = st.session_state["active_sub_tab"]
     scroll_box = st.container(border=False, key=f"scroll-body-reports-{VIEWER_REPORT_TABS.index(active_sub)}")
+
+
+_mount_slicer_drag_bridge()
 
 
 # ==============================================================================
