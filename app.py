@@ -111,102 +111,111 @@ def _render_theme_switcher(key_suffix: str = "top"):
 
 
 _DARK_VARS = """
-        --app-bg: #0e1117;
-        --app-sec-bg: #161b22;
-        --app-card-bg: #11161f;
-        --app-input-bg: #161b22;
+        --app-bg: #0b111b;
+        --app-sec-bg: #111927;
+        --app-card-bg: #101826;
+        --app-input-bg: #131d2e;
         --app-txt: #e6edf3;
         --app-muted: #94a3b8;
-        --app-border: #30363d;
+        --app-border: #243247;
         --app-accent: #38bdf8;
-        --app-btn-bg: #161b22;
-        --app-btn-txt: #e6edf3;
-        --app-btn-border: #30363d;
-        --app-btn-hover: #1f2937;
+        --app-btn-bg: #131d2e;
+        --app-btn-txt: #e2e8f0;
+        --app-btn-border: #2a3b52;
+        --app-btn-hover: #1c2b42;
         --app-btn-pri-bg: #2563eb;
         --app-btn-pri-hover: #1d4ed8;
-        --pill-wrap-bg: rgba(15, 23, 42, 0.72);
-        --nav-border: #30363d;
+        --pill-wrap-bg: rgba(15, 23, 42, 0.85);
+        --nav-border: #243247;
         --nav-text: #94a3b8;
-        --nav-hover-text: #f0f6fc;
-        --nav-hover-bg: rgba(23, 37, 59, 0.55);
-        --nav-hover-border: rgba(56, 189, 248, 0.22);
-        --nav-act-bg: linear-gradient(135deg, #111827 0%, #17253b 50%, #0f172a 100%);
-        --nav-act-text: #f0f6fc;
-        --nav-act-border: rgba(56, 189, 248, 0.42);
+        --nav-hover-text: #f8fafc;
+        --nav-hover-bg: rgba(30, 48, 76, 0.65);
+        --nav-hover-border: rgba(56, 189, 248, 0.28);
+        --nav-act-bg: linear-gradient(135deg, #132540 0%, #1c3961 55%, #11223b 100%);
+        --nav-act-text: #f8fafc;
+        --nav-act-border: rgba(56, 189, 248, 0.48);
         --nav-act-accent: #38bdf8;
-        --nav-act-shadow: 0 3px 12px rgba(0, 0, 0, 0.42), 0 0 10px rgba(56, 189, 248, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-        --brand-bg: linear-gradient(135deg, #111827 0%, #17253b 50%, #0f172a 100%);
-        --brand-border: rgba(56, 189, 248, 0.32);
-        --brand-shadow: 0 4px 16px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.07);
-        --scroll-track: #0e1117;
-        --scroll-thumb: #30363d;
-        --scroll-thumb-hover: #484f58;
-        --slicer-bg: #1c2431;
-        --slicer-txt: #f0f6fc;
-        --slicer-accent: #58a6ff;
+        --nav-act-shadow: 0 3px 12px rgba(0, 0, 0, 0.45), 0 0 10px rgba(56, 189, 248, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        --brand-bg: linear-gradient(135deg, #0d1b2e 0%, #163052 50%, #0d1b2e 100%);
+        --brand-border: rgba(56, 189, 248, 0.35);
+        --brand-shadow: 0 4px 18px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        --scroll-track: #0d1522;
+        --scroll-border: #22324a;
+        --scroll-thumb: #436287;
+        --scroll-thumb-hover: #38bdf8;
+        --slicer-bg: #162438;
+        --slicer-txt: #f1f5f9;
+        --slicer-accent: #38bdf8;
         --lock-bg: linear-gradient(135deg, #111827 0%, #17253b 55%, #0f172a 100%);
         --lock-border: rgba(56, 189, 248, 0.38);
         --lock-shadow: 0 6px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
         --lock-hdr: #f0f6fc;
         --lock-sub: #94a3b8;
-        --rpt-outer-bg: #0e1117;
-        --rpt-outer-border: #30363d;
-        --rpt-outer-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-        --rpt-title-bg: linear-gradient(90deg, #161b22, #1f2937);
-        --rpt-title-txt: #f0f6fc;
-        --rpt-title-border: #30363d;
-        --rpt-grid: #262c36;
-        --rpt-grid-strong: #30363d;
-        --rpt-txt: #e6edf3;
-        --rpt-row-odd: #0e1117;
-        --rpt-row-even: #131720;
-        --rpt-row-hover: #1c2431;
-        --rpt-th-bg: #161b22;
-        --rpt-th-txt: #c9d1d9;
-        --rpt-sticky-bg: #161b22;
-        --rpt-sticky-txt: #f0f6fc;
-        --rpt-sticky-hdr-bg: #1c2431;
-        --rpt-sticky-shadow: rgba(0, 0, 0, 0.35);
-        --rpt-corner-bg: #193252;
-        --rpt-corner-grad: linear-gradient(135deg, #1c3a5e 0%, #132842 100%);
-        --rpt-corner-txt: #e0f2fe;
-        --rpt-corner-border: #386492;
-        --rpt-gt-col-bg: #17202e;
-        --h-plus-bg: #161b22;
-        --h-plus-txt: #9ab9d4;
-        --h-plus2-bg: #1c2128;
-        --h-plus2-txt: #a7c2d9;
-        --h-minus-bg: #161b22;
-        --h-minus-txt: #d69494;
-        --h-minus2-bg: #1c2128;
-        --h-minus2-txt: #dea5a5;
-        --h-neu-bg: #161b22;
-        --h-neu-txt: #d8dee6;
-        --h-neu2-bg: #1c2128;
-        --h-neu2-txt: #b8c2ce;
-        --c-plus-txt: #89aecb;
-        --c-minus-txt: #d48484;
-        --c-profit-txt: #3fa35b;
-        --c-neu-txt: #d8dee6;
-        --gt-bg: #1f2d40;
+        /* Dark Executive Financial Table Palette (TradingView / Bloomberg Dark inspired) */
+        --rpt-outer-bg: #0f1724;
+        --rpt-outer-border: #25364f;
+        --rpt-outer-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+        --rpt-title-bg: linear-gradient(90deg, #11223a 0%, #1a3356 50%, #11223a 100%);
+        --rpt-title-txt: #f1f5f9;
+        --rpt-title-border: #2b4568;
+        --rpt-grid: #1e2d42;
+        --rpt-grid-strong: #324a6b;
+        --rpt-txt: #e2e8f0;
+        --rpt-row-odd: #0f1724;
+        --rpt-row-even: #131e30;
+        --rpt-row-hover: #1d2f4a;
+        --rpt-th-bg: #152236;
+        --rpt-th-txt: #cbd5e1;
+        --rpt-sticky-bg: #142033;
+        --rpt-sticky-even-bg: #18263c;
+        --rpt-sticky-txt: #f8fafc;
+        --rpt-sticky-hdr-bg: #182c47;
+        --rpt-sticky-hdr-txt: #e0f2fe;
+        --rpt-sticky-shadow: rgba(0, 0, 0, 0.48);
+        --rpt-corner-bg: #16375e;
+        --rpt-corner-grad: linear-gradient(135deg, #1d4675 0%, #143257 60%, #102847 100%);
+        --rpt-corner-txt: #f0f9ff;
+        --rpt-corner-border: #38bdf8;
+        --rpt-gt-col-bg: #16253b;
+        /* Tinted Group Headers (Sapphire Inflow | Burgundy Outflow | Steel Neutral) */
+        --h-plus-bg: #102642;
+        --h-plus-txt: #93c5fd;
+        --h-plus2-bg: #132d4d;
+        --h-plus2-txt: #bfdbfe;
+        --h-minus-bg: #2e1621;
+        --h-minus-txt: #fda4af;
+        --h-minus2-bg: #381b28;
+        --h-minus2-txt: #fecdd3;
+        --h-neu-bg: #182336;
+        --h-neu-txt: #e2e8f0;
+        --h-neu2-bg: #1e2c42;
+        --h-neu2-txt: #cbd5e1;
+        /* Subtle Cell Column Tint + Crisp Value Colors */
+        --c-plus-bg: rgba(56, 189, 248, 0.035);
+        --c-minus-bg: rgba(244, 63, 94, 0.04);
+        --c-plus-txt: #8cc4f8;
+        --c-minus-txt: #f5959e;
+        --c-profit-txt: #4ade80;
+        --c-neu-txt: #e2e8f0;
+        /* Grand Total Row */
+        --gt-bg: #193252;
         --gt-txt: #ffffff;
-        --gt-border: #4a6b8a;
-        --gt-first-bg: #25374f;
-        --gt-first-txt: #f0f4f8;
-        --gt-plus-txt: #a5c4dd;
-        --gt-minus-txt: #e2a0a0;
-        --gt-profit-txt: #5eb876;
+        --gt-border: #38bdf8;
+        --gt-first-bg: #1e3d66;
+        --gt-first-txt: #ffffff;
+        --gt-plus-txt: #bae6fd;
+        --gt-minus-txt: #fecdd3;
+        --gt-profit-txt: #6ee7b7;
         --gt-neu-txt: #ffffff;
-        --log-hdr: #9ab9d4;
-        --log-border: #30363d;
-        --log-txt: #c9d1d9;
-        --log-strong: #f0f6fc;
+        --log-hdr: #93c5fd;
+        --log-border: #25364f;
+        --log-txt: #cbd5e1;
+        --log-strong: #f8fafc;
 """
 
 _LIGHT_VARS = """
-        --app-bg: #f4f7fb;
-        --app-sec-bg: #e9eff7;
+        --app-bg: #eef2f7;
+        --app-sec-bg: #e4ebf4;
         --app-card-bg: #ffffff;
         --app-input-bg: #ffffff;
         --app-txt: #0f172a;
@@ -217,26 +226,27 @@ _LIGHT_VARS = """
         --app-btn-txt: #1e293b;
         --app-btn-border: #cbd5e1;
         --app-btn-hover: #e2e8f0;
-        --app-btn-pri-bg: #1e4672;
-        --app-btn-pri-hover: #163254;
-        --pill-wrap-bg: #e2e8f0;
+        --app-btn-pri-bg: #1b3f6e;
+        --app-btn-pri-hover: #132e52;
+        --pill-wrap-bg: #dde5f0;
         --nav-border: #cbd5e1;
         --nav-text: #475569;
         --nav-hover-text: #0f172a;
-        --nav-hover-bg: #e2e8f0;
+        --nav-hover-bg: #dce5f2;
         --nav-hover-border: #94a3b8;
-        --nav-act-bg: linear-gradient(135deg, #163254 0%, #1e4672 100%);
+        --nav-act-bg: linear-gradient(135deg, #132e52 0%, #1e487a 100%);
         --nav-act-text: #ffffff;
-        --nav-act-border: #1e4672;
+        --nav-act-border: #1b3f6e;
         --nav-act-accent: #0284c7;
-        --nav-act-shadow: 0 2px 10px rgba(15, 39, 68, 0.22);
-        --brand-bg: linear-gradient(135deg, #0f2744 0%, #1d426c 55%, #163254 100%);
-        --brand-border: rgba(30, 64, 175, 0.28);
-        --brand-shadow: 0 4px 14px rgba(15, 39, 68, 0.16);
-        --scroll-track: #f1f5f9;
-        --scroll-thumb: #cbd5e1;
-        --scroll-thumb-hover: #94a3b8;
-        --slicer-bg: #e8f1fb;
+        --nav-act-shadow: 0 3px 10px rgba(15, 39, 68, 0.22);
+        --brand-bg: linear-gradient(135deg, #0d2340 0%, #1b4170 50%, #122d52 100%);
+        --brand-border: rgba(30, 64, 175, 0.30);
+        --brand-shadow: 0 4px 16px rgba(15, 39, 68, 0.18);
+        --scroll-track: #e6ecf5;
+        --scroll-border: #cbd5e1;
+        --scroll-thumb: #647d9c;
+        --scroll-thumb-hover: #1b3f6e;
+        --slicer-bg: #e4effc;
         --slicer-txt: #0f294a;
         --slicer-accent: #2563eb;
         --lock-bg: linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%);
@@ -244,50 +254,58 @@ _LIGHT_VARS = """
         --lock-shadow: 0 6px 20px rgba(15, 23, 42, 0.10);
         --lock-hdr: #0f172a;
         --lock-sub: #475569;
+        /* Light Executive Financial Table Palette (Stripe / AG Grid Quartz inspired) */
         --rpt-outer-bg: #ffffff;
-        --rpt-outer-border: #cbd5e1;
-        --rpt-outer-shadow: 0 2px 10px rgba(15, 23, 42, 0.07);
-        --rpt-title-bg: linear-gradient(90deg, #1b365d, #274c77);
+        --rpt-outer-border: #c5d2e3;
+        --rpt-outer-shadow: 0 4px 16px rgba(15, 39, 68, 0.08);
+        --rpt-title-bg: linear-gradient(90deg, #102a4c 0%, #1e4675 50%, #102a4c 100%);
         --rpt-title-txt: #ffffff;
-        --rpt-title-border: #162c4a;
-        --rpt-grid: #dce4ee;
-        --rpt-grid-strong: #94a3b8;
+        --rpt-title-border: #0c213d;
+        --rpt-grid: #dbe3ee;
+        --rpt-grid-strong: #9eb2c9;
         --rpt-txt: #1e293b;
         --rpt-row-odd: #ffffff;
-        --rpt-row-even: #f8fafc;
-        --rpt-row-hover: #e0f2fe;
-        --rpt-th-bg: #edf2f7;
+        --rpt-row-even: #f6f9fc;
+        --rpt-row-hover: #e0f0ff;
+        --rpt-th-bg: #e9eff7;
         --rpt-th-txt: #1e293b;
-        --rpt-sticky-bg: #f1f5f9;
+        --rpt-sticky-bg: #f1f5fa;
+        --rpt-sticky-even-bg: #e8eff8;
         --rpt-sticky-txt: #0f172a;
-        --rpt-sticky-hdr-bg: #e2e8f0;
-        --rpt-sticky-shadow: rgba(15, 23, 42, 0.10);
-        --rpt-corner-bg: #1e3a5f;
-        --rpt-corner-grad: linear-gradient(135deg, #1e3a5f 0%, #2a4f7c 100%);
+        --rpt-sticky-hdr-bg: #1c3f6b;
+        --rpt-sticky-hdr-txt: #ffffff;
+        --rpt-sticky-shadow: rgba(15, 39, 68, 0.12);
+        --rpt-corner-bg: #183a66;
+        --rpt-corner-grad: linear-gradient(135deg, #16355c 0%, #245187 100%);
         --rpt-corner-txt: #ffffff;
-        --rpt-corner-border: #60a5fa;
-        --rpt-gt-col-bg: #eaf2fb;
-        --h-plus-bg: #dbeafe;
-        --h-plus-txt: #1e3a8a;
-        --h-plus2-bg: #eff6ff;
+        --rpt-corner-border: #3b82f6;
+        --rpt-gt-col-bg: #e7f0fb;
+        /* Tinted Group Headers (Glacier Blue Inflow | Soft Rose Outflow | Crisp Slate Neutral) */
+        --h-plus-bg: #d4e6fc;
+        --h-plus-txt: #133163;
+        --h-plus2-bg: #eaf3fe;
         --h-plus2-txt: #1d4ed8;
-        --h-minus-bg: #fee2e2;
-        --h-minus-txt: #991b1b;
-        --h-minus2-bg: #fef2f2;
-        --h-minus2-txt: #b91c1c;
-        --h-neu-bg: #e2e8f0;
+        --h-minus-bg: #fddde1;
+        --h-minus-txt: #881337;
+        --h-minus2-bg: #fff0f2;
+        --h-minus2-txt: #be123c;
+        --h-neu-bg: #dde5f0;
         --h-neu-txt: #0f172a;
-        --h-neu2-bg: #f1f5f9;
+        --h-neu2-bg: #eef3f9;
         --h-neu2-txt: #334155;
-        --c-plus-txt: #1d4ed8;
+        /* Subtle Cell Column Tint + High-Contrast Ink Colors */
+        --c-plus-bg: rgba(37, 99, 235, 0.025);
+        --c-minus-bg: rgba(225, 29, 72, 0.025);
+        --c-plus-txt: #1e40af;
         --c-minus-txt: #b91c1c;
         --c-profit-txt: #15803d;
         --c-neu-txt: #1e293b;
-        --gt-bg: #dbe8f8;
+        /* Grand Total Row */
+        --gt-bg: #cfe2f7;
         --gt-txt: #0f172a;
-        --gt-border: #648cb8;
-        --gt-first-bg: #c6dcf5;
-        --gt-first-txt: #0f294a;
+        --gt-border: #2563eb;
+        --gt-first-bg: #bdd6f2;
+        --gt-first-txt: #0c2342;
         --gt-plus-txt: #1e3a8a;
         --gt-minus-txt: #991b1b;
         --gt-profit-txt: #14532d;
@@ -769,17 +787,39 @@ st.markdown(
         margin-bottom: 12px;
     }}
 
-    /* Sleek Scrollbars */
-    div[class*="st-key-scroll-body-"]::-webkit-scrollbar,
-    .rpt-wrap::-webkit-scrollbar {{ width: 7px; height: 8px; }}
-    div[class*="st-key-scroll-body-"]::-webkit-scrollbar-track,
-    .rpt-wrap::-webkit-scrollbar-track {{ background: var(--scroll-track); }}
-    div[class*="st-key-scroll-body-"]::-webkit-scrollbar-thumb,
-    .rpt-wrap::-webkit-scrollbar-thumb {{ background: var(--scroll-thumb); border-radius: 4px; }}
-    div[class*="st-key-scroll-body-"]::-webkit-scrollbar-thumb:hover,
-    .rpt-wrap::-webkit-scrollbar-thumb:hover {{ background: var(--scroll-thumb-hover); }}
+    /* Always-Visible High-Contrast Scrollbars (Body + Horizontal Table Sliders) */
+    div[class*="st-key-scroll-body-"]::-webkit-scrollbar {{ width: 8px; height: 8px; }}
+    div[class*="st-key-scroll-body-"]::-webkit-scrollbar-track {{ background: var(--scroll-track); }}
+    div[class*="st-key-scroll-body-"]::-webkit-scrollbar-thumb {{
+        background: var(--scroll-thumb);
+        border-radius: 6px;
+        border: 1px solid var(--scroll-track);
+    }}
+    div[class*="st-key-scroll-body-"]::-webkit-scrollbar-thumb:hover {{ background: var(--scroll-thumb-hover); }}
 
-    /* Slicers & Unified Report Tables (Adaptive Light / Dark + Bleed-Free Sticky Col) */
+    .rpt-wrap::-webkit-scrollbar {{
+        width: 9px !important;
+        height: 12px !important;
+        -webkit-appearance: none;
+    }}
+    .rpt-wrap::-webkit-scrollbar-track {{
+        background: var(--scroll-track) !important;
+        border-top: 1px solid var(--scroll-border);
+    }}
+    .rpt-wrap::-webkit-scrollbar-thumb {{
+        background: var(--scroll-thumb) !important;
+        border-radius: 6px !important;
+        border: 2px solid var(--scroll-track) !important;
+        min-width: 44px;
+    }}
+    .rpt-wrap::-webkit-scrollbar-thumb:hover {{
+        background: var(--scroll-thumb-hover) !important;
+    }}
+    .rpt-wrap::-webkit-scrollbar-corner {{
+        background: var(--scroll-track) !important;
+    }}
+
+    /* Slicers & Unified Report Tables (Executive Light / Dark + Always-Visible Scrollbar) */
     .slicer-hdr {{
         background: var(--slicer-bg);
         color: var(--slicer-txt);
@@ -797,10 +837,10 @@ st.markdown(
         max-width: 100% !important;
         box-sizing: border-box;
         border: 1px solid var(--rpt-outer-border);
-        border-radius: 8px;
+        border-radius: 10px;
         overflow: hidden;
         background: var(--rpt-outer-bg);
-        margin-bottom: 20px;
+        margin-bottom: 22px;
         box-shadow: var(--rpt-outer-shadow);
     }}
     .rpt-title, .banner-row {{
@@ -808,10 +848,10 @@ st.markdown(
         color: var(--rpt-title-txt);
         font-weight: 700;
         border-bottom: 1px solid var(--rpt-title-border);
-        letter-spacing: 0.3px;
+        letter-spacing: 0.35px;
     }}
-    .rpt-title {{ font-size: 14px; padding: 8px 12px; }}
-    .banner-row {{ font-size: 15px; text-align: center; padding: 7px; }}
+    .rpt-title {{ font-size: 14px; padding: 9px 14px; }}
+    .banner-row {{ font-size: 15px; text-align: center; padding: 8px 12px; }}
     .rpt-wrap {{
         display: block;
         width: 100% !important;
@@ -819,15 +859,29 @@ st.markdown(
         box-sizing: border-box;
         overflow-x: auto;
         background: var(--rpt-outer-bg);
+        scrollbar-gutter: stable;
+        scrollbar-width: auto;
+        scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+    }}
+    .rpt-wrap.rpt-wrap-wide {{
+        overflow-x: scroll !important;
+        overflow-y: auto !important;
+        max-height: 68vh;
     }}
 
     table.xl-rpt, table.xl-wide {{
         border-collapse: separate;
         border-spacing: 0;
         color: var(--rpt-txt);
+        font-variant-numeric: tabular-nums;
     }}
     table.xl-rpt {{ font-size: 12.5px; width: 100% !important; min-width: 100% !important; }}
     table.xl-wide {{ font-size: 12px; width: max-content; min-width: 100% !important; }}
+    table.xl-wide thead {{
+        position: sticky;
+        top: 0;
+        z-index: 6;
+    }}
     table.xl-rpt th, table.xl-rpt td,
     table.xl-wide th, table.xl-wide td {{
         border-right: 1px solid var(--rpt-grid);
@@ -835,8 +889,8 @@ st.markdown(
         text-align: right;
         white-space: nowrap;
     }}
-    table.xl-rpt th, table.xl-rpt td {{ padding: 6px 10px; }}
-    table.xl-wide th, table.xl-wide td {{ padding: 5px 8px; }}
+    table.xl-rpt th, table.xl-rpt td {{ padding: 6.5px 11px; }}
+    table.xl-wide th, table.xl-wide td {{ padding: 5.5px 9px; }}
     table.xl-rpt th, table.xl-wide th {{
         background: var(--rpt-th-bg);
         color: var(--rpt-th-txt);
@@ -849,8 +903,9 @@ st.markdown(
         border-bottom: 2px solid var(--rpt-grid-strong);
     }}
 
-    table.xl-rpt th:first-child, table.xl-rpt td:first-child,
-    table.xl-wide th:first-child:not(.h-plus2), table.xl-wide td:first-child {{
+    /* Sticky First Column — Data Cells */
+    table.xl-rpt td:first-child,
+    table.xl-wide td:first-child {{
         position: sticky;
         left: 0;
         z-index: 4;
@@ -859,41 +914,67 @@ st.markdown(
         color: var(--rpt-sticky-txt);
         background: var(--rpt-sticky-bg) !important;
         border-right: 2px solid var(--rpt-grid-strong);
-        box-shadow: -4px 0 0 0 var(--rpt-sticky-bg), 2px 0 4px var(--rpt-sticky-shadow);
+        box-shadow: -4px 0 0 0 var(--rpt-sticky-bg), 2px 0 5px var(--rpt-sticky-shadow);
     }}
-    table.xl-rpt th:first-child, table.xl-wide th:first-child:not(.h-plus2) {{
-        background: var(--rpt-sticky-hdr-bg) !important;
-        z-index: 5;
-        box-shadow: -4px 0 0 0 var(--rpt-sticky-hdr-bg), 2px 0 4px var(--rpt-sticky-shadow);
+    table.xl-rpt tbody tr:nth-child(even) td:first-child,
+    table.xl-wide tbody tr:nth-child(even) td:first-child {{
+        background: var(--rpt-sticky-even-bg) !important;
+        box-shadow: -4px 0 0 0 var(--rpt-sticky-even-bg), 2px 0 5px var(--rpt-sticky-shadow);
     }}
 
-    /* Top-Left Corner Dimension Header (Goods In-Out & Ledger — Centered, Larger, Theme-Matched) */
-    table.xl-wide th.dim-corner {{
+    /* Standard Report Tables First Column Header (Stock Summary, Sold, Reval) */
+    table.xl-rpt thead th:first-child {{
         position: sticky;
         left: 0;
-        z-index: 6;
+        z-index: 5;
+        text-align: left;
+        font-weight: 700;
+        background: var(--rpt-sticky-hdr-bg) !important;
+        color: var(--rpt-sticky-hdr-txt) !important;
+        border-right: 2px solid var(--rpt-grid-strong);
+        box-shadow: -4px 0 0 0 var(--rpt-sticky-hdr-bg), 2px 0 5px var(--rpt-sticky-shadow);
+    }}
+
+    /* Top-Left Corner Dimension Header (Goods In-Out & Ledger — High-Specificity Theme Gradient) */
+    table.xl-wide thead tr th.dim-corner,
+    table.xl-wide thead tr th.dim-corner:first-child {{
+        position: sticky;
+        left: 0;
+        z-index: 9;
         text-align: center !important;
         vertical-align: middle !important;
         font-size: 14px !important;
         font-weight: 800 !important;
         letter-spacing: 0.45px;
-        padding: 8px 14px !important;
-        background: var(--rpt-corner-grad) !important;
+        padding: 9px 16px !important;
+        background-color: var(--rpt-corner-bg) !important;
+        background-image: var(--rpt-corner-grad) !important;
         color: var(--rpt-corner-txt) !important;
         border-right: 2px solid var(--rpt-corner-border) !important;
         border-bottom: 2px solid var(--rpt-corner-border) !important;
-        box-shadow: -4px 0 0 0 var(--rpt-corner-bg), 2px 0 5px var(--rpt-sticky-shadow) !important;
+        box-shadow: -4px 0 0 0 var(--rpt-corner-bg), 2px 0 6px var(--rpt-sticky-shadow) !important;
     }}
 
+    /* Zebra Rows + Subtle Column Group Tints + Crisp Hover */
     table.xl-rpt tbody tr:nth-child(odd) td,
-    table.xl-wide tbody tr:nth-child(odd) td {{ background: var(--rpt-row-odd); }}
+    table.xl-wide tbody tr:nth-child(odd) td {{ background-color: var(--rpt-row-odd); }}
     table.xl-rpt tbody tr:nth-child(even) td,
-    table.xl-wide tbody tr:nth-child(even) td {{ background: var(--rpt-row-even); }}
+    table.xl-wide tbody tr:nth-child(even) td {{ background-color: var(--rpt-row-even); }}
+    table.xl-wide tbody tr td.c-plus {{ background-image: linear-gradient(var(--c-plus-bg), var(--c-plus-bg)); }}
+    table.xl-wide tbody tr td.c-minus {{ background-image: linear-gradient(var(--c-minus-bg), var(--c-minus-bg)); }}
     table.xl-rpt tbody tr:hover td,
-    table.xl-wide tbody tr:hover td {{ background: var(--rpt-row-hover); }}
-    table.xl-rpt td.gt-col {{ background: var(--rpt-gt-col-bg) !important; font-weight: 700; }}
+    table.xl-wide tbody tr:hover td {{
+        background-color: var(--rpt-row-hover) !important;
+        background-image: none !important;
+    }}
+    table.xl-rpt tbody tr:hover td:first-child,
+    table.xl-wide tbody tr:hover td:first-child {{
+        background: var(--rpt-row-hover) !important;
+        box-shadow: -4px 0 0 0 var(--rpt-row-hover), 2px 0 5px var(--rpt-sticky-shadow);
+    }}
+    table.xl-rpt td.gt-col {{ background-color: var(--rpt-gt-col-bg) !important; font-weight: 700; }}
 
-    /* Group Header & Value Colours (Adaptive Light / Dark) */
+    /* Group Header & Value Colours (Executive Light / Dark) */
     .h-plus   {{ background: var(--h-plus-bg) !important; color: var(--h-plus-txt) !important; }}
     .h-plus2  {{ background: var(--h-plus2-bg) !important; color: var(--h-plus2-txt) !important; }}
     .h-minus  {{ background: var(--h-minus-bg) !important; color: var(--h-minus-txt) !important; }}
@@ -901,13 +982,14 @@ st.markdown(
     .h-neu    {{ background: var(--h-neu-bg) !important; color: var(--h-neu-txt) !important; }}
     .h-neu2   {{ background: var(--h-neu2-bg) !important; color: var(--h-neu2-txt) !important; }}
 
-    .c-plus {{ color: var(--c-plus-txt) !important; font-weight: 500; }}
-    .c-minus, .val-neg {{ color: var(--c-minus-txt) !important; font-weight: 500; }}
-    .c-profit, .val-pos {{ color: var(--c-profit-txt) !important; font-weight: 600; }}
-    .c-neu {{ color: var(--c-neu-txt) !important; }}
+    .c-plus {{ color: var(--c-plus-txt) !important; font-weight: 600; }}
+    .c-minus, .val-neg {{ color: var(--c-minus-txt) !important; font-weight: 600; }}
+    .c-profit, .val-pos {{ color: var(--c-profit-txt) !important; font-weight: 700; }}
+    .c-neu {{ color: var(--c-neu-txt) !important; font-weight: 500; }}
 
     tr.gt-row td {{
         background: var(--gt-bg) !important;
+        background-image: none !important;
         color: var(--gt-txt) !important;
         font-weight: 700 !important;
         font-size: 12.5px;
@@ -918,7 +1000,7 @@ st.markdown(
     table.xl-wide tr.gt-row td:first-child {{
         background: var(--gt-first-bg) !important;
         color: var(--gt-first-txt) !important;
-        box-shadow: -4px 0 0 0 var(--gt-first-bg), 2px 0 4px var(--rpt-sticky-shadow);
+        box-shadow: -4px 0 0 0 var(--gt-first-bg), 2px 0 5px var(--rpt-sticky-shadow);
     }}
     tr.gt-row td.c-plus {{ color: var(--gt-plus-txt) !important; }}
     tr.gt-row td.c-minus, tr.gt-row td.val-neg {{ color: var(--gt-minus-txt) !important; }}
@@ -2165,7 +2247,7 @@ def render_excel_ledger_html(df_led: pd.DataFrame, block_title: str, banner_text
     if banner_text:
         html.append(f'<div class="banner-row">{escape(banner_text)}</div>')
     html.append(
-        f'<div class="rpt-wrap"><table class="xl-wide"><thead><tr><th rowspan="2" class="dim-corner">{escape(block_title)}</th>'
+        f'<div class="rpt-wrap rpt-wrap-wide"><table class="xl-wide"><thead><tr><th rowspan="2" class="dim-corner">{escape(block_title)}</th>'
         '<th class="h-plus" colspan="4">Opening (+)</th><th class="h-plus" colspan="4">Purchase (+)</th>'
         '<th class="h-plus" colspan="4">New Inward (+)</th><th class="h-plus" colspan="4">Transfer (+)</th>'
         '<th class="h-minus" colspan="4">Sales Invoice (-)</th><th class="h-minus" colspan="4">Transfer (-)</th>'
@@ -2397,7 +2479,7 @@ def render_gio_html(df_gio: pd.DataFrame, dim_title: str, include_expense: bool 
     if banner_text:
         html.append(f'<div class="banner-row">{escape(banner_text)}</div>')
     html.append(
-        f'<div class="rpt-wrap"><table class="xl-wide"><thead><tr><th rowspan="2" class="dim-corner">{escape(dim_title)}</th>'
+        f'<div class="rpt-wrap rpt-wrap-wide"><table class="xl-wide"><thead><tr><th rowspan="2" class="dim-corner">{escape(dim_title)}</th>'
         '<th class="h-plus" colspan="3">Opening (+)</th><th class="h-plus" colspan="3">Inward (Purch + New Inw + Trn+)</th>'
         '<th class="h-minus" colspan="5">Outward (Sales + Trn-)</th><th class="h-neu" colspan="3">BALANCE</th>'
         '<th class="h-neu" colspan="3">CURRENT STOCK</th><th class="h-neu" rowspan="2">Per Day Sold $</th>'
