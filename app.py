@@ -1082,6 +1082,9 @@ st.markdown(
         letter-spacing: 0.35px;
     }}
     .rpt-title {{ font-size: 14px; padding: 9px 14px; }}
+    .rpt-title.tone-curr {{ border-left: 4px solid var(--h-curr-top) !important; }}
+    .rpt-title.tone-minus {{ border-left: 4px solid var(--h-minus-top) !important; }}
+    .rpt-title.tone-plus {{ border-left: 4px solid var(--h-plus-top) !important; }}
     .banner-row {{ font-size: 15px; text-align: center; padding: 9px 12px; }}
     .rpt-wrap {{
         display: block;
@@ -1191,10 +1194,36 @@ st.markdown(
     table.xl-wide tbody tr:nth-child(odd) td {{ background-color: var(--rpt-row-odd); }}
     table.xl-rpt tbody tr:nth-child(even) td,
     table.xl-wide tbody tr:nth-child(even) td {{ background-color: var(--rpt-row-even); }}
-    table.xl-wide tbody tr td.c-plus {{ background-image: linear-gradient(var(--c-plus-bg), var(--c-plus-bg)); }}
-    table.xl-wide tbody tr td.c-minus {{ background-image: linear-gradient(var(--c-minus-bg), var(--c-minus-bg)); }}
+    table.xl-rpt tbody tr td.c-plus,
+    table.xl-rpt tbody tr td.c-plus-tint,
+    table.xl-wide tbody tr td.c-plus,
+    table.xl-wide tbody tr td.c-plus-tint {{ background-image: linear-gradient(var(--c-plus-bg), var(--c-plus-bg)); }}
+    table.xl-rpt tbody tr td.c-minus,
+    table.xl-rpt tbody tr td.c-minus-tint,
+    table.xl-wide tbody tr td.c-minus,
+    table.xl-wide tbody tr td.c-minus-tint {{ background-image: linear-gradient(var(--c-minus-bg), var(--c-minus-bg)); }}
+    table.xl-rpt tbody tr td.c-curr,
+    table.xl-rpt tbody tr td.c-curr-tint,
     table.xl-wide tbody tr td.c-curr,
     table.xl-wide tbody tr td.c-curr-tint {{ background-image: linear-gradient(var(--c-curr-bg), var(--c-curr-bg)); }}
+    table.xl-rpt.tone-curr thead th:first-child {{
+        background: var(--h-curr-bg) !important;
+        color: var(--h-curr-txt) !important;
+        border-top: 2.5px solid var(--h-curr-top) !important;
+        box-shadow: -4px 0 0 0 var(--h-curr-bg), 2px 0 5px var(--rpt-sticky-shadow);
+    }}
+    table.xl-rpt.tone-minus thead th:first-child {{
+        background: var(--h-minus-bg) !important;
+        color: var(--h-minus-txt) !important;
+        border-top: 2.5px solid var(--h-minus-top) !important;
+        box-shadow: -4px 0 0 0 var(--h-minus-bg), 2px 0 5px var(--rpt-sticky-shadow);
+    }}
+    table.xl-rpt.tone-plus thead th:first-child {{
+        background: var(--h-plus-bg) !important;
+        color: var(--h-plus-txt) !important;
+        border-top: 2.5px solid var(--h-plus-top) !important;
+        box-shadow: -4px 0 0 0 var(--h-plus-bg), 2px 0 5px var(--rpt-sticky-shadow);
+    }}
     table.xl-rpt tbody tr:hover td,
     table.xl-wide tbody tr:hover td {{
         background-color: var(--rpt-row-hover) !important;
@@ -1745,38 +1774,80 @@ def render_styled_report_table(
     fmt_map: dict = None,
     signed_cols: set = None,
     highlight_total_col: bool = False,
+    table_tone: str = None,
+    col_tones: dict = None,
+    row_tone_col: str = None,
 ) -> str:
     if df.empty:
         return ""
     fmt_map = fmt_map or {}
     signed_cols = signed_cols or set()
+    col_tones = col_tones or {}
     cols = list(df.columns)
     col_kinds = [fmt_map.get(c, "") for c in cols]
     col_signed = [c in signed_cols for c in cols]
     col_is_gt = [highlight_total_col and c == "Grand Total" for c in cols]
     col_not_metric = [c != "Metric" for c in cols]
 
+    # Resolve per-column semantic tone ("plus" | "minus" | "curr" | None)
+    resolved_tones = []
+    for idx, c in enumerate(cols):
+        if c in col_tones:
+            resolved_tones.append(col_tones[c])
+        elif table_tone and idx > 0:
+            resolved_tones.append(table_tone)
+        else:
+            resolved_tones.append(None)
+
+    row_tone_idx = cols.index(row_tone_col) if (row_tone_col and row_tone_col in cols) else -1
+    status_idx = cols.index("Status") if "Status" in cols else -1
+
+    title_cls = f"rpt-title tone-{table_tone}" if table_tone in ("curr", "minus", "plus") else "rpt-title"
+    tbl_cls = f"xl-rpt tone-{table_tone}" if table_tone in ("curr", "minus", "plus") else "xl-rpt"
+
     html = [
-        f'<div class="rpt-outer"><div class="rpt-title">{escape(title)}</div>'
-        '<div class="rpt-wrap"><table class="xl-rpt"><thead><tr>'
+        f'<div class="rpt-outer"><div class="{title_cls}">{escape(title)}</div>'
+        f'<div class="rpt-wrap"><table class="{tbl_cls}"><thead><tr>'
     ]
-    html.extend(f"<th>{escape(str(c))}</th>" for c in cols)
+    for i, c in enumerate(cols):
+        t_c = resolved_tones[i]
+        if i > 0 and t_c in ("plus", "minus", "curr"):
+            html.append(f'<th class="h-{t_c}">{escape(str(c))}</th>')
+        else:
+            html.append(f"<th>{escape(str(c))}</th>")
     html.append("</tr></thead><tbody>")
 
     for row in df.itertuples(index=False, name=None):
         first_val = str(row[0]).strip()
         is_gt = first_val.lower() in ("grand total", "total")
         is_disc_row = first_val.upper() in ("SALES DISC %", "AVG. SOLD DISC. %")
+
+        r_tone = None
+        if row_tone_idx >= 0 and not is_gt:
+            rt_val = str(row[row_tone_idx]).strip().lower()
+            st_val = str(row[status_idx]).strip().lower() if status_idx >= 0 else ""
+            if "closing" in st_val or "current" in st_val or "closing" in rt_val:
+                r_tone = "curr"
+            elif "outward" in rt_val or "sales" in st_val or "(-)" in st_val:
+                r_tone = "minus"
+            elif "inward" in rt_val or "opening" in rt_val or "purchase" in st_val or "(+)" in st_val:
+                r_tone = "plus"
+
         html.append('<tr class="gt-row">' if is_gt else "<tr>")
         for i, val in enumerate(row):
             cls = ["gt-col"] if (col_is_gt[i] and not is_gt) else []
+            cell_tone = r_tone if (r_tone and i > 0) else resolved_tones[i]
+            signed_applied = False
+
             if isinstance(val, (int, float, np.integer, np.floating)) and not pd.isna(val):
                 fv = float(val)
                 if col_signed[i]:
                     if fv > 0.004:
                         cls.append("val-pos")
+                        signed_applied = True
                     elif fv < -0.004:
                         cls.append("val-neg")
+                        signed_applied = True
                 kind = col_kinds[i]
                 if kind == "int":
                     disp = f"{fv:,.0f}"
@@ -1791,9 +1862,18 @@ def render_styled_report_table(
                 if is_disc_row and col_not_metric[i] and sv:
                     if sv.startswith("-"):
                         cls.append("val-neg")
+                        signed_applied = True
                     elif sv not in ("0", "0.00%", ""):
                         cls.append("val-pos")
+                        signed_applied = True
                 disp = escape(sv)
+
+            if i > 0 and cell_tone in ("plus", "minus", "curr"):
+                if signed_applied:
+                    cls.append(f"c-{cell_tone}-tint")
+                else:
+                    cls.append(f"c-{cell_tone}")
+
             if cls:
                 html.append(f'<td class="{" ".join(cls)}">{disp}</td>')
             else:
@@ -2724,7 +2804,7 @@ def render_gio_html(df_gio: pd.DataFrame, dim_title: str, include_expense: bool 
         f'<th class="h-neu" rowspan="2">Stock Revaluation</th><th class="h-neu" rowspan="2">P/L Comp With S.Rev</th>{exp_hdr}</tr>'
         '<tr><th class="h-plus2">Pcs</th><th class="h-plus2">Weight</th><th class="h-plus2">Cost Amount</th>'
         '<th class="h-plus2">Pcs</th><th class="h-plus2">Weight</th><th class="h-plus2">Cost Amount</th>'
-        '<th class="h-minus2">Pcs</th><th class="h-minus2">Weight</th><th class="h-minus2">Cost Amount</th><th class="h-minus2">Sold Amount</th><th class="h-neu2">P/L $</th>'
+        '<th class="h-minus2">Pcs</th><th class="h-minus2">Weight</th><th class="h-minus2">Cost Amount</th><th class="h-minus2">Sold Amount</th><th class="h-minus2">P/L $</th>'
         '<th class="h-neu2">Pcs</th><th class="h-neu2">Weight</th><th class="h-neu2">Cost Amount $</th>'
         '<th class="h-curr2">Cost Amount</th><th class="h-curr2">Sale Amount</th><th class="h-curr2">P/L Amount</th></tr></thead><tbody>'
     )
@@ -2739,7 +2819,7 @@ def render_gio_html(df_gio: pd.DataFrame, dim_title: str, include_expense: bool 
             f'{tr}<td>{escape(str(r["Label"]))}</td>'
             f'<td class="c-plus">{fi(r["op_p"])}</td><td class="c-plus">{fw(r["op_w"])}</td><td class="c-plus">{fc(r["op_a"])}</td>'
             f'<td class="c-plus">{fi(r["in_p"])}</td><td class="c-plus">{fw(r["in_w"])}</td><td class="c-plus">{fc(r["in_a"])}</td>'
-            f'<td class="c-minus">{fi(r["out_p"])}</td><td class="c-minus">{fw(r["out_w"])}</td><td class="c-minus">{fc(r["out_c"])}</td><td class="c-minus">{fc(r["out_s"])}</td><td class="{sc(r["out_pl"])}">{fc(r["out_pl"])}</td>'
+            f'<td class="c-minus">{fi(r["out_p"])}</td><td class="c-minus">{fw(r["out_w"])}</td><td class="c-minus">{fc(r["out_c"])}</td><td class="c-minus">{fc(r["out_s"])}</td><td class="c-minus-tint {sc(r["out_pl"])}">{fc(r["out_pl"])}</td>'
             f'<td class="c-neu">{fi(r["bal_p"])}</td><td class="c-neu">{fw(r["bal_w"])}</td><td class="c-neu">{fc(r["bal_c"])}</td>'
             f'<td class="c-curr">{fc(r["cs_c"])}</td><td class="c-curr">{fc(r["cs_s"])}</td><td class="c-curr-tint {sc(r["cs_pl"])}">{fc(r["cs_pl"])}</td>'
             f'<td class="c-neu">{fc(r["per_day"])}</td><td class="c-neu">{fn(r["inv_days"])}</td><td class="c-neu">{fn(r["inv_mon"])}</td>'
@@ -3694,11 +3774,11 @@ with scroll_box:
             cur_fmt = {"Expense ($)": "cur", "Interest ($)": "cur"}
             mc_t1, mc_t2 = st.columns(2)
             mc_t1.markdown(
-                render_styled_report_table(_man_grp("Month", MONTHS_LIST), f"Month-wise Expense & Interest ({m_lbl_disp})", cur_fmt),
+                render_styled_report_table(_man_grp("Month", MONTHS_LIST), f"Month-wise Expense & Interest ({m_lbl_disp})", cur_fmt, col_tones={"Expense ($)": "minus", "Interest ($)": "plus"}),
                 unsafe_allow_html=True,
             )
             mc_t2.markdown(
-                render_styled_report_table(_man_grp("Handler", DEFAULT_HANDLERS), f"Handler-wise Expense & Interest ({m_lbl_disp})", cur_fmt),
+                render_styled_report_table(_man_grp("Handler", DEFAULT_HANDLERS), f"Handler-wise Expense & Interest ({m_lbl_disp})", cur_fmt, col_tones={"Expense ($)": "minus", "Interest ($)": "plus"}),
                 unsafe_allow_html=True,
             )
             csv_slug = m_lbl_disp.replace("'", "").replace(", ", "_").replace(" ", "_")
@@ -3761,6 +3841,7 @@ with scroll_box:
                     stbl_disp,
                     "Breakdown by Month & Status",
                     {"Pcs": "int", "Weight": "wt", "Cost_Amt": "cur", "Sold_Amt": "cur"},
+                    row_tone_col="Status Type",
                 ),
                 unsafe_allow_html=True,
             )
@@ -3903,7 +3984,7 @@ with scroll_box:
                     for title_t, grp_c, ord_c in p_defs:
                         td = build_stock_pivot_df(stk_df, grp_c, ord_c)
                         if not td.empty:
-                            st.markdown(render_styled_report_table(td, title_t, stk_fmt), unsafe_allow_html=True)
+                            st.markdown(render_styled_report_table(td, title_t, stk_fmt, table_tone="curr"), unsafe_allow_html=True)
 
         # SUB-TAB 3: REVALUATION BREAKUP
         elif active_sub == REPORT_SUB_TABS[3]:
@@ -4043,7 +4124,7 @@ with scroll_box:
                         float(q_m["Rap Total"].sum()),
                     )
                     st.markdown(
-                        render_styled_report_table(pd.DataFrame(sr_rows), "Search Result wise Monthly Sold Goods", highlight_total_col=True),
+                        render_styled_report_table(pd.DataFrame(sr_rows), "Search Result wise Monthly Sold Goods", highlight_total_col=True, table_tone="minus"),
                         unsafe_allow_html=True,
                     )
 
@@ -4081,7 +4162,7 @@ with scroll_box:
                                 d_c: "pct", r_c: "cur", "Sold Amount $": "cur",
                                 "Cost Amount $": "cur", df_c: "pct",
                             }
-                            st.markdown(render_styled_report_table(df_st, t_lbl, fmt_m, {d_c, df_c}), unsafe_allow_html=True)
+                            st.markdown(render_styled_report_table(df_st, t_lbl, fmt_m, {d_c, df_c}, table_tone="minus"), unsafe_allow_html=True)
 
         # SUB-TAB 5: TOTAL STOCK & REVALUATION
         elif active_sub == REPORT_SUB_TABS[5]:
@@ -4169,6 +4250,7 @@ with scroll_box:
                             f"LAXMI DIAMOND PVT. LTD. — Total Stock & Revaluation P/L (Updated till {latest_m})",
                             pl_fmt,
                             pl_signed,
+                            col_tones={"Pcs": "minus", "Weight": "minus", "Cost Amount $": "minus", "Sold Amount $": "minus"},
                         ),
                         unsafe_allow_html=True,
                     )
