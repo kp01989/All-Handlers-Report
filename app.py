@@ -124,6 +124,8 @@ _DARK_VARS = """
         --app-btn-border: #2a3b52;
         --app-btn-hover: #1c2b42;
         --app-btn-pri-bg: #2563eb;
+        --app-btn-pri-txt: #ffffff;
+        --app-btn-pri-border: #2563eb;
         --app-btn-pri-hover: #1d4ed8;
         --pill-wrap-bg: rgba(15, 23, 42, 0.85);
         --nav-border: #243247;
@@ -136,9 +138,16 @@ _DARK_VARS = """
         --nav-act-border: rgba(56, 189, 248, 0.48);
         --nav-act-accent: #38bdf8;
         --nav-act-shadow: 0 3px 12px rgba(0, 0, 0, 0.45), 0 0 10px rgba(56, 189, 248, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        --nav-act-text-shadow: 0 1px 6px rgba(56, 189, 248, 0.22);
         --brand-bg: linear-gradient(135deg, #0d1b2e 0%, #163052 50%, #0d1b2e 100%);
         --brand-border: rgba(56, 189, 248, 0.35);
         --brand-shadow: 0 4px 18px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        --brand-title: #f0f6fc;
+        --brand-title-shadow: 0 1px 6px rgba(56, 189, 248, 0.18);
+        --brand-sub: #cbd5e1;
+        --brand-pill-bg: rgba(15, 23, 42, 0.78);
+        --brand-pill-border: rgba(56, 189, 248, 0.35);
+        --brand-pill-txt: #bae6fd;
         --scroll-track: #0d1522;
         --scroll-border: #22324a;
         --scroll-thumb: #436287;
@@ -151,7 +160,7 @@ _DARK_VARS = """
         --lock-shadow: 0 6px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
         --lock-hdr: #f0f6fc;
         --lock-sub: #94a3b8;
-        /* Dark Executive Financial Table Palette (TradingView / Bloomberg Dark inspired) */
+        /* Dark Executive Financial Table Palette */
         --rpt-outer-bg: #0f1724;
         --rpt-outer-border: #25364f;
         --rpt-outer-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
@@ -177,7 +186,6 @@ _DARK_VARS = """
         --rpt-corner-txt: #f0f9ff;
         --rpt-corner-border: #38bdf8;
         --rpt-gt-col-bg: #16253b;
-        /* Tinted Group Headers (Sapphire Inflow | Burgundy Outflow | Steel Neutral) */
         --h-plus-bg: #102642;
         --h-plus-txt: #93c5fd;
         --h-plus2-bg: #132d4d;
@@ -190,14 +198,12 @@ _DARK_VARS = """
         --h-neu-txt: #e2e8f0;
         --h-neu2-bg: #1e2c42;
         --h-neu2-txt: #cbd5e1;
-        /* Subtle Cell Column Tint + Crisp Value Colors */
         --c-plus-bg: rgba(56, 189, 248, 0.035);
         --c-minus-bg: rgba(244, 63, 94, 0.04);
         --c-plus-txt: #8cc4f8;
         --c-minus-txt: #f5959e;
         --c-profit-txt: #4ade80;
         --c-neu-txt: #e2e8f0;
-        /* Grand Total Row */
         --gt-bg: #193252;
         --gt-txt: #ffffff;
         --gt-border: #38bdf8;
@@ -214,106 +220,112 @@ _DARK_VARS = """
 """
 
 _LIGHT_VARS = """
-        --app-bg: #eef2f7;
-        --app-sec-bg: #e4ebf4;
+        --app-bg: #ffffff;
+        --app-sec-bg: #ffffff;
         --app-card-bg: #ffffff;
         --app-input-bg: #ffffff;
-        --app-txt: #0f172a;
-        --app-muted: #475569;
-        --app-border: #cbd5e1;
+        --app-txt: #000000;
+        --app-muted: #334155;
+        --app-border: #d1d5db;
         --app-accent: #2563eb;
         --app-btn-bg: #ffffff;
-        --app-btn-txt: #1e293b;
+        --app-btn-txt: #000000;
         --app-btn-border: #cbd5e1;
-        --app-btn-hover: #e2e8f0;
-        --app-btn-pri-bg: #1b3f6e;
-        --app-btn-pri-hover: #132e52;
-        --pill-wrap-bg: #dde5f0;
-        --nav-border: #cbd5e1;
-        --nav-text: #475569;
-        --nav-hover-text: #0f172a;
-        --nav-hover-bg: #dce5f2;
+        --app-btn-hover: #f1f5f9;
+        --app-btn-pri-bg: #dbeafe;
+        --app-btn-pri-txt: #000000;
+        --app-btn-pri-border: #2563eb;
+        --app-btn-pri-hover: #bfdbfe;
+        --pill-wrap-bg: #f8fafc;
+        --nav-border: #d1d5db;
+        --nav-text: #1f2937;
+        --nav-hover-text: #000000;
+        --nav-hover-bg: #f1f5f9;
         --nav-hover-border: #94a3b8;
-        --nav-act-bg: linear-gradient(135deg, #132e52 0%, #1e487a 100%);
-        --nav-act-text: #ffffff;
-        --nav-act-border: #1b3f6e;
-        --nav-act-accent: #0284c7;
-        --nav-act-shadow: 0 3px 10px rgba(15, 39, 68, 0.22);
-        --brand-bg: linear-gradient(135deg, #0d2340 0%, #1b4170 50%, #122d52 100%);
-        --brand-border: rgba(30, 64, 175, 0.30);
-        --brand-shadow: 0 4px 16px rgba(15, 39, 68, 0.18);
-        --scroll-track: #e6ecf5;
-        --scroll-border: #cbd5e1;
-        --scroll-thumb: #647d9c;
-        --scroll-thumb-hover: #1b3f6e;
-        --slicer-bg: #e4effc;
-        --slicer-txt: #0f294a;
+        --nav-act-bg: #eff6ff;
+        --nav-act-text: #000000;
+        --nav-act-border: #93c5fd;
+        --nav-act-accent: #2563eb;
+        --nav-act-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+        --nav-act-text-shadow: none;
+        --brand-bg: #ffffff;
+        --brand-border: #d1d5db;
+        --brand-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        --brand-title: #000000;
+        --brand-title-shadow: none;
+        --brand-sub: #374151;
+        --brand-pill-bg: #f8fafc;
+        --brand-pill-border: #cbd5e1;
+        --brand-pill-txt: #000000;
+        --scroll-track: #f8fafc;
+        --scroll-border: #d1d5db;
+        --scroll-thumb: #64748b;
+        --scroll-thumb-hover: #0f172a;
+        --slicer-bg: #f8fafc;
+        --slicer-txt: #000000;
         --slicer-accent: #2563eb;
-        --lock-bg: linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%);
-        --lock-border: #cbd5e1;
-        --lock-shadow: 0 6px 20px rgba(15, 23, 42, 0.10);
-        --lock-hdr: #0f172a;
-        --lock-sub: #475569;
-        /* Light Executive Financial Table Palette (Stripe / AG Grid Quartz inspired) */
+        --lock-bg: #ffffff;
+        --lock-border: #d1d5db;
+        --lock-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+        --lock-hdr: #000000;
+        --lock-sub: #374151;
+        /* Pure White Light Theme Table Palette (Crisp Black Typography) */
         --rpt-outer-bg: #ffffff;
-        --rpt-outer-border: #c5d2e3;
-        --rpt-outer-shadow: 0 4px 16px rgba(15, 39, 68, 0.08);
-        --rpt-title-bg: linear-gradient(90deg, #102a4c 0%, #1e4675 50%, #102a4c 100%);
-        --rpt-title-txt: #ffffff;
-        --rpt-title-border: #0c213d;
-        --rpt-grid: #dbe3ee;
-        --rpt-grid-strong: #9eb2c9;
-        --rpt-txt: #1e293b;
+        --rpt-outer-border: #cbd5e1;
+        --rpt-outer-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        --rpt-title-bg: #ffffff;
+        --rpt-title-txt: #000000;
+        --rpt-title-border: #cbd5e1;
+        --rpt-grid: #e2e8f0;
+        --rpt-grid-strong: #94a3b8;
+        --rpt-txt: #000000;
         --rpt-row-odd: #ffffff;
-        --rpt-row-even: #f6f9fc;
-        --rpt-row-hover: #e0f0ff;
-        --rpt-th-bg: #e9eff7;
-        --rpt-th-txt: #1e293b;
-        --rpt-sticky-bg: #f1f5fa;
-        --rpt-sticky-even-bg: #e8eff8;
-        --rpt-sticky-txt: #0f172a;
-        --rpt-sticky-hdr-bg: #1c3f6b;
-        --rpt-sticky-hdr-txt: #ffffff;
-        --rpt-sticky-shadow: rgba(15, 39, 68, 0.12);
-        --rpt-corner-bg: #183a66;
-        --rpt-corner-grad: linear-gradient(135deg, #16355c 0%, #245187 100%);
-        --rpt-corner-txt: #ffffff;
-        --rpt-corner-border: #3b82f6;
-        --rpt-gt-col-bg: #e7f0fb;
-        /* Tinted Group Headers (Glacier Blue Inflow | Soft Rose Outflow | Crisp Slate Neutral) */
-        --h-plus-bg: #d4e6fc;
-        --h-plus-txt: #133163;
-        --h-plus2-bg: #eaf3fe;
-        --h-plus2-txt: #1d4ed8;
-        --h-minus-bg: #fddde1;
-        --h-minus-txt: #881337;
-        --h-minus2-bg: #fff0f2;
-        --h-minus2-txt: #be123c;
-        --h-neu-bg: #dde5f0;
-        --h-neu-txt: #0f172a;
-        --h-neu2-bg: #eef3f9;
-        --h-neu2-txt: #334155;
-        /* Subtle Cell Column Tint + High-Contrast Ink Colors */
-        --c-plus-bg: rgba(37, 99, 235, 0.025);
-        --c-minus-bg: rgba(225, 29, 72, 0.025);
+        --rpt-row-even: #f9fafb;
+        --rpt-row-hover: #eff6ff;
+        --rpt-th-bg: #f8fafc;
+        --rpt-th-txt: #000000;
+        --rpt-sticky-bg: #ffffff;
+        --rpt-sticky-even-bg: #f9fafb;
+        --rpt-sticky-txt: #000000;
+        --rpt-sticky-hdr-bg: #f8fafc;
+        --rpt-sticky-hdr-txt: #000000;
+        --rpt-sticky-shadow: rgba(0, 0, 0, 0.08);
+        --rpt-corner-bg: #f8fafc;
+        --rpt-corner-grad: #f8fafc;
+        --rpt-corner-txt: #000000;
+        --rpt-corner-border: #94a3b8;
+        --rpt-gt-col-bg: #f8fafc;
+        --h-plus-bg: #eff6ff;
+        --h-plus-txt: #000000;
+        --h-plus2-bg: #f8fbff;
+        --h-plus2-txt: #000000;
+        --h-minus-bg: #fff1f2;
+        --h-minus-txt: #000000;
+        --h-minus2-bg: #fff8f8;
+        --h-minus2-txt: #000000;
+        --h-neu-bg: #f1f5f9;
+        --h-neu-txt: #000000;
+        --h-neu2-bg: #f8fafc;
+        --h-neu2-txt: #000000;
+        --c-plus-bg: transparent;
+        --c-minus-bg: transparent;
         --c-plus-txt: #1e40af;
         --c-minus-txt: #b91c1c;
         --c-profit-txt: #15803d;
-        --c-neu-txt: #1e293b;
-        /* Grand Total Row */
-        --gt-bg: #cfe2f7;
-        --gt-txt: #0f172a;
-        --gt-border: #2563eb;
-        --gt-first-bg: #bdd6f2;
-        --gt-first-txt: #0c2342;
+        --c-neu-txt: #000000;
+        --gt-bg: #f1f5f9;
+        --gt-txt: #000000;
+        --gt-border: #334155;
+        --gt-first-bg: #e2e8f0;
+        --gt-first-txt: #000000;
         --gt-plus-txt: #1e3a8a;
         --gt-minus-txt: #991b1b;
         --gt-profit-txt: #14532d;
-        --gt-neu-txt: #0f172a;
-        --log-hdr: #1e3a8a;
-        --log-border: #cbd5e1;
-        --log-txt: #334155;
-        --log-strong: #0f172a;
+        --gt-neu-txt: #000000;
+        --log-hdr: #000000;
+        --log-border: #d1d5db;
+        --log-txt: #111827;
+        --log-strong: #000000;
 """
 
 _ACTIVE_UI_THEME = _detect_ui_theme()
@@ -356,7 +368,7 @@ st.markdown(
         font-family: 'Material Symbols Rounded', 'Material Icons' !important;
     }}
 
-    /* Full-App Native Canvas, Sidebar, Cards & Input Theme Sync */
+    /* Full-App Native Canvas, Sidebar, Header, Cards & Input Theme Sync */
     html, body, .stApp,
     div[data-testid="stAppViewContainer"],
     section[data-testid="stMain"] {{
@@ -368,6 +380,16 @@ st.markdown(
         background-color: var(--app-sec-bg) !important;
         color: var(--app-txt) !important;
         border-right: 1px solid var(--app-border);
+    }}
+    header[data-testid="stHeader"] {{
+        height: 2.9rem !important;
+        background-color: var(--app-bg) !important;
+        color: var(--app-txt) !important;
+    }}
+    header[data-testid="stHeader"] button,
+    header[data-testid="stHeader"] span,
+    header[data-testid="stHeader"] svg {{
+        color: var(--app-txt) !important;
     }}
     .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6,
     div[data-testid="stMetricValue"],
@@ -390,6 +412,14 @@ st.markdown(
     }}
     div[data-testid="stExpander"] summary,
     div[data-testid="stExpander"] summary p {{
+        color: var(--app-txt) !important;
+    }}
+    div[data-testid="stAlert"] {{
+        background-color: var(--app-card-bg) !important;
+        border: 1px solid var(--app-border) !important;
+        color: var(--app-txt) !important;
+    }}
+    div[data-testid="stAlert"] p {{
         color: var(--app-txt) !important;
     }}
     div[data-baseweb="input"],
@@ -436,6 +466,12 @@ st.markdown(
         color: var(--app-btn-txt) !important;
         border: 1px solid var(--app-btn-border) !important;
     }}
+    div[class*="st-key-scroll-body-"] button[kind="secondary"] p,
+    div[class*="st-key-scroll-body-"] button[data-testid="stBaseButton-secondary"] p,
+    section[data-testid="stSidebar"] button[kind="secondary"] p,
+    section[data-testid="stSidebar"] button[data-testid="stBaseButton-secondary"] p {{
+        color: var(--app-btn-txt) !important;
+    }}
     div[class*="st-key-scroll-body-"] button[kind="secondary"]:hover,
     div[class*="st-key-scroll-body-"] button[data-testid="stBaseButton-secondary"]:hover,
     section[data-testid="stSidebar"] button[kind="secondary"]:hover,
@@ -448,24 +484,20 @@ st.markdown(
     section[data-testid="stSidebar"] button[kind="primary"],
     section[data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] {{
         background-color: var(--app-btn-pri-bg) !important;
-        color: #ffffff !important;
-        border: 1px solid var(--app-btn-pri-bg) !important;
+        color: var(--app-btn-pri-txt) !important;
+        border: 1px solid var(--app-btn-pri-border) !important;
     }}
     div[class*="st-key-scroll-body-"] button[kind="primary"] p,
     div[class*="st-key-scroll-body-"] button[data-testid="stBaseButton-primary"] p,
     section[data-testid="stSidebar"] button[kind="primary"] p,
     section[data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] p {{
-        color: #ffffff !important;
+        color: var(--app-btn-pri-txt) !important;
     }}
     div[class*="st-key-scroll-body-"] button[kind="primary"]:hover,
     div[class*="st-key-scroll-body-"] button[data-testid="stBaseButton-primary"]:hover {{
         background-color: var(--app-btn-pri-hover) !important;
     }}
 
-    header[data-testid="stHeader"] {{
-        height: 2.9rem !important;
-        background: transparent !important;
-    }}
     .block-container, div[data-testid="stMainBlockContainer"] {{
         padding: 3.6rem 1.5rem 0 1.5rem !important;
         max-width: 100% !important;
@@ -475,7 +507,7 @@ st.markdown(
     section[data-testid="stMain"] {{ overflow-y: hidden !important; }}
     div[data-testid="stMetricValue"] {{ font-size: 1.4rem; }}
 
-    /* Brand Header Bar (Main Page Top — Frozen Above Tabs) */
+    /* Brand Header Bar (Main Page Top — Pure White in Light, Navy Glass in Dark) */
     .app-brand-bar {{
         position: relative;
         display: flex;
@@ -495,20 +527,20 @@ st.markdown(
         width: 40px;
         height: 40px;
         display: block;
-        filter: drop-shadow(0 2px 8px rgba(56, 189, 248, 0.35));
+        filter: drop-shadow(0 2px 6px rgba(56, 189, 248, 0.25));
     }}
     .app-brand-title {{
         font-size: 1.44rem;
         font-weight: 800;
-        color: #f0f6fc;
+        color: var(--brand-title);
         letter-spacing: 0.5px;
         line-height: 1.15;
         margin: 0;
-        text-shadow: 0 1px 6px rgba(56, 189, 248, 0.18);
+        text-shadow: var(--brand-title-shadow);
     }}
     .app-brand-sub {{
         font-size: 0.76rem;
-        color: #cbd5e1;
+        color: var(--brand-sub);
         letter-spacing: 0.9px;
         text-transform: uppercase;
         margin-top: 2px;
@@ -517,11 +549,11 @@ st.markdown(
     .app-brand-pill {{
         position: absolute;
         right: 16px;
-        background: rgba(15, 23, 42, 0.78);
-        border: 1px solid rgba(56, 189, 248, 0.35);
-        color: #bae6fd;
+        background: var(--brand-pill-bg);
+        border: 1px solid var(--brand-pill-border);
+        color: var(--brand-pill-txt);
         font-size: 0.78rem;
-        font-weight: 600;
+        font-weight: 700;
         padding: 5px 13px;
         border-radius: 20px;
         letter-spacing: 0.35px;
@@ -547,10 +579,16 @@ st.markdown(
         border-bottom: 2px solid transparent !important;
         transition: all 0.18s ease;
     }}
+    div.st-key-nav-main-bar button p, div.st-key-nav-sub-bar button p {{
+        color: var(--nav-text) !important;
+    }}
     div.st-key-nav-main-bar button:hover, div.st-key-nav-sub-bar button:hover {{
         color: var(--nav-hover-text) !important;
         background: var(--nav-hover-bg) !important;
         border: 1px solid var(--nav-hover-border) !important;
+    }}
+    div.st-key-nav-main-bar button:hover p, div.st-key-nav-sub-bar button:hover p {{
+        color: var(--nav-hover-text) !important;
     }}
     div.st-key-nav-main-bar button[kind="primary"],
     div.st-key-nav-main-bar button[data-testid="stBaseButton-primary"],
@@ -562,7 +600,7 @@ st.markdown(
         border: 1px solid var(--nav-act-border) !important;
         border-bottom: 2px solid var(--nav-act-accent) !important;
         box-shadow: var(--nav-act-shadow) !important;
-        text-shadow: 0 1px 6px rgba(56, 189, 248, 0.22);
+        text-shadow: var(--nav-act-text-shadow);
     }}
     div.st-key-nav-main-bar button[kind="primary"] p,
     div.st-key-nav-main-bar button[data-testid="stBaseButton-primary"] p,
@@ -628,7 +666,7 @@ st.markdown(
         font-weight: 700 !important;
         background: var(--nav-act-bg) !important;
         border: 1px solid var(--nav-act-border) !important;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22) !important;
+        box-shadow: var(--nav-act-shadow) !important;
     }}
     div[class*="st-key-theme-pill-"] button[kind="primary"] p,
     div[class*="st-key-theme-pill-"] button[data-testid="stBaseButton-primary"] p {{
@@ -819,7 +857,7 @@ st.markdown(
         background: var(--scroll-track) !important;
     }}
 
-    /* Slicers & Unified Report Tables (Executive Light / Dark + Always-Visible Scrollbar) */
+    /* Slicers & Unified Report Tables (Pure White Light / Executive Dark) */
     .slicer-hdr {{
         background: var(--slicer-bg);
         color: var(--slicer-txt);
@@ -935,7 +973,7 @@ st.markdown(
         box-shadow: -4px 0 0 0 var(--rpt-sticky-hdr-bg), 2px 0 5px var(--rpt-sticky-shadow);
     }}
 
-    /* Top-Left Corner Dimension Header (Goods In-Out & Ledger — High-Specificity Theme Gradient) */
+    /* Top-Left Corner Dimension Header (Goods In-Out & Ledger) */
     table.xl-wide thead tr th.dim-corner,
     table.xl-wide thead tr th.dim-corner:first-child {{
         position: sticky;
@@ -947,8 +985,8 @@ st.markdown(
         font-weight: 800 !important;
         letter-spacing: 0.45px;
         padding: 9px 16px !important;
+        background: var(--rpt-corner-grad) !important;
         background-color: var(--rpt-corner-bg) !important;
-        background-image: var(--rpt-corner-grad) !important;
         color: var(--rpt-corner-txt) !important;
         border-right: 2px solid var(--rpt-corner-border) !important;
         border-bottom: 2px solid var(--rpt-corner-border) !important;
@@ -974,7 +1012,7 @@ st.markdown(
     }}
     table.xl-rpt td.gt-col {{ background-color: var(--rpt-gt-col-bg) !important; font-weight: 700; }}
 
-    /* Group Header & Value Colours (Executive Light / Dark) */
+    /* Group Header & Value Colours */
     .h-plus   {{ background: var(--h-plus-bg) !important; color: var(--h-plus-txt) !important; }}
     .h-plus2  {{ background: var(--h-plus2-bg) !important; color: var(--h-plus2-txt) !important; }}
     .h-minus  {{ background: var(--h-minus-bg) !important; color: var(--h-minus-txt) !important; }}
