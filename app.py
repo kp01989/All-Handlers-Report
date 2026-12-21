@@ -201,6 +201,7 @@ _DARK_VARS = """
         --brand-pill-bg: rgba(15, 23, 42, 0.78);
         --brand-pill-border: rgba(56, 189, 248, 0.35);
         --brand-pill-txt: #bae6fd;
+        --tip-shine-grad: linear-gradient(110deg, #7dd3fc 0%, #93c5fd 42%, #ffffff 50%, #e0f2fe 53%, #93c5fd 58%, #7dd3fc 100%);
         --scroll-track: #0d1522;
         --scroll-border: #22324a;
         --scroll-thumb: #436287;
@@ -343,6 +344,7 @@ _LIGHT_VARS = """
         --brand-pill-bg: #f8fafc;
         --brand-pill-border: #cbd5e1;
         --brand-pill-txt: #111827;
+        --tip-shine-grad: linear-gradient(110deg, #1e293b 0%, #334155 42%, #38bdf8 49%, #2563eb 52%, #334155 58%, #1e293b 100%);
         --scroll-track: #f3f4f6;
         --scroll-border: #e5e7eb;
         --scroll-thumb: #9ca3af;
@@ -721,6 +723,11 @@ st.markdown(
         border-radius: 20px;
         letter-spacing: 0.35px;
     }}
+    @keyframes tipLetterShine {{
+        0%   {{ background-position: 100% 0; }}
+        68%  {{ background-position: 0% 0; }}
+        100% {{ background-position: 0% 0; }}
+    }}
     .app-brand-tip {{
         position: absolute;
         left: 16px;
@@ -730,16 +737,33 @@ st.markdown(
         background: var(--brand-pill-bg);
         border: 1px solid var(--brand-pill-border);
         color: var(--brand-pill-txt);
-        font-size: 0.75rem;
+        font-size: 0.76rem;
         font-weight: 600;
-        padding: 5px 12px;
+        padding: 5px 13px;
         border-radius: 20px;
-        letter-spacing: 0.2px;
+        letter-spacing: 0.22px;
         white-space: nowrap;
     }}
-    .app-brand-tip strong {{
+    .app-brand-tip .tip-icon {{
+        display: inline-block;
+        line-height: 1;
+    }}
+    .app-brand-tip .tip-shine-txt {{
+        display: inline-block;
+        background-image: var(--tip-shine-grad);
+        background-size: 260% 100%;
+        background-repeat: no-repeat;
+        background-position: 100% 0;
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent !important;
+        -webkit-text-fill-color: transparent !important;
+        animation: tipLetterShine 3.4s ease-in-out infinite;
+    }}
+    .app-brand-tip .tip-shine-txt strong {{
         font-weight: 800;
-        color: var(--brand-title);
+        color: inherit !important;
+        -webkit-text-fill-color: transparent !important;
     }}
     @media (max-width: 1080px) {{
         .app-brand-bar {{
@@ -3502,7 +3526,7 @@ else:
 # ==============================================================================
 st.markdown(
     f"""<div class="app-brand-bar">
-        <div class="app-brand-tip">💡 Tip: Always choose <strong>Dark Theme</strong> for the best viewing experience</div>
+        <div class="app-brand-tip"><span class="tip-icon">💡</span><span class="tip-shine-txt">Tip: Always choose <strong>Dark Theme</strong> for the best viewing experience</span></div>
         <div class="app-brand-left">
             <div class="app-brand-logo"><span class="logo-dark">{APP_LOGO_SVG}</span><span class="logo-light">{APP_LOGO_SVG_LIGHT}</span></div>
             <div>
