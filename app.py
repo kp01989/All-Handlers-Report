@@ -255,10 +255,17 @@ _DARK_VARS = """
         --h-neu-top: #64748b;
         --h-neu2-bg: #1e2c42;
         --h-neu2-txt: #cbd5e1;
+        --h-curr-bg: #0f2b22;
+        --h-curr-txt: #6ee7b7;
+        --h-curr-top: #10b981;
+        --h-curr2-bg: #13362a;
+        --h-curr2-txt: #a7f3d0;
         --c-plus-bg: rgba(56, 189, 248, 0.035);
         --c-minus-bg: rgba(244, 63, 94, 0.04);
+        --c-curr-bg: rgba(16, 185, 129, 0.045);
         --c-plus-txt: #8cc4f8;
         --c-minus-txt: #f5959e;
+        --c-curr-txt: #6ee7b7;
         --c-profit-txt: #4ade80;
         --c-neu-txt: #e2e8f0;
         --gt-bg: #193252;
@@ -268,6 +275,7 @@ _DARK_VARS = """
         --gt-first-txt: #ffffff;
         --gt-plus-txt: #bae6fd;
         --gt-minus-txt: #fecdd3;
+        --gt-curr-txt: #a7f3d0;
         --gt-profit-txt: #6ee7b7;
         --gt-neu-txt: #ffffff;
         --log-hdr: #93c5fd;
@@ -389,10 +397,17 @@ _LIGHT_VARS = """
         --h-neu-top: #64748b;
         --h-neu2-bg: #f8fafc;
         --h-neu2-txt: #111827;
+        --h-curr-bg: #ffffff;
+        --h-curr-txt: #047857;
+        --h-curr-top: #10b981;
+        --h-curr2-bg: #f8fafc;
+        --h-curr2-txt: #111827;
         --c-plus-bg: transparent;
         --c-minus-bg: transparent;
+        --c-curr-bg: transparent;
         --c-plus-txt: #1d4ed8;
         --c-minus-txt: #dc2626;
+        --c-curr-txt: #047857;
         --c-profit-txt: #15803d;
         --c-neu-txt: #111827;
         --gt-bg: #f3f4f6;
@@ -402,6 +417,7 @@ _LIGHT_VARS = """
         --gt-first-txt: #111827;
         --gt-plus-txt: #1e3a8a;
         --gt-minus-txt: #991b1b;
+        --gt-curr-txt: #065f46;
         --gt-profit-txt: #14532d;
         --gt-neu-txt: #111827;
         --log-hdr: #111827;
@@ -1177,6 +1193,8 @@ st.markdown(
     table.xl-wide tbody tr:nth-child(even) td {{ background-color: var(--rpt-row-even); }}
     table.xl-wide tbody tr td.c-plus {{ background-image: linear-gradient(var(--c-plus-bg), var(--c-plus-bg)); }}
     table.xl-wide tbody tr td.c-minus {{ background-image: linear-gradient(var(--c-minus-bg), var(--c-minus-bg)); }}
+    table.xl-wide tbody tr td.c-curr,
+    table.xl-wide tbody tr td.c-curr-tint {{ background-image: linear-gradient(var(--c-curr-bg), var(--c-curr-bg)); }}
     table.xl-rpt tbody tr:hover td,
     table.xl-wide tbody tr:hover td {{
         background-color: var(--rpt-row-hover) !important;
@@ -1196,9 +1214,12 @@ st.markdown(
     .h-minus2 {{ background: var(--h-minus2-bg) !important; color: var(--h-minus2-txt) !important; }}
     .h-neu    {{ background: var(--h-neu-bg) !important; color: var(--h-neu-txt) !important; border-top: 2.5px solid var(--h-neu-top) !important; }}
     .h-neu2   {{ background: var(--h-neu2-bg) !important; color: var(--h-neu2-txt) !important; }}
+    .h-curr   {{ background: var(--h-curr-bg) !important; color: var(--h-curr-txt) !important; border-top: 2.5px solid var(--h-curr-top) !important; }}
+    .h-curr2  {{ background: var(--h-curr2-bg) !important; color: var(--h-curr2-txt) !important; }}
 
     .c-plus {{ color: var(--c-plus-txt) !important; font-weight: 600; }}
     .c-minus, .val-neg {{ color: var(--c-minus-txt) !important; font-weight: 600; }}
+    .c-curr {{ color: var(--c-curr-txt) !important; font-weight: 600; }}
     .c-profit, .val-pos {{ color: var(--c-profit-txt) !important; font-weight: 700; }}
     .c-neu {{ color: var(--c-neu-txt) !important; font-weight: 500; }}
 
@@ -1219,6 +1240,7 @@ st.markdown(
     }}
     tr.gt-row td.c-plus {{ color: var(--gt-plus-txt) !important; }}
     tr.gt-row td.c-minus, tr.gt-row td.val-neg {{ color: var(--gt-minus-txt) !important; }}
+    tr.gt-row td.c-curr {{ color: var(--gt-curr-txt) !important; }}
     tr.gt-row td.c-profit, tr.gt-row td.val-pos {{ color: var(--gt-profit-txt) !important; }}
     tr.gt-row td.c-neu {{ color: var(--gt-neu-txt) !important; }}
     </style>""",
@@ -2468,13 +2490,13 @@ def render_excel_ledger_html(df_led: pd.DataFrame, block_title: str, banner_text
         '<th class="h-minus" colspan="4">Sales Invoice (-)</th><th class="h-minus" colspan="4">Transfer (-)</th>'
         '<th class="h-minus">Weight Loss (-)</th><th class="h-minus">Expense (-)</th><th class="h-plus">Interest (+)</th>'
         '<th class="h-neu">Stock Revaluation (+/-)</th><th class="h-neu" colspan="4">Closing (Effective)</th>'
-        '<th class="h-neu" colspan="2">Closing (Current)</th><th class="h-neu" colspan="2">Actual P/L</th><th class="h-neu">Sale %</th></tr>'
+        '<th class="h-curr" colspan="2">Closing (Current)</th><th class="h-neu" colspan="2">Actual P/L</th><th class="h-neu">Sale %</th></tr>'
         '<tr>'
         + '<th class="h-plus2">Pcs</th><th class="h-plus2">Weight</th><th class="h-plus2">$/Cts</th><th class="h-plus2">Amount $</th>' * 4
         + '<th class="h-minus2">Pcs</th><th class="h-minus2">Weight</th><th class="h-minus2">$/Cts</th><th class="h-minus2">Amount $</th>' * 2
         + '<th class="h-minus2">Cts</th><th class="h-minus2">Amount $</th><th class="h-plus2">Amount $</th><th class="h-neu2">Amount $</th>'
         + '<th class="h-neu2">Pcs</th><th class="h-neu2">Weight</th><th class="h-neu2">$/Cts</th><th class="h-neu2">Amount $</th>'
-        + '<th class="h-neu2">$/Cts</th><th class="h-neu2">Amount $</th><th class="h-neu2">P/L Amount $</th><th class="h-neu2">P/L %</th><th class="h-neu2">Sale %</th></tr></thead><tbody>'
+        + '<th class="h-curr2">$/Cts</th><th class="h-curr2">Amount $</th><th class="h-neu2">P/L Amount $</th><th class="h-neu2">P/L %</th><th class="h-neu2">Sale %</th></tr></thead><tbody>'
     )
     for r in df_led.to_dict("records"):
         tr = '<tr class="gt-row">' if r["Handler"] == "Total" else "<tr>"
@@ -2489,7 +2511,7 @@ def render_excel_ledger_html(df_led: pd.DataFrame, block_title: str, banner_text
             f'<td class="c-minus">{fw(r["wl_w"])}</td><td class="c-minus">{fc(r["exp_a"])}</td><td class="c-plus">{fc(r["int_a"])}</td>'
             f'<td class="{sc(r["rev_a"])}">{fc(r["rev_a"])}</td>'
             f'<td class="c-neu">{fi(r["ce_p"])}</td><td class="c-neu">{fw(r["ce_w"])}</td><td class="c-neu">{fr(r["ce_r"])}</td><td class="c-neu">{fc(r["ce_a"])}</td>'
-            f'<td class="c-neu">{fr(r["cc_r"])}</td><td class="c-neu">{fc(r["cc_a"])}</td>'
+            f'<td class="c-curr">{fr(r["cc_r"])}</td><td class="c-curr">{fc(r["cc_a"])}</td>'
             f'<td class="{sc(r["pl_a"])}">{fc(r["pl_a"])}</td><td class="{sc(r["pl_pct"])}">{fp(r["pl_pct"])}</td><td class="c-neu">{fp(r["sale_pct"])}</td></tr>'
         )
     html.append("</tbody></table></div></div>")
@@ -2697,14 +2719,14 @@ def render_gio_html(df_gio: pd.DataFrame, dim_title: str, include_expense: bool 
         f'<div class="rpt-wrap rpt-wrap-wide"><table class="xl-wide"><thead><tr><th rowspan="2" class="dim-corner">{escape(dim_title)}</th>'
         '<th class="h-plus" colspan="3">Opening (+)</th><th class="h-plus" colspan="3">Inward (Purch + New Inw + Trn+)</th>'
         '<th class="h-minus" colspan="5">Outward (Sales + Trn-)</th><th class="h-neu" colspan="3">BALANCE</th>'
-        '<th class="h-neu" colspan="3">CURRENT STOCK</th><th class="h-neu" rowspan="2">Per Day Sold $</th>'
+        '<th class="h-curr" colspan="3">CURRENT STOCK</th><th class="h-neu" rowspan="2">Per Day Sold $</th>'
         '<th class="h-neu" rowspan="2">Inv Days</th><th class="h-neu" rowspan="2">Inv Month</th>'
         f'<th class="h-neu" rowspan="2">Stock Revaluation</th><th class="h-neu" rowspan="2">P/L Comp With S.Rev</th>{exp_hdr}</tr>'
         '<tr><th class="h-plus2">Pcs</th><th class="h-plus2">Weight</th><th class="h-plus2">Cost Amount</th>'
         '<th class="h-plus2">Pcs</th><th class="h-plus2">Weight</th><th class="h-plus2">Cost Amount</th>'
         '<th class="h-minus2">Pcs</th><th class="h-minus2">Weight</th><th class="h-minus2">Cost Amount</th><th class="h-minus2">Sold Amount</th><th class="h-neu2">P/L $</th>'
         '<th class="h-neu2">Pcs</th><th class="h-neu2">Weight</th><th class="h-neu2">Cost Amount $</th>'
-        '<th class="h-neu2">Cost Amount</th><th class="h-neu2">Sale Amount</th><th class="h-neu2">P/L Amount</th></tr></thead><tbody>'
+        '<th class="h-curr2">Cost Amount</th><th class="h-curr2">Sale Amount</th><th class="h-curr2">P/L Amount</th></tr></thead><tbody>'
     )
     for r in df_gio.to_dict("records"):
         tr = '<tr class="gt-row">' if r["Label"] == "Grand Total" else "<tr>"
@@ -2719,7 +2741,7 @@ def render_gio_html(df_gio: pd.DataFrame, dim_title: str, include_expense: bool 
             f'<td class="c-plus">{fi(r["in_p"])}</td><td class="c-plus">{fw(r["in_w"])}</td><td class="c-plus">{fc(r["in_a"])}</td>'
             f'<td class="c-minus">{fi(r["out_p"])}</td><td class="c-minus">{fw(r["out_w"])}</td><td class="c-minus">{fc(r["out_c"])}</td><td class="c-minus">{fc(r["out_s"])}</td><td class="{sc(r["out_pl"])}">{fc(r["out_pl"])}</td>'
             f'<td class="c-neu">{fi(r["bal_p"])}</td><td class="c-neu">{fw(r["bal_w"])}</td><td class="c-neu">{fc(r["bal_c"])}</td>'
-            f'<td class="c-neu">{fc(r["cs_c"])}</td><td class="c-neu">{fc(r["cs_s"])}</td><td class="{sc(r["cs_pl"])}">{fc(r["cs_pl"])}</td>'
+            f'<td class="c-curr">{fc(r["cs_c"])}</td><td class="c-curr">{fc(r["cs_s"])}</td><td class="c-curr-tint {sc(r["cs_pl"])}">{fc(r["cs_pl"])}</td>'
             f'<td class="c-neu">{fc(r["per_day"])}</td><td class="c-neu">{fn(r["inv_days"])}</td><td class="c-neu">{fn(r["inv_mon"])}</td>'
             f'<td class="{sc(r["s_rev"])}">{fc(r["s_rev"])}</td><td class="{sc(r["pl_comp"])}">{fc(r["pl_comp"])}</td>{exp_c}</tr>'
         )
