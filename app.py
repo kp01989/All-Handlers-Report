@@ -21,71 +21,9 @@ import streamlit.components.v1 as components
 # ==============================================================================
 # CUSTOM SVG BRAND ICON (DARK & LIGHT VARIANTS) & PAGE CONFIG
 # ==============================================================================
-APP_LOGO_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <defs>
-    <linearGradient id="bgGradD" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0f172a"/>
-      <stop offset="100%" stop-color="#1e3a5f"/>
-    </linearGradient>
-    <linearGradient id="gemTopD" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#e0f2fe"/>
-      <stop offset="55%" stop-color="#38bdf8"/>
-      <stop offset="100%" stop-color="#2563eb"/>
-    </linearGradient>
-    <linearGradient id="gemBotD" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#60a5fa"/>
-      <stop offset="100%" stop-color="#1d4ed8"/>
-    </linearGradient>
-    <linearGradient id="barGradD" x1="0%" y1="100%" x2="0%" y2="0%">
-      <stop offset="0%" stop-color="#10b981"/>
-      <stop offset="100%" stop-color="#6ee7b7"/>
-    </linearGradient>
-  </defs>
-  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bgGradD)" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1.8"/>
-  <polygon points="20,14 44,14 54,26 32,52 10,26" fill="url(#gemBotD)"/>
-  <polygon points="20,14 44,14 54,26 10,26" fill="url(#gemTopD)"/>
-  <polygon points="20,14 32,26 10,26" fill="#bae6fd" fill-opacity="0.45"/>
-  <polygon points="44,14 32,26 54,26" fill="#0284c7" fill-opacity="0.45"/>
-  <polygon points="23,26 41,26 32,52" fill="#93c5fd" fill-opacity="0.28"/>
-  <polyline points="10,26 54,26" stroke="#e0f2fe" stroke-opacity="0.65" stroke-width="1.1"/>
-  <polyline points="20,14 23,26 32,52 41,26 44,14" fill="none" stroke="#e0f2fe" stroke-opacity="0.5" stroke-width="1"/>
-  <rect x="44" y="45" width="3.5" height="9" rx="1.2" fill="url(#barGradD)"/>
-  <rect x="49.5" y="40" width="3.5" height="14" rx="1.2" fill="url(#barGradD)"/>
-  <rect x="55" y="34" width="3.5" height="20" rx="1.2" fill="url(#barGradD)"/>
-</svg>"""
+APP_LOGO_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><defs><linearGradient id="bgGradD" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#0f172a"/><stop offset="100%" stop-color="#1e3a5f"/></linearGradient><linearGradient id="gemTopD" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#e0f2fe"/><stop offset="55%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#2563eb"/></linearGradient><linearGradient id="gemBotD" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#60a5fa"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient><linearGradient id="barGradD" x1="0%" y1="100%" x2="0%" y2="0%"><stop offset="0%" stop-color="#10b981"/><stop offset="100%" stop-color="#6ee7b7"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bgGradD)" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1.8"/><polygon points="20,14 44,14 54,26 32,52 10,26" fill="url(#gemBotD)"/><polygon points="20,14 44,14 54,26 10,26" fill="url(#gemTopD)"/><polygon points="20,14 32,26 10,26" fill="#bae6fd" fill-opacity="0.45"/><polygon points="44,14 32,26 54,26" fill="#0284c7" fill-opacity="0.45"/><polygon points="23,26 41,26 32,52" fill="#93c5fd" fill-opacity="0.28"/><polyline points="10,26 54,26" stroke="#e0f2fe" stroke-opacity="0.65" stroke-width="1.1"/><polyline points="20,14 23,26 32,52 41,26 44,14" fill="none" stroke="#e0f2fe" stroke-opacity="0.5" stroke-width="1"/><rect x="44" y="45" width="3.5" height="9" rx="1.2" fill="url(#barGradD)"/><rect x="49.5" y="40" width="3.5" height="14" rx="1.2" fill="url(#barGradD)"/><rect x="55" y="34" width="3.5" height="20" rx="1.2" fill="url(#barGradD)"/></svg>"""
 
-APP_LOGO_SVG_LIGHT = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <defs>
-    <linearGradient id="bgGradL" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff"/>
-      <stop offset="100%" stop-color="#eff6ff"/>
-    </linearGradient>
-    <linearGradient id="gemTopL" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#60a5fa"/>
-      <stop offset="55%" stop-color="#2563eb"/>
-      <stop offset="100%" stop-color="#1d4ed8"/>
-    </linearGradient>
-    <linearGradient id="gemBotL" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#3b82f6"/>
-      <stop offset="100%" stop-color="#1e40af"/>
-    </linearGradient>
-    <linearGradient id="barGradL" x1="0%" y1="100%" x2="0%" y2="0%">
-      <stop offset="0%" stop-color="#059669"/>
-      <stop offset="100%" stop-color="#10b981"/>
-    </linearGradient>
-  </defs>
-  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bgGradL)" stroke="#cbd5e1" stroke-width="1.8"/>
-  <polygon points="20,14 44,14 54,26 32,52 10,26" fill="url(#gemBotL)"/>
-  <polygon points="20,14 44,14 54,26 10,26" fill="url(#gemTopL)"/>
-  <polygon points="20,14 32,26 10,26" fill="#bfdbfe" fill-opacity="0.55"/>
-  <polygon points="44,14 32,26 54,26" fill="#1d4ed8" fill-opacity="0.35"/>
-  <polygon points="23,26 41,26 32,52" fill="#93c5fd" fill-opacity="0.30"/>
-  <polyline points="10,26 54,26" stroke="#eff6ff" stroke-opacity="0.85" stroke-width="1.1"/>
-  <polyline points="20,14 23,26 32,52 41,26 44,14" fill="none" stroke="#eff6ff" stroke-opacity="0.65" stroke-width="1"/>
-  <rect x="44" y="45" width="3.5" height="9" rx="1.2" fill="url(#barGradL)"/>
-  <rect x="49.5" y="40" width="3.5" height="14" rx="1.2" fill="url(#barGradL)"/>
-  <rect x="55" y="34" width="3.5" height="20" rx="1.2" fill="url(#barGradL)"/>
-</svg>"""
+APP_LOGO_SVG_LIGHT = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><defs><linearGradient id="bgGradL" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#eff6ff"/></linearGradient><linearGradient id="gemTopL" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#60a5fa"/><stop offset="55%" stop-color="#2563eb"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient><linearGradient id="gemBotL" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#1e40af"/></linearGradient><linearGradient id="barGradL" x1="0%" y1="100%" x2="0%" y2="0%"><stop offset="0%" stop-color="#059669"/><stop offset="100%" stop-color="#10b981"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bgGradL)" stroke="#cbd5e1" stroke-width="1.8"/><polygon points="20,14 44,14 54,26 32,52 10,26" fill="url(#gemBotL)"/><polygon points="20,14 44,14 54,26 10,26" fill="url(#gemTopL)"/><polygon points="20,14 32,26 10,26" fill="#bfdbfe" fill-opacity="0.55"/><polygon points="44,14 32,26 54,26" fill="#1d4ed8" fill-opacity="0.35"/><polygon points="23,26 41,26 32,52" fill="#93c5fd" fill-opacity="0.30"/><polyline points="10,26 54,26" stroke="#eff6ff" stroke-opacity="0.85" stroke-width="1.1"/><polyline points="20,14 23,26 32,52 41,26 44,14" fill="none" stroke="#eff6ff" stroke-opacity="0.65" stroke-width="1"/><rect x="44" y="45" width="3.5" height="9" rx="1.2" fill="url(#barGradL)"/><rect x="49.5" y="40" width="3.5" height="14" rx="1.2" fill="url(#barGradL)"/><rect x="55" y="34" width="3.5" height="20" rx="1.2" fill="url(#barGradL)"/></svg>"""
 
 _PAGE_ICON_URI = "data:image/svg+xml;base64," + base64.b64encode(
     APP_LOGO_SVG.encode("utf-8")
@@ -145,302 +83,109 @@ def _render_theme_switcher(key_suffix: str = "top"):
 
 
 _DARK_VARS = """
-        color-scheme: dark;
-        --background-color: #0b111b;
-        --secondary-background-color: #111927;
-        --text-color: #e6edf3;
-        --primary-color: #2563eb;
-        --gdg-bg-cell: #0f1724;
-        --gdg-bg-cell-medium: #131e30;
-        --gdg-bg-header: #152236;
-        --gdg-bg-header-has-focus: #1d2f4a;
-        --gdg-bg-header-hovered: #1d2f4a;
-        --gdg-text-dark: #e6edf3;
-        --gdg-text-medium: #cbd5e1;
-        --gdg-text-light: #94a3b8;
-        --gdg-text-header: #f1f5f9;
-        --gdg-border-color: #243247;
-        --logo-dark-disp: inline-block;
-        --logo-light-disp: none;
-        --app-bg: #0b111b;
-        --app-sec-bg: #111927;
-        --app-card-bg: #101826;
-        --app-card-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
-        --app-input-bg: #131d2e;
-        --app-txt: #e6edf3;
-        --app-muted: #94a3b8;
-        --app-border: #243247;
-        --app-accent: #38bdf8;
-        --app-btn-bg: #131d2e;
-        --app-btn-txt: #e2e8f0;
-        --app-btn-border: #2a3b52;
-        --app-btn-hover: #1c2b42;
-        --app-btn-pri-bg: #2563eb;
-        --app-btn-pri-txt: #ffffff;
-        --app-btn-pri-border: #2563eb;
-        --app-btn-pri-hover: #1d4ed8;
-        --pill-wrap-bg: rgba(15, 23, 42, 0.85);
-        --nav-border: #243247;
-        --nav-text: #94a3b8;
-        --nav-hover-text: #f8fafc;
-        --nav-hover-bg: rgba(30, 48, 76, 0.65);
-        --nav-hover-border: rgba(56, 189, 248, 0.28);
-        --nav-act-bg: linear-gradient(135deg, #132540 0%, #1c3961 55%, #11223b 100%);
-        --nav-act-text: #f8fafc;
-        --nav-act-border: rgba(56, 189, 248, 0.48);
-        --nav-act-accent: #38bdf8;
-        --nav-act-shadow: 0 3px 12px rgba(0, 0, 0, 0.45), 0 0 10px rgba(56, 189, 248, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-        --nav-act-text-shadow: 0 1px 6px rgba(56, 189, 248, 0.22);
-        --brand-bg: linear-gradient(135deg, #0d1b2e 0%, #163052 50%, #0d1b2e 100%);
-        --brand-border: rgba(56, 189, 248, 0.35);
-        --brand-top-accent: rgba(56, 189, 248, 0.55);
-        --brand-shadow: 0 4px 18px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-        --brand-title: #f0f6fc;
-        --brand-title-shadow: 0 1px 6px rgba(56, 189, 248, 0.18);
-        --brand-sub: #cbd5e1;
-        --brand-pill-bg: rgba(15, 23, 42, 0.78);
-        --brand-pill-border: rgba(56, 189, 248, 0.35);
-        --brand-pill-txt: #bae6fd;
-        --tip-bg: linear-gradient(135deg, rgba(245, 158, 11, 0.24) 0%, rgba(180, 83, 9, 0.16) 100%);
-        --tip-border: rgba(251, 191, 36, 0.90);
-        --tip-shadow: 0 0 14px rgba(245, 158, 11, 0.30), inset 0 1px 0 rgba(254, 240, 138, 0.30);
-        --tip-shadow-bright: 0 0 22px rgba(251, 191, 36, 0.65), inset 0 1px 0 rgba(254, 249, 195, 0.48);
-        --tip-icon-glow: drop-shadow(0 0 6px rgba(251, 191, 36, 0.92));
-        --tip-shine-grad: linear-gradient(105deg, #fde047 0%, #fef08a 38%, #ffffff 50%, #fef08a 62%, #fde047 100%);
-        --scroll-track: #0d1522;
-        --scroll-border: #22324a;
-        --scroll-thumb: #436287;
-        --scroll-thumb-hover: #38bdf8;
-        --slicer-bg: #162438;
-        --slicer-txt: #f1f5f9;
-        --slicer-accent: #38bdf8;
-        --lock-bg: linear-gradient(135deg, #111827 0%, #17253b 55%, #0f172a 100%);
-        --lock-border: rgba(56, 189, 248, 0.38);
-        --lock-shadow: 0 6px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-        --lock-hdr: #f0f6fc;
-        --lock-sub: #94a3b8;
-        --alert-bg: #131e30;
-        --alert-border: #2a3e5c;
-        /* Dark Executive Financial Table Palette */
-        --rpt-outer-bg: #0f1724;
-        --rpt-outer-border: #25364f;
-        --rpt-outer-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
-        --rpt-title-bg: linear-gradient(90deg, #11223a 0%, #1a3356 50%, #11223a 100%);
-        --rpt-title-txt: #f1f5f9;
-        --rpt-title-border: #2b4568;
-        --rpt-grid: #1e2d42;
-        --rpt-grid-strong: #324a6b;
-        --rpt-txt: #e2e8f0;
-        --rpt-row-odd: #0f1724;
-        --rpt-row-even: #131e30;
-        --rpt-row-hover: #1d2f4a;
-        --rpt-th-bg: #152236;
-        --rpt-th-txt: #cbd5e1;
-        --rpt-sticky-bg: #142033;
-        --rpt-sticky-even-bg: #18263c;
-        --rpt-sticky-txt: #f8fafc;
-        --rpt-sticky-hdr-bg: #182c47;
-        --rpt-sticky-hdr-txt: #e0f2fe;
-        --rpt-sticky-shadow: rgba(0, 0, 0, 0.48);
-        --rpt-corner-bg: #16375e;
-        --rpt-corner-grad: linear-gradient(135deg, #1d4675 0%, #143257 60%, #102847 100%);
-        --rpt-corner-txt: #f0f9ff;
-        --rpt-corner-border: #38bdf8;
-        --rpt-gt-col-bg: #16253b;
-        --h-plus-bg: #102642;
-        --h-plus-txt: #93c5fd;
-        --h-plus-top: #38bdf8;
-        --h-plus2-bg: #132d4d;
-        --h-plus2-txt: #bfdbfe;
-        --h-minus-bg: #2e1621;
-        --h-minus-txt: #fda4af;
-        --h-minus-top: #f43f5e;
-        --h-minus2-bg: #381b28;
-        --h-minus2-txt: #fecdd3;
-        --h-neu-bg: #182336;
-        --h-neu-txt: #e2e8f0;
-        --h-neu-top: #64748b;
-        --h-neu2-bg: #1e2c42;
-        --h-neu2-txt: #cbd5e1;
-        --h-curr-bg: #0f2b22;
-        --h-curr-txt: #6ee7b7;
-        --h-curr-top: #10b981;
-        --h-curr2-bg: #13362a;
-        --h-curr2-txt: #a7f3d0;
-        --c-plus-bg: rgba(56, 189, 248, 0.035);
-        --c-minus-bg: rgba(244, 63, 94, 0.04);
-        --c-curr-bg: rgba(16, 185, 129, 0.045);
-        --c-plus-txt: #8cc4f8;
-        --c-minus-txt: #f5959e;
-        --c-curr-txt: #6ee7b7;
-        --c-profit-txt: #4ade80;
-        --c-neu-txt: #e2e8f0;
-        --gt-bg: #193252;
-        --gt-txt: #ffffff;
-        --gt-border: #38bdf8;
-        --gt-first-bg: #1e3d66;
-        --gt-first-txt: #ffffff;
-        --gt-plus-txt: #bae6fd;
-        --gt-minus-txt: #fecdd3;
-        --gt-curr-txt: #a7f3d0;
-        --gt-profit-txt: #6ee7b7;
-        --gt-neu-txt: #ffffff;
-        --log-hdr: #93c5fd;
-        --log-border: #25364f;
-        --log-txt: #cbd5e1;
-        --log-strong: #f8fafc;
+    color-scheme: dark; --background-color: #0b111b; --secondary-background-color: #111927;
+    --text-color: #e6edf3; --primary-color: #2563eb; --gdg-bg-cell: #0f1724;
+    --gdg-bg-cell-medium: #131e30; --gdg-bg-header: #152236; --gdg-bg-header-has-focus: #1d2f4a;
+    --gdg-bg-header-hovered: #1d2f4a; --gdg-text-dark: #e6edf3; --gdg-text-medium: #cbd5e1;
+    --gdg-text-light: #94a3b8; --gdg-text-header: #f1f5f9; --gdg-border-color: #243247;
+    --logo-dark-disp: inline-block; --logo-light-disp: none; --app-bg: #0b111b;
+    --app-sec-bg: #111927; --app-card-bg: #101826; --app-card-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+    --app-input-bg: #131d2e; --app-txt: #e6edf3; --app-muted: #94a3b8;
+    --app-border: #243247; --app-accent: #38bdf8; --app-btn-bg: #131d2e;
+    --app-btn-txt: #e2e8f0; --app-btn-border: #2a3b52; --app-btn-hover: #1c2b42;
+    --app-btn-pri-bg: #2563eb; --app-btn-pri-txt: #ffffff; --app-btn-pri-border: #2563eb;
+    --app-btn-pri-hover: #1d4ed8; --pill-wrap-bg: rgba(15, 23, 42, 0.85); --nav-border: #243247;
+    --nav-text: #94a3b8; --nav-hover-text: #f8fafc; --nav-hover-bg: rgba(30, 48, 76, 0.65);
+    --nav-hover-border: rgba(56, 189, 248, 0.28); --nav-act-bg: linear-gradient(135deg, #132540 0%, #1c3961 55%, #11223b 100%); --nav-act-text: #f8fafc;
+    --nav-act-border: rgba(56, 189, 248, 0.48); --nav-act-accent: #38bdf8; --nav-act-shadow: 0 3px 12px rgba(0, 0, 0, 0.45), 0 0 10px rgba(56, 189, 248, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    --nav-act-text-shadow: 0 1px 6px rgba(56, 189, 248, 0.22); --brand-bg: linear-gradient(135deg, #0d1b2e 0%, #163052 50%, #0d1b2e 100%); --brand-border: rgba(56, 189, 248, 0.35);
+    --brand-top-accent: rgba(56, 189, 248, 0.55); --brand-shadow: 0 4px 18px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08); --brand-title: #f0f6fc;
+    --brand-title-shadow: 0 1px 6px rgba(56, 189, 248, 0.18); --brand-sub: #cbd5e1; --brand-pill-bg: rgba(15, 23, 42, 0.78);
+    --brand-pill-border: rgba(56, 189, 248, 0.35); --brand-pill-txt: #bae6fd; --tip-bg: linear-gradient(135deg, rgba(245, 158, 11, 0.24) 0%, rgba(180, 83, 9, 0.16) 100%);
+    --tip-border: rgba(251, 191, 36, 0.90); --tip-shadow: 0 0 14px rgba(245, 158, 11, 0.30), inset 0 1px 0 rgba(254, 240, 138, 0.30); --tip-shadow-bright: 0 0 22px rgba(251, 191, 36, 0.65), inset 0 1px 0 rgba(254, 249, 195, 0.48);
+    --tip-icon-glow: drop-shadow(0 0 6px rgba(251, 191, 36, 0.92)); --tip-shine-grad: linear-gradient(105deg, #fde047 0%, #fef08a 38%, #ffffff 50%, #fef08a 62%, #fde047 100%); --scroll-track: #0d1522;
+    --scroll-border: #22324a; --scroll-thumb: #436287; --scroll-thumb-hover: #38bdf8;
+    --slicer-bg: #162438; --slicer-txt: #f1f5f9; --slicer-accent: #38bdf8;
+    --lock-bg: linear-gradient(135deg, #111827 0%, #17253b 55%, #0f172a 100%); --lock-border: rgba(56, 189, 248, 0.38); --lock-shadow: 0 6px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    --lock-hdr: #f0f6fc; --lock-sub: #94a3b8; --alert-bg: #131e30;
+    --alert-border: #2a3e5c; --rpt-outer-bg: #0f1724; --rpt-outer-border: #25364f;
+    --rpt-outer-shadow: 0 4px 18px rgba(0, 0, 0, 0.45); --rpt-title-bg: linear-gradient(90deg, #11223a 0%, #1a3356 50%, #11223a 100%); --rpt-title-txt: #f1f5f9;
+    --rpt-title-border: #2b4568; --rpt-grid: #1e2d42; --rpt-grid-strong: #324a6b;
+    --rpt-txt: #e2e8f0; --rpt-row-odd: #0f1724; --rpt-row-even: #131e30;
+    --rpt-row-hover: #1d2f4a; --rpt-th-bg: #152236; --rpt-th-txt: #cbd5e1;
+    --rpt-sticky-bg: #142033; --rpt-sticky-even-bg: #18263c; --rpt-sticky-txt: #f8fafc;
+    --rpt-sticky-hdr-bg: #182c47; --rpt-sticky-hdr-txt: #e0f2fe; --rpt-sticky-shadow: rgba(0, 0, 0, 0.48);
+    --rpt-corner-bg: #16375e; --rpt-corner-grad: linear-gradient(135deg, #1d4675 0%, #143257 60%, #102847 100%); --rpt-corner-txt: #f0f9ff;
+    --rpt-corner-border: #38bdf8; --rpt-gt-col-bg: #16253b; --h-plus-bg: #102642;
+    --h-plus-txt: #93c5fd; --h-plus-top: #38bdf8; --h-plus2-bg: #132d4d;
+    --h-plus2-txt: #bfdbfe; --h-minus-bg: #2e1621; --h-minus-txt: #fda4af;
+    --h-minus-top: #f43f5e; --h-minus2-bg: #381b28; --h-minus2-txt: #fecdd3;
+    --h-neu-bg: #182336; --h-neu-txt: #e2e8f0; --h-neu-top: #64748b;
+    --h-neu2-bg: #1e2c42; --h-neu2-txt: #cbd5e1; --h-curr-bg: #0f2b22;
+    --h-curr-txt: #6ee7b7; --h-curr-top: #10b981; --h-curr2-bg: #13362a;
+    --h-curr2-txt: #a7f3d0; --c-plus-bg: rgba(56, 189, 248, 0.035); --c-minus-bg: rgba(244, 63, 94, 0.04);
+    --c-curr-bg: rgba(16, 185, 129, 0.045); --c-plus-txt: #8cc4f8; --c-minus-txt: #f5959e;
+    --c-curr-txt: #6ee7b7; --c-profit-txt: #4ade80; --c-neu-txt: #e2e8f0;
+    --gt-bg: #193252; --gt-txt: #ffffff; --gt-border: #38bdf8;
+    --gt-first-bg: #1e3d66; --gt-first-txt: #ffffff; --gt-plus-txt: #bae6fd;
+    --gt-minus-txt: #fecdd3; --gt-curr-txt: #a7f3d0; --gt-profit-txt: #6ee7b7;
+    --gt-neu-txt: #ffffff; --log-hdr: #93c5fd; --log-border: #25364f;
+    --log-txt: #cbd5e1; --log-strong: #f8fafc;
 """
 
 _LIGHT_VARS = """
-        color-scheme: light;
-        --background-color: #f6f8fb;
-        --secondary-background-color: #ffffff;
-        --text-color: #111827;
-        --primary-color: #2563eb;
-        --gdg-bg-cell: #ffffff;
-        --gdg-bg-cell-medium: #f9fafb;
-        --gdg-bg-header: #f3f4f6;
-        --gdg-bg-header-has-focus: #e5e7eb;
-        --gdg-bg-header-hovered: #e5e7eb;
-        --gdg-text-dark: #111827;
-        --gdg-text-medium: #374151;
-        --gdg-text-light: #6b7280;
-        --gdg-text-header: #111827;
-        --gdg-border-color: #e5e7eb;
-        --logo-dark-disp: none;
-        --logo-light-disp: inline-block;
-        /* Clean White Executive BI Dashboard Theme (Pure White Cards, Crisp Black Text, Sharp Blue/Coral/Emerald Accents) */
-        --app-bg: #f6f8fb;
-        --app-sec-bg: #ffffff;
-        --app-card-bg: #ffffff;
-        --app-card-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
-        --app-input-bg: #ffffff;
-        --app-txt: #111827;
-        --app-muted: #4b5563;
-        --app-border: #e5e7eb;
-        --app-accent: #2563eb;
-        --app-btn-bg: #ffffff;
-        --app-btn-txt: #111827;
-        --app-btn-border: #d1d5db;
-        --app-btn-hover: #f3f4f6;
-        --app-btn-pri-bg: #eff6ff;
-        --app-btn-pri-txt: #1d4ed8;
-        --app-btn-pri-border: #2563eb;
-        --app-btn-pri-hover: #dbeafe;
-        --pill-wrap-bg: #ffffff;
-        --nav-border: #e5e7eb;
-        --nav-text: #374151;
-        --nav-hover-text: #111827;
-        --nav-hover-bg: #f3f4f6;
-        --nav-hover-border: #d1d5db;
-        --nav-act-bg: #ffffff;
-        --nav-act-text: #111827;
-        --nav-act-border: #d1d5db;
-        --nav-act-accent: #2563eb;
-        --nav-act-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
-        --nav-act-text-shadow: none;
-        --brand-bg: #ffffff;
-        --brand-border: #e5e7eb;
-        --brand-top-accent: #2563eb;
-        --brand-shadow: 0 1px 5px rgba(15, 23, 42, 0.06);
-        --brand-title: #111827;
-        --brand-title-shadow: none;
-        --brand-sub: #4b5563;
-        --brand-pill-bg: #f8fafc;
-        --brand-pill-border: #cbd5e1;
-        --brand-pill-txt: #111827;
-        --tip-bg: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
-        --tip-border: #d97706;
-        --tip-shadow: 0 2px 10px rgba(217, 119, 6, 0.26);
-        --tip-shadow-bright: 0 0 18px rgba(217, 119, 6, 0.55);
-        --tip-icon-glow: drop-shadow(0 0 4px rgba(217, 119, 6, 0.55));
-        --tip-shine-grad: linear-gradient(105deg, #000000 0%, #0f172a 38%, #1d4ed8 47%, #2563eb 50%, #1d4ed8 53%, #0f172a 62%, #000000 100%);
-        --scroll-track: #f3f4f6;
-        --scroll-border: #e5e7eb;
-        --scroll-thumb: #9ca3af;
-        --scroll-thumb-hover: #374151;
-        --slicer-bg: #ffffff;
-        --slicer-txt: #111827;
-        --slicer-accent: #2563eb;
-        --lock-bg: #ffffff;
-        --lock-border: #e5e7eb;
-        --lock-shadow: 0 4px 16px rgba(15, 23, 42, 0.07);
-        --lock-hdr: #111827;
-        --lock-sub: #4b5563;
-        --alert-bg: #ffffff;
-        --alert-border: #e5e7eb;
-        /* Pure White Card Tables + Crisp Red/Blue/Slate Accent Top Lines */
-        --rpt-outer-bg: #ffffff;
-        --rpt-outer-border: #e2e8f0;
-        --rpt-outer-shadow: 0 1px 6px rgba(15, 23, 42, 0.06);
-        --rpt-title-bg: #ffffff;
-        --rpt-title-txt: #111827;
-        --rpt-title-border: #e5e7eb;
-        --rpt-grid: #e5e7eb;
-        --rpt-grid-strong: #cbd5e1;
-        --rpt-txt: #111827;
-        --rpt-row-odd: #ffffff;
-        --rpt-row-even: #f9fafb;
-        --rpt-row-hover: #eff6ff;
-        --rpt-th-bg: #ffffff;
-        --rpt-th-txt: #111827;
-        --rpt-sticky-bg: #ffffff;
-        --rpt-sticky-even-bg: #f9fafb;
-        --rpt-sticky-txt: #111827;
-        --rpt-sticky-hdr-bg: #f8fafc;
-        --rpt-sticky-hdr-txt: #111827;
-        --rpt-sticky-shadow: rgba(15, 23, 42, 0.07);
-        --rpt-corner-bg: #ffffff;
-        --rpt-corner-grad: #ffffff;
-        --rpt-corner-txt: #111827;
-        --rpt-corner-border: #cbd5e1;
-        --rpt-gt-col-bg: #f8fafc;
-        --h-plus-bg: #ffffff;
-        --h-plus-txt: #1e40af;
-        --h-plus-top: #2563eb;
-        --h-plus2-bg: #f8fafc;
-        --h-plus2-txt: #111827;
-        --h-minus-bg: #ffffff;
-        --h-minus-txt: #b91c1c;
-        --h-minus-top: #dc2626;
-        --h-minus2-bg: #f8fafc;
-        --h-minus2-txt: #111827;
-        --h-neu-bg: #ffffff;
-        --h-neu-txt: #111827;
-        --h-neu-top: #64748b;
-        --h-neu2-bg: #f8fafc;
-        --h-neu2-txt: #111827;
-        --h-curr-bg: #ffffff;
-        --h-curr-txt: #047857;
-        --h-curr-top: #10b981;
-        --h-curr2-bg: #f8fafc;
-        --h-curr2-txt: #111827;
-        --c-plus-bg: transparent;
-        --c-minus-bg: transparent;
-        --c-curr-bg: transparent;
-        --c-plus-txt: #1d4ed8;
-        --c-minus-txt: #dc2626;
-        --c-curr-txt: #047857;
-        --c-profit-txt: #15803d;
-        --c-neu-txt: #111827;
-        --gt-bg: #f3f4f6;
-        --gt-txt: #111827;
-        --gt-border: #111827;
-        --gt-first-bg: #e5e7eb;
-        --gt-first-txt: #111827;
-        --gt-plus-txt: #1e3a8a;
-        --gt-minus-txt: #991b1b;
-        --gt-curr-txt: #065f46;
-        --gt-profit-txt: #14532d;
-        --gt-neu-txt: #111827;
-        --log-hdr: #111827;
-        --log-border: #e5e7eb;
-        --log-txt: #1f2937;
-        --log-strong: #111827;
+    color-scheme: light; --background-color: #f6f8fb; --secondary-background-color: #ffffff;
+    --text-color: #111827; --primary-color: #2563eb; --gdg-bg-cell: #ffffff;
+    --gdg-bg-cell-medium: #f9fafb; --gdg-bg-header: #f3f4f6; --gdg-bg-header-has-focus: #e5e7eb;
+    --gdg-bg-header-hovered: #e5e7eb; --gdg-text-dark: #111827; --gdg-text-medium: #374151;
+    --gdg-text-light: #6b7280; --gdg-text-header: #111827; --gdg-border-color: #e5e7eb;
+    --logo-dark-disp: none; --logo-light-disp: inline-block; --app-bg: #f6f8fb;
+    --app-sec-bg: #ffffff; --app-card-bg: #ffffff; --app-card-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+    --app-input-bg: #ffffff; --app-txt: #111827; --app-muted: #4b5563;
+    --app-border: #e5e7eb; --app-accent: #2563eb; --app-btn-bg: #ffffff;
+    --app-btn-txt: #111827; --app-btn-border: #d1d5db; --app-btn-hover: #f3f4f6;
+    --app-btn-pri-bg: #eff6ff; --app-btn-pri-txt: #1d4ed8; --app-btn-pri-border: #2563eb;
+    --app-btn-pri-hover: #dbeafe; --pill-wrap-bg: #ffffff; --nav-border: #e5e7eb;
+    --nav-text: #374151; --nav-hover-text: #111827; --nav-hover-bg: #f3f4f6;
+    --nav-hover-border: #d1d5db; --nav-act-bg: #ffffff; --nav-act-text: #111827;
+    --nav-act-border: #d1d5db; --nav-act-accent: #2563eb; --nav-act-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+    --nav-act-text-shadow: none; --brand-bg: #ffffff; --brand-border: #e5e7eb;
+    --brand-top-accent: #2563eb; --brand-shadow: 0 1px 5px rgba(15, 23, 42, 0.06); --brand-title: #111827;
+    --brand-title-shadow: none; --brand-sub: #4b5563; --brand-pill-bg: #f8fafc;
+    --brand-pill-border: #cbd5e1; --brand-pill-txt: #111827; --tip-bg: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+    --tip-border: #d97706; --tip-shadow: 0 2px 10px rgba(217, 119, 6, 0.26); --tip-shadow-bright: 0 0 18px rgba(217, 119, 6, 0.55);
+    --tip-icon-glow: drop-shadow(0 0 4px rgba(217, 119, 6, 0.55)); --tip-shine-grad: linear-gradient(105deg, #000000 0%, #0f172a 38%, #1d4ed8 47%, #2563eb 50%, #1d4ed8 53%, #0f172a 62%, #000000 100%); --scroll-track: #f3f4f6;
+    --scroll-border: #e5e7eb; --scroll-thumb: #9ca3af; --scroll-thumb-hover: #374151;
+    --slicer-bg: #ffffff; --slicer-txt: #111827; --slicer-accent: #2563eb;
+    --lock-bg: #ffffff; --lock-border: #e5e7eb; --lock-shadow: 0 4px 16px rgba(15, 23, 42, 0.07);
+    --lock-hdr: #111827; --lock-sub: #4b5563; --alert-bg: #ffffff;
+    --alert-border: #e5e7eb; --rpt-outer-bg: #ffffff; --rpt-outer-border: #e2e8f0;
+    --rpt-outer-shadow: 0 1px 6px rgba(15, 23, 42, 0.06); --rpt-title-bg: #ffffff; --rpt-title-txt: #111827;
+    --rpt-title-border: #e5e7eb; --rpt-grid: #e5e7eb; --rpt-grid-strong: #cbd5e1;
+    --rpt-txt: #111827; --rpt-row-odd: #ffffff; --rpt-row-even: #f9fafb;
+    --rpt-row-hover: #eff6ff; --rpt-th-bg: #ffffff; --rpt-th-txt: #111827;
+    --rpt-sticky-bg: #ffffff; --rpt-sticky-even-bg: #f9fafb; --rpt-sticky-txt: #111827;
+    --rpt-sticky-hdr-bg: #f8fafc; --rpt-sticky-hdr-txt: #111827; --rpt-sticky-shadow: rgba(15, 23, 42, 0.07);
+    --rpt-corner-bg: #ffffff; --rpt-corner-grad: #ffffff; --rpt-corner-txt: #111827;
+    --rpt-corner-border: #cbd5e1; --rpt-gt-col-bg: #f8fafc; --h-plus-bg: #ffffff;
+    --h-plus-txt: #1e40af; --h-plus-top: #2563eb; --h-plus2-bg: #f8fafc;
+    --h-plus2-txt: #111827; --h-minus-bg: #ffffff; --h-minus-txt: #b91c1c;
+    --h-minus-top: #dc2626; --h-minus2-bg: #f8fafc; --h-minus2-txt: #111827;
+    --h-neu-bg: #ffffff; --h-neu-txt: #111827; --h-neu-top: #64748b;
+    --h-neu2-bg: #f8fafc; --h-neu2-txt: #111827; --h-curr-bg: #ffffff;
+    --h-curr-txt: #047857; --h-curr-top: #10b981; --h-curr2-bg: #f8fafc;
+    --h-curr2-txt: #111827; --c-plus-bg: transparent; --c-minus-bg: transparent;
+    --c-curr-bg: transparent; --c-plus-txt: #1d4ed8; --c-minus-txt: #dc2626;
+    --c-curr-txt: #047857; --c-profit-txt: #15803d; --c-neu-txt: #111827;
+    --gt-bg: #f3f4f6; --gt-txt: #111827; --gt-border: #111827;
+    --gt-first-bg: #e5e7eb; --gt-first-txt: #111827; --gt-plus-txt: #1e3a8a;
+    --gt-minus-txt: #991b1b; --gt-curr-txt: #065f46; --gt-profit-txt: #14532d;
+    --gt-neu-txt: #111827; --log-hdr: #111827; --log-border: #e5e7eb;
+    --log-txt: #1f2937; --log-strong: #111827;
 """
 
 _BASE_APP_CSS = """
-/* Global Century Gothic Font Across Entire App (Icons Safe) */
+    /* Global Century Gothic Font Across Entire App (Icons Safe) */
     :root, html, body, .stApp,
     div[data-testid="stAppViewContainer"], div[data-testid="stSidebar"],
     div[data-testid="stHeader"], div[data-testid="stMarkdownContainer"],
@@ -452,44 +197,24 @@ _BASE_APP_CSS = """
     .stApp p, .stApp label, .stApp button, .stApp input, .stApp textarea,
     .stApp select, .stApp th, .stApp td, .stApp li,
     [data-baseweb="select"], [data-baseweb="input"], [data-baseweb="popover"],
-    [data-baseweb="menu"], [data-baseweb="tooltip"] {
-        font-family: 'Century Gothic', 'Questrial', 'AppleGothic', sans-serif !important;
-        --font: 'Century Gothic', 'Questrial', 'AppleGothic', sans-serif;
-        --gdg-font-family: 'Century Gothic', 'Questrial', 'AppleGothic', sans-serif;
-    }
+    [data-baseweb="menu"], [data-baseweb="tooltip"] { font-family: 'Century Gothic', 'Questrial', 'AppleGothic', sans-serif !important; --font: 'Century Gothic', 'Questrial', 'AppleGothic', sans-serif; --gdg-font-family: 'Century Gothic', 'Questrial', 'AppleGothic', sans-serif; }
     span[data-testid="stIconMaterial"],
     .material-symbols-rounded,
-    .material-icons {
-        font-family: 'Material Symbols Rounded', 'Material Icons' !important;
-    }
-
+    .material-icons { font-family: 'Material Symbols Rounded', 'Material Icons' !important; }
     /* Full-App Native Canvas, Sidebar, Header, Cards, Metrics, Inputs & Grids Theme Sync */
     html, body, .stApp,
     div[data-testid="stAppViewContainer"],
     div[data-testid="stAppViewBlockContainer"],
-    section[data-testid="stMain"] {
-        background-color: var(--app-bg) !important;
-        color: var(--app-txt) !important;
-    }
+    section[data-testid="stMain"] { background-color: var(--app-bg) !important; color: var(--app-txt) !important; }
     section[data-testid="stSidebar"],
     section[data-testid="stSidebar"] > div,
-    section[data-testid="stSidebar"] div[data-testid="stSidebarContent"] {
-        background-color: var(--app-sec-bg) !important;
-        color: var(--app-txt) !important;
-        border-right: 1px solid var(--app-border) !important;
-    }
-    header[data-testid="stHeader"] {
-        height: 2.9rem !important;
-        background-color: var(--app-bg) !important;
-        color: var(--app-txt) !important;
-    }
+    section[data-testid="stSidebar"] div[data-testid="stSidebarContent"] { background-color: var(--app-sec-bg) !important; color: var(--app-txt) !important; border-right: 1px solid var(--app-border) !important; }
+    header[data-testid="stHeader"] { height: 2.9rem !important; background-color: var(--app-bg) !important; color: var(--app-txt) !important; }
     header[data-testid="stHeader"] button,
     header[data-testid="stHeader"] span,
     header[data-testid="stHeader"] svg,
     div[data-testid="collapsedControl"] button,
-    div[data-testid="stSidebarCollapsedControl"] button {
-        color: var(--app-txt) !important;
-    }
+    div[data-testid="stSidebarCollapsedControl"] button { color: var(--app-txt) !important; }
     .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6,
     div[data-testid="stMetricValue"],
     div[data-testid="stMetricValue"] > div,
@@ -503,68 +228,31 @@ _BASE_APP_CSS = """
     section[data-testid="stSidebar"] code,
     div[class*="st-key-scroll-body-"] div[data-testid="stMarkdownContainer"] p,
     div[class*="st-key-scroll-body-"] div[data-testid="stMarkdownContainer"] strong,
-    div[class*="st-key-scroll-body-"] div[data-testid="stMarkdownContainer"] li {
-        color: var(--app-txt) !important;
-    }
+    div[class*="st-key-scroll-body-"] div[data-testid="stMarkdownContainer"] li { color: var(--app-txt) !important; }
     div[data-testid="stMetricLabel"] p,
     div[data-testid="stCaptionContainer"] p,
-    div[data-testid="stCaptionContainer"] {
-        color: var(--app-muted) !important;
-    }
-    .stApp code {
-        background-color: var(--scroll-track) !important;
-        color: var(--app-txt) !important;
-        border: 1px solid var(--app-border);
-        border-radius: 4px;
-        padding: 1px 5px;
-    }
-
+    div[data-testid="stCaptionContainer"] { color: var(--app-muted) !important; }
+    .stApp code { background-color: var(--scroll-track) !important; color: var(--app-txt) !important; border: 1px solid var(--app-border); border-radius: 4px; padding: 1px 5px; }
     /* Elevated Crisp White/Dark KPI Metric Cards & Bordered Containers */
-    div[data-testid="stMetric"] {
-        background-color: var(--app-card-bg) !important;
-        border: 1px solid var(--app-border) !important;
-        border-radius: 10px !important;
-        padding: 12px 16px !important;
-        box-shadow: var(--app-card-shadow) !important;
-    }
+    div[data-testid="stMetric"] { background-color: var(--app-card-bg) !important; border: 1px solid var(--app-border) !important; border-radius: 10px !important; padding: 12px 16px !important; box-shadow: var(--app-card-shadow) !important; }
     div[class*="st-key-scroll-body-"] div[data-testid="stVerticalBlockBorderWrapper"],
     div[class*="st-key-slicer-card-"],
     div[class*="st-key-weight-card-"],
     div[data-testid="stExpander"],
-    div[data-testid="stExpander"] > details {
-        background-color: var(--app-card-bg) !important;
-        border-color: var(--app-border) !important;
-        border-radius: 10px !important;
-        box-shadow: var(--app-card-shadow) !important;
-    }
+    div[data-testid="stExpander"] > details { background-color: var(--app-card-bg) !important; border-color: var(--app-border) !important; border-radius: 10px !important; box-shadow: var(--app-card-shadow) !important; }
     div[data-testid="stExpander"] summary,
     div[data-testid="stExpander"] summary p,
-    div[data-testid="stExpander"] summary svg {
-        color: var(--app-txt) !important;
-        fill: var(--app-txt) !important;
-    }
+    div[data-testid="stExpander"] summary svg { color: var(--app-txt) !important; fill: var(--app-txt) !important; }
     div[data-testid="stAlert"],
-    div[data-testid="stAlert"] > div {
-        background-color: var(--alert-bg) !important;
-        border: 1px solid var(--alert-border) !important;
-        border-radius: 8px !important;
-        color: var(--app-txt) !important;
-    }
+    div[data-testid="stAlert"] > div { background-color: var(--alert-bg) !important; border: 1px solid var(--alert-border) !important; border-radius: 8px !important; color: var(--app-txt) !important; }
     div[data-testid="stAlert"] p,
-    div[data-testid="stAlert"] code {
-        color: var(--app-txt) !important;
-    }
-
+    div[data-testid="stAlert"] code { color: var(--app-txt) !important; }
     /* Inputs, Number Inputs, Selectboxes, File Uploaders & Dropdown Menus */
     div[data-baseweb="input"],
     div[data-baseweb="base-input"],
     div[data-baseweb="select"] > div,
     div[data-testid="stFileUploader"] section,
-    div[data-testid="stFileUploaderDropzone"] {
-        background-color: var(--app-input-bg) !important;
-        border-color: var(--app-border) !important;
-        color: var(--app-txt) !important;
-    }
+    div[data-testid="stFileUploaderDropzone"] { background-color: var(--app-input-bg) !important; border-color: var(--app-border) !important; color: var(--app-txt) !important; }
     div[data-baseweb="input"] input,
     div[data-baseweb="select"] input,
     div[data-baseweb="select"] span,
@@ -572,366 +260,101 @@ _BASE_APP_CSS = """
     div[data-testid="stFileUploader"] section small,
     div[data-testid="stFileUploader"] section span,
     div[data-testid="stFileUploader"] section div,
-    div[data-testid="stFileUploaderFileName"] {
-        color: var(--app-txt) !important;
-        -webkit-text-fill-color: var(--app-txt) !important;
-    }
-    div[data-baseweb="input"] input::placeholder {
-        color: var(--app-muted) !important;
-        -webkit-text-fill-color: var(--app-muted) !important;
-    }
+    div[data-testid="stFileUploaderFileName"] { color: var(--app-txt) !important; -webkit-text-fill-color: var(--app-txt) !important; }
+    div[data-baseweb="input"] input::placeholder { color: var(--app-muted) !important; -webkit-text-fill-color: var(--app-muted) !important; }
     div[data-testid="stFileUploader"] button,
     div[data-testid="stFileUploaderDropzone"] button,
     button[data-testid="stNumberInputStepDown"],
-    button[data-testid="stNumberInputStepUp"] {
-        background-color: var(--app-btn-bg) !important;
-        color: var(--app-btn-txt) !important;
-        border: 1px solid var(--app-btn-border) !important;
-    }
+    button[data-testid="stNumberInputStepUp"] { background-color: var(--app-btn-bg) !important; color: var(--app-btn-txt) !important; border: 1px solid var(--app-btn-border) !important; }
     div[data-testid="stFileUploader"] svg,
-    div[data-baseweb="select"] svg {
-        fill: var(--app-muted) !important;
-        color: var(--app-muted) !important;
-    }
+    div[data-baseweb="select"] svg { fill: var(--app-muted) !important; color: var(--app-muted) !important; }
     [data-baseweb="popover"],
     [data-baseweb="popover"] > div,
     [data-baseweb="menu"],
-    [role="listbox"] {
-        background-color: var(--app-card-bg) !important;
-        border: 1px solid var(--app-border) !important;
-        color: var(--app-txt) !important;
-    }
-    [role="option"] {
-        background-color: var(--app-card-bg) !important;
-        color: var(--app-txt) !important;
-    }
+    [role="listbox"] { background-color: var(--app-card-bg) !important; border: 1px solid var(--app-border) !important; color: var(--app-txt) !important; }
+    [role="option"] { background-color: var(--app-card-bg) !important; color: var(--app-txt) !important; }
     [role="option"]:hover,
-    [role="option"][aria-selected="true"] {
-        background-color: var(--app-btn-hover) !important;
-        color: var(--app-txt) !important;
-    }
-    hr {
-        border-color: var(--app-border) !important;
-    }
-
+    [role="option"][aria-selected="true"] { background-color: var(--app-btn-hover) !important; color: var(--app-txt) !important; }
+    hr { border-color: var(--app-border) !important; }
     /* Native Secondary & Primary Buttons Inside Body & Sidebar */
     div[class*="st-key-scroll-body-"] button[kind="secondary"],
     div[class*="st-key-scroll-body-"] button[data-testid="stBaseButton-secondary"],
     section[data-testid="stSidebar"] button[kind="secondary"],
-    section[data-testid="stSidebar"] button[data-testid="stBaseButton-secondary"] {
-        background-color: var(--app-btn-bg) !important;
-        color: var(--app-btn-txt) !important;
-        border: 1px solid var(--app-btn-border) !important;
-    }
+    section[data-testid="stSidebar"] button[data-testid="stBaseButton-secondary"] { background-color: var(--app-btn-bg) !important; color: var(--app-btn-txt) !important; border: 1px solid var(--app-btn-border) !important; }
     div[class*="st-key-scroll-body-"] button[kind="secondary"] p,
     div[class*="st-key-scroll-body-"] button[data-testid="stBaseButton-secondary"] p,
     section[data-testid="stSidebar"] button[kind="secondary"] p,
-    section[data-testid="stSidebar"] button[data-testid="stBaseButton-secondary"] p {
-        color: var(--app-btn-txt) !important;
-    }
+    section[data-testid="stSidebar"] button[data-testid="stBaseButton-secondary"] p { color: var(--app-btn-txt) !important; }
     div[class*="st-key-scroll-body-"] button[kind="secondary"]:hover,
     div[class*="st-key-scroll-body-"] button[data-testid="stBaseButton-secondary"]:hover,
     section[data-testid="stSidebar"] button[kind="secondary"]:hover,
-    section[data-testid="stSidebar"] button[data-testid="stBaseButton-secondary"]:hover {
-        background-color: var(--app-btn-hover) !important;
-        border-color: var(--app-accent) !important;
-    }
+    section[data-testid="stSidebar"] button[data-testid="stBaseButton-secondary"]:hover { background-color: var(--app-btn-hover) !important; border-color: var(--app-accent) !important; }
     div[class*="st-key-scroll-body-"] button[kind="primary"],
     div[class*="st-key-scroll-body-"] button[data-testid="stBaseButton-primary"],
     section[data-testid="stSidebar"] button[kind="primary"],
-    section[data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] {
-        background-color: var(--app-btn-pri-bg) !important;
-        color: var(--app-btn-pri-txt) !important;
-        border: 1px solid var(--app-btn-pri-border) !important;
-    }
+    section[data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] { background-color: var(--app-btn-pri-bg) !important; color: var(--app-btn-pri-txt) !important; border: 1px solid var(--app-btn-pri-border) !important; }
     div[class*="st-key-scroll-body-"] button[kind="primary"] p,
     div[class*="st-key-scroll-body-"] button[data-testid="stBaseButton-primary"] p,
     section[data-testid="stSidebar"] button[kind="primary"] p,
-    section[data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] p {
-        color: var(--app-btn-pri-txt) !important;
-    }
+    section[data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] p { color: var(--app-btn-pri-txt) !important; }
     div[class*="st-key-scroll-body-"] button[kind="primary"]:hover,
-    div[class*="st-key-scroll-body-"] button[data-testid="stBaseButton-primary"]:hover {
-        background-color: var(--app-btn-pri-hover) !important;
-    }
-
-    .block-container, div[data-testid="stMainBlockContainer"] {
-        padding: 3.6rem 1.5rem 0 1.5rem !important;
-        max-width: 100% !important;
-        width: 100% !important;
-        box-sizing: border-box !important;
-    }
+    div[class*="st-key-scroll-body-"] button[data-testid="stBaseButton-primary"]:hover { background-color: var(--app-btn-pri-hover) !important; }
+    .block-container, div[data-testid="stMainBlockContainer"] { padding: 3.6rem 1.5rem 0 1.5rem !important; max-width: 100% !important; width: 100% !important; box-sizing: border-box !important; }
     section[data-testid="stMain"] { overflow-y: hidden !important; }
     div[data-testid="stMetricValue"] { font-size: 1.4rem; }
-
     /* Brand Header Bar (Pure White Card w/ Top Accent in Light; Navy Glass in Dark) */
-    .app-brand-bar {
-        position: relative;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 100%;
-        box-sizing: border-box;
-        padding: 10px 18px;
-        margin-bottom: 8px;
-        background: var(--brand-bg);
-        border: 1px solid var(--brand-border);
-        border-top: 3px solid var(--brand-top-accent);
-        border-radius: 10px;
-        box-shadow: var(--brand-shadow);
-    }
+    .app-brand-bar { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; box-sizing: border-box; padding: 10px 18px; margin-bottom: 8px; background: var(--brand-bg); border: 1px solid var(--brand-border); border-top: 3px solid var(--brand-top-accent); border-radius: 10px; box-shadow: var(--brand-shadow); }
     .app-brand-left { display: flex; align-items: center; gap: 13px; }
     .app-brand-logo .logo-dark { display: var(--logo-dark-disp); }
     .app-brand-logo .logo-light { display: var(--logo-light-disp); }
-    .app-brand-logo svg {
-        width: 40px;
-        height: 40px;
-        display: block;
-    }
-    .app-brand-title {
-        font-size: 1.44rem;
-        font-weight: 800;
-        color: var(--brand-title);
-        letter-spacing: 0.45px;
-        line-height: 1.15;
-        margin: 0;
-        text-shadow: var(--brand-title-shadow);
-    }
-    .app-brand-sub {
-        font-size: 0.76rem;
-        color: var(--brand-sub);
-        letter-spacing: 0.9px;
-        text-transform: uppercase;
-        margin-top: 2px;
-        font-weight: 600;
-    }
-    .app-brand-pill {
-        position: absolute;
-        right: 16px;
-        background: var(--brand-pill-bg);
-        border: 1px solid var(--brand-pill-border);
-        color: var(--brand-pill-txt);
-        font-size: 0.78rem;
-        font-weight: 700;
-        padding: 5px 13px;
-        border-radius: 20px;
-        letter-spacing: 0.35px;
-    }
-    @keyframes tipLetterShine {
-        0%   { background-position: 100% 0; }
-        72%  { background-position: 0% 0; }
-        100% { background-position: 0% 0; }
-    }
-    @keyframes tipFullBlink {
-        0%, 100% {
-            opacity: 1;
-            box-shadow: var(--tip-shadow-bright);
-            filter: brightness(1.08);
-        }
-        50% {
-            opacity: 0.42;
-            box-shadow: none;
-            filter: brightness(0.92);
-        }
-    }
-    .app-brand-tip {
-        position: absolute;
-        left: 16px;
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        background: var(--tip-bg);
-        border: 1.5px solid var(--tip-border);
-        box-shadow: var(--tip-shadow);
-        font-size: 0.80rem;
-        font-weight: 700;
-        padding: 6px 14px;
-        border-radius: 22px;
-        letter-spacing: 0.25px;
-        white-space: nowrap;
-        animation: tipFullBlink 2.8s ease-in-out infinite;
-        will-change: opacity, box-shadow;
-    }
-    .app-brand-tip:hover {
-        animation-play-state: paused;
-        opacity: 1 !important;
-        box-shadow: var(--tip-shadow-bright);
-        filter: brightness(1.12);
-    }
-    .app-brand-tip .tip-icon {
-        display: inline-block;
-        font-size: 0.92rem;
-        line-height: 1;
-        filter: var(--tip-icon-glow);
-    }
-    .app-brand-tip .tip-shine-txt {
-        display: inline-block;
-        background-image: var(--tip-shine-grad);
-        background-size: 240% 100%;
-        background-repeat: no-repeat;
-        background-position: 100% 0;
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent !important;
-        -webkit-text-fill-color: transparent !important;
-        animation: tipLetterShine 3.2s linear infinite;
-    }
-    .app-brand-tip .tip-shine-txt strong {
-        font-weight: 800;
-        background: transparent;
-        -webkit-text-fill-color: transparent !important;
-    }
-    @media (max-width: 1240px) {
-        .app-brand-bar {
-            flex-wrap: wrap;
-            gap: 8px;
-            justify-content: space-between;
-        }
-        .app-brand-tip, .app-brand-pill {
-            position: static;
-        }
-    }
-
+    .app-brand-logo svg { width: 40px; height: 40px; display: block; }
+    .app-brand-title { font-size: 1.44rem; font-weight: 800; color: var(--brand-title); letter-spacing: 0.45px; line-height: 1.15; margin: 0; text-shadow: var(--brand-title-shadow); }
+    .app-brand-sub { font-size: 0.76rem; color: var(--brand-sub); letter-spacing: 0.9px; text-transform: uppercase; margin-top: 2px; font-weight: 600; }
+    .app-brand-pill { position: absolute; right: 16px; background: var(--brand-pill-bg); border: 1px solid var(--brand-pill-border); color: var(--brand-pill-txt); font-size: 0.78rem; font-weight: 700; padding: 5px 13px; border-radius: 20px; letter-spacing: 0.35px; }
+    @keyframes tipLetterShine { 0% { background-position: 100% 0; } 72% { background-position: 0% 0; } 100% { background-position: 0% 0; } }
+    @keyframes tipFullBlink { 0%, 100% { opacity: 1; box-shadow: var(--tip-shadow-bright); filter: brightness(1.08); } 50% { opacity: 0.42; box-shadow: none; filter: brightness(0.92); } }
+    .app-brand-tip { position: absolute; left: 16px; display: inline-flex; align-items: center; gap: 7px; background: var(--tip-bg); border: 1.5px solid var(--tip-border); box-shadow: var(--tip-shadow); font-size: 0.80rem; font-weight: 700; padding: 6px 14px; border-radius: 22px; letter-spacing: 0.25px; white-space: nowrap; animation: tipFullBlink 2.8s ease-in-out infinite; will-change: opacity, box-shadow; }
+    .app-brand-tip:hover { animation-play-state: paused; opacity: 1 !important; box-shadow: var(--tip-shadow-bright); filter: brightness(1.12); }
+    .app-brand-tip .tip-icon { display: inline-block; font-size: 0.92rem; line-height: 1; filter: var(--tip-icon-glow); }
+    .app-brand-tip .tip-shine-txt { display: inline-block; background-image: var(--tip-shine-grad); background-size: 240% 100%; background-repeat: no-repeat; background-position: 100% 0; -webkit-background-clip: text; background-clip: text; color: transparent !important; -webkit-text-fill-color: transparent !important; animation: tipLetterShine 3.2s linear infinite; }
+    .app-brand-tip .tip-shine-txt strong { font-weight: 800; background: transparent; -webkit-text-fill-color: transparent !important; }
+    @media (max-width: 1240px) { .app-brand-bar { flex-wrap: wrap; gap: 8px; justify-content: space-between; } .app-brand-tip, .app-brand-pill { position: static; } }
     /* Frozen Top Navigation Bars (Adaptive Light / Dark) */
-    div.st-key-nav-main-bar, div.st-key-nav-sub-bar {
-        width: 100% !important;
-        max-width: 100% !important;
-        border-bottom: 1px solid var(--nav-border);
-        padding-bottom: 6px;
-        margin-bottom: 4px;
-    }
-    div.st-key-nav-main-bar button, div.st-key-nav-sub-bar button {
-        border: 1px solid transparent !important;
-        border-radius: 8px !important;
-        background: transparent !important;
-        min-height: 36px !important;
-        padding: 5px 8px !important;
-        font-size: 12.5px !important;
-        font-weight: 600 !important;
-        color: var(--nav-text) !important;
-        border-bottom: 2.5px solid transparent !important;
-        transition: all 0.18s ease;
-    }
-    div.st-key-nav-main-bar button p, div.st-key-nav-sub-bar button p {
-        color: var(--nav-text) !important;
-    }
-    div.st-key-nav-main-bar button:hover, div.st-key-nav-sub-bar button:hover {
-        color: var(--nav-hover-text) !important;
-        background: var(--nav-hover-bg) !important;
-        border: 1px solid var(--nav-hover-border) !important;
-    }
-    div.st-key-nav-main-bar button:hover p, div.st-key-nav-sub-bar button:hover p {
-        color: var(--nav-hover-text) !important;
-    }
+    div.st-key-nav-main-bar, div.st-key-nav-sub-bar { width: 100% !important; max-width: 100% !important; border-bottom: 1px solid var(--nav-border); padding-bottom: 6px; margin-bottom: 4px; }
+    div.st-key-nav-main-bar button, div.st-key-nav-sub-bar button { border: 1px solid transparent !important; border-radius: 8px !important; background: transparent !important; min-height: 36px !important; padding: 5px 8px !important; font-size: 12.5px !important; font-weight: 600 !important; color: var(--nav-text) !important; border-bottom: 2.5px solid transparent !important; transition: all 0.18s ease; }
+    div.st-key-nav-main-bar button p, div.st-key-nav-sub-bar button p { color: var(--nav-text) !important; }
+    div.st-key-nav-main-bar button:hover, div.st-key-nav-sub-bar button:hover { color: var(--nav-hover-text) !important; background: var(--nav-hover-bg) !important; border: 1px solid var(--nav-hover-border) !important; }
+    div.st-key-nav-main-bar button:hover p, div.st-key-nav-sub-bar button:hover p { color: var(--nav-hover-text) !important; }
     div.st-key-nav-main-bar button[kind="primary"],
     div.st-key-nav-main-bar button[data-testid="stBaseButton-primary"],
     div.st-key-nav-sub-bar button[kind="primary"],
-    div.st-key-nav-sub-bar button[data-testid="stBaseButton-primary"] {
-        color: var(--nav-act-text) !important;
-        font-weight: 700 !important;
-        background: var(--nav-act-bg) !important;
-        border: 1px solid var(--nav-act-border) !important;
-        border-bottom: 2.5px solid var(--nav-act-accent) !important;
-        box-shadow: var(--nav-act-shadow) !important;
-        text-shadow: var(--nav-act-text-shadow);
-    }
+    div.st-key-nav-sub-bar button[data-testid="stBaseButton-primary"] { color: var(--nav-act-text) !important; font-weight: 700 !important; background: var(--nav-act-bg) !important; border: 1px solid var(--nav-act-border) !important; border-bottom: 2.5px solid var(--nav-act-accent) !important; box-shadow: var(--nav-act-shadow) !important; text-shadow: var(--nav-act-text-shadow); }
     div.st-key-nav-main-bar button[kind="primary"] p,
     div.st-key-nav-main-bar button[data-testid="stBaseButton-primary"] p,
     div.st-key-nav-sub-bar button[kind="primary"] p,
-    div.st-key-nav-sub-bar button[data-testid="stBaseButton-primary"] p {
-        color: var(--nav-act-text) !important;
-    }
-
+    div.st-key-nav-sub-bar button[data-testid="stBaseButton-primary"] p { color: var(--nav-act-text) !important; }
     /* Top-Right Compact Segmented Theme Switcher (System | Light | Dark) */
-    div[class*="st-key-theme-pill-"] {
-        display: flex !important;
-        flex-direction: row !important;
-        flex-wrap: nowrap !important;
-        align-items: center !important;
-        justify-content: flex-end !important;
-        gap: 3px !important;
-        width: fit-content !important;
-        max-width: 100% !important;
-        margin-left: auto !important;
-        padding: 3px !important;
-        border-radius: 9px !important;
-        background: var(--pill-wrap-bg) !important;
-        border: 1px solid var(--nav-border) !important;
-    }
+    div[class*="st-key-theme-pill-"] { display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important; align-items: center !important; justify-content: flex-end !important; gap: 3px !important; width: fit-content !important; max-width: 100% !important; margin-left: auto !important; padding: 3px !important; border-radius: 9px !important; background: var(--pill-wrap-bg) !important; border: 1px solid var(--nav-border) !important; }
     div[class*="st-key-theme-pill-"] > div[data-testid="stElementContainer"],
     div[class*="st-key-theme-pill-"] > .element-container,
-    div[class*="st-key-theme-pill-"] div[data-testid="stButton"] {
-        width: auto !important;
-        flex: 0 0 auto !important;
-        margin: 0 !important;
-    }
+    div[class*="st-key-theme-pill-"] div[data-testid="stButton"] { width: auto !important; flex: 0 0 auto !important; margin: 0 !important; }
     div.st-key-nav-main-bar div[class*="st-key-theme-pill-"] button,
     div.st-key-nav-sub-bar div[class*="st-key-theme-pill-"] button,
-    div[class*="st-key-theme-pill-"] button {
-        width: auto !important;
-        min-width: 0 !important;
-        min-height: 28px !important;
-        height: 28px !important;
-        padding: 2px 8px !important;
-        font-size: 11.5px !important;
-        font-weight: 600 !important;
-        border-radius: 6px !important;
-        border: 1px solid transparent !important;
-        border-bottom: 1px solid transparent !important;
-        white-space: nowrap !important;
-        line-height: 1.1 !important;
-        color: var(--nav-text) !important;
-        background: transparent !important;
-    }
+    div[class*="st-key-theme-pill-"] button { width: auto !important; min-width: 0 !important; min-height: 28px !important; height: 28px !important; padding: 2px 8px !important; font-size: 11.5px !important; font-weight: 600 !important; border-radius: 6px !important; border: 1px solid transparent !important; border-bottom: 1px solid transparent !important; white-space: nowrap !important; line-height: 1.1 !important; color: var(--nav-text) !important; background: transparent !important; }
     div.st-key-nav-main-bar div[class*="st-key-theme-pill-"] button:hover,
     div.st-key-nav-sub-bar div[class*="st-key-theme-pill-"] button:hover,
-    div[class*="st-key-theme-pill-"] button:hover {
-        color: var(--nav-hover-text) !important;
-        background: var(--nav-hover-bg) !important;
-    }
+    div[class*="st-key-theme-pill-"] button:hover { color: var(--nav-hover-text) !important; background: var(--nav-hover-bg) !important; }
     div.st-key-nav-main-bar div[class*="st-key-theme-pill-"] button[kind="primary"],
     div.st-key-nav-main-bar div[class*="st-key-theme-pill-"] button[data-testid="stBaseButton-primary"],
     div.st-key-nav-sub-bar div[class*="st-key-theme-pill-"] button[kind="primary"],
     div.st-key-nav-sub-bar div[class*="st-key-theme-pill-"] button[data-testid="stBaseButton-primary"],
     div[class*="st-key-theme-pill-"] button[kind="primary"],
-    div[class*="st-key-theme-pill-"] button[data-testid="stBaseButton-primary"] {
-        color: var(--nav-act-text) !important;
-        font-weight: 700 !important;
-        background: var(--nav-act-bg) !important;
-        border: 1px solid var(--nav-act-border) !important;
-        border-bottom: 2px solid var(--nav-act-accent) !important;
-        box-shadow: var(--nav-act-shadow) !important;
-    }
+    div[class*="st-key-theme-pill-"] button[data-testid="stBaseButton-primary"] { color: var(--nav-act-text) !important; font-weight: 700 !important; background: var(--nav-act-bg) !important; border: 1px solid var(--nav-act-border) !important; border-bottom: 2px solid var(--nav-act-accent) !important; box-shadow: var(--nav-act-shadow) !important; }
     div[class*="st-key-theme-pill-"] button[kind="primary"] p,
-    div[class*="st-key-theme-pill-"] button[data-testid="stBaseButton-primary"] p {
-        color: var(--nav-act-text) !important;
-    }
-
+    div[class*="st-key-theme-pill-"] button[data-testid="stBaseButton-primary"] p { color: var(--nav-act-text) !important; }
     /* Native Freeze Panes + Uniform 100% Table Width */
-    div[class*="st-key-scroll-body-main-"] {
-        width: 100% !important;
-        max-width: 100% !important;
-        box-sizing: border-box !important;
-        height: calc(100vh - 195px) !important;
-        max-height: calc(100vh - 195px) !important;
-        min-height: 300px !important;
-        overflow-y: auto !important;
-        overflow-x: hidden !important;
-        padding: 8px 4px 56px 0 !important;
-        scrollbar-gutter: stable;
-    }
-    div[class*="st-key-scroll-body-reports-"] {
-        width: 100% !important;
-        max-width: 100% !important;
-        box-sizing: border-box !important;
-        height: calc(100vh - 242px) !important;
-        max-height: calc(100vh - 242px) !important;
-        min-height: 300px !important;
-        overflow-y: auto !important;
-        overflow-x: hidden !important;
-        padding: 8px 4px 64px 0 !important;
-        scrollbar-gutter: stable;
-    }
+    div[class*="st-key-scroll-body-main-"] { width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; height: calc(100vh - 195px) !important; max-height: calc(100vh - 195px) !important; min-height: 300px !important; overflow-y: auto !important; overflow-x: hidden !important; padding: 8px 4px 56px 0 !important; scrollbar-gutter: stable; }
+    div[class*="st-key-scroll-body-reports-"] { width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; height: calc(100vh - 242px) !important; max-height: calc(100vh - 242px) !important; min-height: 300px !important; overflow-y: auto !important; overflow-x: hidden !important; padding: 8px 4px 64px 0 !important; scrollbar-gutter: stable; }
     div[class*="st-key-scroll-body-"] > * { flex-shrink: 0 !important; }
     div[class*="st-key-scroll-body-"] div[data-testid="stVerticalBlockBorderWrapper"],
     div[class*="st-key-scroll-body-"] div[data-testid="stVerticalBlockBorderWrapper"] > div,
@@ -943,335 +366,86 @@ _BASE_APP_CSS = """
     div[class*="st-key-scroll-body-"] div[data-testid="stElementContainer"]:has(div[data-testid="stAlert"]),
     div[class*="st-key-scroll-body-"] div[data-testid="stElementContainer"]:has(div[data-testid="stExpander"]),
     div[class*="st-key-scroll-body-"] div[data-testid="stMarkdown"],
-    div[class*="st-key-scroll-body-"] div[data-testid="stMarkdownContainer"] {
-        width: 100% !important;
-        max-width: 100% !important;
-        min-width: 0 !important;
-        box-sizing: border-box !important;
-    }
-
+    div[class*="st-key-scroll-body-"] div[data-testid="stMarkdownContainer"] { width: 100% !important; max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important; }
     /* Compact Content-Fitted Action Rows, Buttons & Uploaders */
     div[class*="st-key-scroll-body-"] > div[data-testid="stElementContainer"]:has(> div[data-testid="stButton"]),
-    div[class*="st-key-scroll-body-"] > div[data-testid="stElementContainer"]:has(> div[data-testid="stDownloadButton"]) {
-        width: fit-content !important;
-        max-width: 100% !important;
-    }
+    div[class*="st-key-scroll-body-"] > div[data-testid="stElementContainer"]:has(> div[data-testid="stDownloadButton"]) { width: fit-content !important; max-width: 100% !important; }
     div[class*="st-key-scroll-body-"] > div[data-testid="stElementContainer"] div[data-testid="stButton"] button,
     div[class*="st-key-scroll-body-"] > div[data-testid="stElementContainer"] div[data-testid="stDownloadButton"] button,
     div[class*="st-key-compact-row-"] div[data-testid="stButton"] button,
-    div[class*="st-key-compact-row-"] div[data-testid="stDownloadButton"] button {
-        width: auto !important;
-        padding: 0.42rem 1.25rem !important;
-        border-radius: 8px !important;
-        font-weight: 600 !important;
-    }
-    div[class*="st-key-compact-row-"] {
-        display: flex !important;
-        flex-direction: row !important;
-        flex-wrap: wrap !important;
-        align-items: flex-end !important;
-        gap: 14px !important;
-        width: 100% !important;
-    }
+    div[class*="st-key-compact-row-"] div[data-testid="stDownloadButton"] button { width: auto !important; padding: 0.42rem 1.25rem !important; border-radius: 8px !important; font-weight: 600 !important; }
+    div[class*="st-key-compact-row-"] { display: flex !important; flex-direction: row !important; flex-wrap: wrap !important; align-items: flex-end !important; gap: 14px !important; width: 100% !important; }
     div[class*="st-key-compact-row-"] > div[data-testid="stElementContainer"],
-    div[class*="st-key-compact-row-"] > .element-container {
-        width: auto !important;
-        max-width: 100% !important;
-        flex: 0 0 auto !important;
-    }
-    div[class*="st-key-compact-row-"] div[data-testid="stFileUploader"] {
-        width: 360px !important;
-        max-width: 100% !important;
-    }
-    div[class*="st-key-compact-row-"] div[data-testid="stFileUploader"] section {
-        padding: 6px 12px !important;
-        min-height: 38px !important;
-    }
-    div[class*="st-key-scroll-body-"] div[data-testid="stExpander"] div[data-testid="stFileUploader"] {
-        max-width: 440px !important;
-    }
-
+    div[class*="st-key-compact-row-"] > .element-container { width: auto !important; max-width: 100% !important; flex: 0 0 auto !important; }
+    div[class*="st-key-compact-row-"] div[data-testid="stFileUploader"] { width: 360px !important; max-width: 100% !important; }
+    div[class*="st-key-compact-row-"] div[data-testid="stFileUploader"] section { padding: 6px 12px !important; min-height: 38px !important; }
+    div[class*="st-key-scroll-body-"] div[data-testid="stExpander"] div[data-testid="stFileUploader"] { max-width: 440px !important; }
     /* Content-Fitted Slicer Buttons & Header Row (Text Width + Slight Padding) */
-    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] {
-        display: flex !important;
-        flex-direction: row !important;
-        flex-wrap: nowrap !important;
-        align-items: center !important;
-        gap: 8px !important;
-        width: 100% !important;
-    }
-    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] > div[data-testid="stElementContainer"]:has(div[data-testid="stMarkdown"]) {
-        width: auto !important;
-        flex: 1 1 auto !important;
-        min-width: 0 !important;
-    }
-    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] > div[data-testid="stElementContainer"]:has(div[data-testid="stButton"]) {
-        width: auto !important;
-        flex: 0 0 auto !important;
-    }
-    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] .slicer-hdr {
-        margin-bottom: 0 !important;
-    }
-    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-flex-"] {
-        display: flex !important;
-        flex-direction: row !important;
-        flex-wrap: wrap !important;
-        align-items: center !important;
-        gap: 6px !important;
-        width: 100% !important;
-    }
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] { display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important; align-items: center !important; gap: 8px !important; width: 100% !important; }
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] > div[data-testid="stElementContainer"]:has(div[data-testid="stMarkdown"]) { width: auto !important; flex: 1 1 auto !important; min-width: 0 !important; }
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] > div[data-testid="stElementContainer"]:has(div[data-testid="stButton"]) { width: auto !important; flex: 0 0 auto !important; }
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] .slicer-hdr { margin-bottom: 0 !important; }
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-flex-"] { display: flex !important; flex-direction: row !important; flex-wrap: wrap !important; align-items: center !important; gap: 6px !important; width: 100% !important; }
     div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-flex-"] > div[data-testid="stElementContainer"],
     div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-flex-"] > .element-container,
     div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-flex-"] div[data-testid="stButton"],
-    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] div[data-testid="stButton"] {
-        width: auto !important;
-        max-width: 100% !important;
-        flex: 0 0 auto !important;
-    }
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] div[data-testid="stButton"] { width: auto !important; max-width: 100% !important; flex: 0 0 auto !important; }
     div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-flex-"] div[data-testid="stButton"] button,
-    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] div[data-testid="stButton"] button {
-        width: auto !important;
-        min-width: 0 !important;
-        padding: 0.28rem 0.78rem !important;
-        min-height: 32px !important;
-        border-radius: 7px !important;
-        white-space: nowrap !important;
-        font-size: 12.5px !important;
-    }
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] div[data-testid="stButton"] button { width: auto !important; min-width: 0 !important; padding: 0.28rem 0.78rem !important; min-height: 32px !important; border-radius: 7px !important; white-space: nowrap !important; font-size: 12.5px !important; }
     div[class*="st-key-slicer-flex-"],
-    div[class*="st-key-slicer-flex-"] button {
-        user-select: none !important;
-        -webkit-user-select: none !important;
-    }
+    div[class*="st-key-slicer-flex-"] button { user-select: none !important; -webkit-user-select: none !important; }
     body.slicer-drag-active,
-    body.slicer-drag-active div[class*="st-key-slicer-flex-"] button {
-        cursor: grabbing !important;
-        user-select: none !important;
-        -webkit-user-select: none !important;
-    }
-    div[class*="st-key-slicer-flex-"] button.slicer-drag-add {
-        background-color: var(--app-btn-pri-bg) !important;
-        color: var(--app-btn-pri-txt) !important;
-        border-color: var(--app-accent) !important;
-        box-shadow: 0 0 0 2px var(--app-accent) !important;
-    }
-    div[class*="st-key-slicer-flex-"] button.slicer-drag-add p {
-        color: var(--app-btn-pri-txt) !important;
-    }
-    div[class*="st-key-slicer-flex-"] button.slicer-drag-rem {
-        background-color: var(--app-btn-bg) !important;
-        color: var(--app-btn-txt) !important;
-        border: 1px dashed var(--app-btn-border) !important;
-        opacity: 0.62 !important;
-        box-shadow: none !important;
-    }
-    div[class*="st-key-slicer-flex-"] button.slicer-drag-rem p {
-        color: var(--app-btn-txt) !important;
-    }
+    body.slicer-drag-active div[class*="st-key-slicer-flex-"] button { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }
+    div[class*="st-key-slicer-flex-"] button.slicer-drag-add { background-color: var(--app-btn-pri-bg) !important; color: var(--app-btn-pri-txt) !important; border-color: var(--app-accent) !important; box-shadow: 0 0 0 2px var(--app-accent) !important; }
+    div[class*="st-key-slicer-flex-"] button.slicer-drag-add p { color: var(--app-btn-pri-txt) !important; }
+    div[class*="st-key-slicer-flex-"] button.slicer-drag-rem { background-color: var(--app-btn-bg) !important; color: var(--app-btn-txt) !important; border: 1px dashed var(--app-btn-border) !important; opacity: 0.62 !important; box-shadow: none !important; }
+    div[class*="st-key-slicer-flex-"] button.slicer-drag-rem p { color: var(--app-btn-txt) !important; }
     div.st-key-slicer-drag-bridge,
-    div[data-testid="stElementContainer"]:has(div.st-key-slicer-drag-bridge) {
-        position: fixed !important;
-        top: 0 !important;
-        left: 0 !important;
-        width: 1px !important;
-        height: 1px !important;
-        min-height: 0 !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        opacity: 0 !important;
-        overflow: hidden !important;
-        pointer-events: none !important;
-        z-index: -1 !important;
-    }
-
+    div[data-testid="stElementContainer"]:has(div.st-key-slicer-drag-bridge) { position: fixed !important; top: 0 !important; left: 0 !important; width: 1px !important; height: 1px !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; opacity: 0 !important; overflow: hidden !important; pointer-events: none !important; z-index: -1 !important; }
     /* Admin Security Lock Card */
-    div[class*="st-key-admin-lock-card-"] {
-        background: var(--lock-bg) !important;
-        border: 1px solid var(--lock-border) !important;
-        border-radius: 12px !important;
-        padding: 16px 20px !important;
-        box-shadow: var(--lock-shadow) !important;
-    }
-    .admin-lock-hdr {
-        font-size: 1.05rem;
-        font-weight: 700;
-        color: var(--lock-hdr);
-        margin-bottom: 4px;
-    }
-    .admin-lock-sub {
-        font-size: 0.82rem;
-        color: var(--lock-sub);
-        margin-bottom: 12px;
-    }
-
+    div[class*="st-key-admin-lock-card-"] { background: var(--lock-bg) !important; border: 1px solid var(--lock-border) !important; border-radius: 12px !important; padding: 16px 20px !important; box-shadow: var(--lock-shadow) !important; }
+    .admin-lock-hdr { font-size: 1.05rem; font-weight: 700; color: var(--lock-hdr); margin-bottom: 4px; }
+    .admin-lock-sub { font-size: 0.82rem; color: var(--lock-sub); margin-bottom: 12px; }
     /* Always-Visible High-Contrast Scrollbars (Body + Horizontal Table Sliders) */
     div[class*="st-key-scroll-body-"]::-webkit-scrollbar { width: 8px; height: 8px; }
     div[class*="st-key-scroll-body-"]::-webkit-scrollbar-track { background: var(--scroll-track); }
-    div[class*="st-key-scroll-body-"]::-webkit-scrollbar-thumb {
-        background: var(--scroll-thumb);
-        border-radius: 6px;
-        border: 1px solid var(--scroll-track);
-    }
+    div[class*="st-key-scroll-body-"]::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 6px; border: 1px solid var(--scroll-track); }
     div[class*="st-key-scroll-body-"]::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); }
-
-    .rpt-wrap::-webkit-scrollbar {
-        width: 9px !important;
-        height: 12px !important;
-        -webkit-appearance: none;
-    }
-    .rpt-wrap::-webkit-scrollbar-track {
-        background: var(--scroll-track) !important;
-        border-top: 1px solid var(--scroll-border);
-    }
-    .rpt-wrap::-webkit-scrollbar-thumb {
-        background: var(--scroll-thumb) !important;
-        border-radius: 6px !important;
-        border: 2px solid var(--scroll-track) !important;
-        min-width: 44px;
-    }
-    .rpt-wrap::-webkit-scrollbar-thumb:hover {
-        background: var(--scroll-thumb-hover) !important;
-    }
-    .rpt-wrap::-webkit-scrollbar-corner {
-        background: var(--scroll-track) !important;
-    }
-
+    .rpt-wrap::-webkit-scrollbar { width: 9px !important; height: 12px !important; -webkit-appearance: none; }
+    .rpt-wrap::-webkit-scrollbar-track { background: var(--scroll-track) !important; border-top: 1px solid var(--scroll-border); }
+    .rpt-wrap::-webkit-scrollbar-thumb { background: var(--scroll-thumb) !important; border-radius: 6px !important; border: 2px solid var(--scroll-track) !important; min-width: 44px; }
+    .rpt-wrap::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover) !important; }
+    .rpt-wrap::-webkit-scrollbar-corner { background: var(--scroll-track) !important; }
     /* Slicers & Unified Report Tables (Clean White BI Light / Executive Dark) */
-    .slicer-hdr {
-        background: var(--slicer-bg);
-        color: var(--slicer-txt);
-        font-weight: 700;
-        font-size: 13px;
-        padding: 5px 10px;
-        border-radius: 5px;
-        border-left: 3px solid var(--slicer-accent);
-        margin-bottom: 6px;
-        letter-spacing: 0.3px;
-    }
-    .rpt-outer {
-        display: block;
-        width: 100% !important;
-        max-width: 100% !important;
-        box-sizing: border-box;
-        border: 1px solid var(--rpt-outer-border);
-        border-radius: 10px;
-        overflow: hidden;
-        background: var(--rpt-outer-bg);
-        margin-bottom: 22px;
-        box-shadow: var(--rpt-outer-shadow);
-    }
-    .rpt-title, .banner-row {
-        background: var(--rpt-title-bg);
-        color: var(--rpt-title-txt);
-        font-weight: 700;
-        border-bottom: 1px solid var(--rpt-title-border);
-        letter-spacing: 0.35px;
-    }
-    .rpt-title { font-size: 14px; padding: 9px 14px; }
-    .banner-row { font-size: 15px; text-align: center; padding: 9px 12px; }
-    .rpt-wrap {
-        display: block;
-        width: 100% !important;
-        max-width: 100% !important;
-        box-sizing: border-box;
-        overflow-x: auto;
-        background: var(--rpt-outer-bg);
-        scrollbar-gutter: stable;
-        scrollbar-width: auto;
-        scrollbar-color: var(--scroll-thumb) var(--scroll-track);
-    }
-    .rpt-wrap.rpt-wrap-wide {
-        overflow-x: scroll !important;
-        overflow-y: auto !important;
-        max-height: 68vh;
-    }
-
-    table.xl-rpt, table.xl-wide {
-        border-collapse: separate;
-        border-spacing: 0;
-        color: var(--rpt-txt);
-        font-variant-numeric: tabular-nums;
-    }
+    .slicer-hdr { background: var(--slicer-bg); color: var(--slicer-txt); font-weight: 700; font-size: 13px; padding: 5px 10px; border-radius: 5px; border-left: 3px solid var(--slicer-accent); margin-bottom: 6px; letter-spacing: 0.3px; }
+    .rpt-outer { display: block; width: 100% !important; max-width: 100% !important; box-sizing: border-box; border: 1px solid var(--rpt-outer-border); border-radius: 10px; overflow: hidden; background: var(--rpt-outer-bg); margin-bottom: 22px; box-shadow: var(--rpt-outer-shadow); }
+    .rpt-title, .banner-row { display: block; width: 100% !important; max-width: 100% !important; box-sizing: border-box; background: var(--rpt-title-bg); color: var(--rpt-title-txt); font-weight: 700; border: 1px solid var(--rpt-outer-border); border-radius: 10px; box-shadow: var(--rpt-outer-shadow); letter-spacing: 0.35px; }
+    .rpt-title { font-size: 14px; padding: 9px 14px; margin: 0 0 10px 0; }
+    .banner-row { font-size: 15px; text-align: center; padding: 10px 14px; margin: 0 0 12px 0; }
+    .rpt-wrap { display: block; width: 100% !important; max-width: 100% !important; box-sizing: border-box; overflow-x: auto; background: var(--rpt-outer-bg); scrollbar-gutter: stable; scrollbar-width: auto; scrollbar-color: var(--scroll-thumb) var(--scroll-track); }
+    .rpt-wrap.rpt-wrap-wide { overflow-x: scroll !important; overflow-y: auto !important; max-height: 68vh; }
+    table.xl-rpt, table.xl-wide { border-collapse: separate; border-spacing: 0; color: var(--rpt-txt); font-variant-numeric: tabular-nums; }
     table.xl-rpt { font-size: 12.5px; width: 100% !important; min-width: 100% !important; }
     table.xl-wide { font-size: 12px; width: max-content; min-width: 100% !important; }
-    table.xl-wide thead {
-        position: sticky;
-        top: 0;
-        z-index: 6;
-    }
+    table.xl-wide thead { position: sticky; top: 0; z-index: 6; }
     table.xl-rpt th, table.xl-rpt td,
-    table.xl-wide th, table.xl-wide td {
-        border-right: 1px solid var(--rpt-grid);
-        border-bottom: 1px solid var(--rpt-grid);
-        text-align: right;
-        white-space: nowrap;
-    }
+    table.xl-wide th, table.xl-wide td { border-right: 1px solid var(--rpt-grid); border-bottom: 1px solid var(--rpt-grid); text-align: right; white-space: nowrap; }
     table.xl-rpt th, table.xl-rpt td { padding: 6.5px 11px; }
     table.xl-wide th, table.xl-wide td { padding: 5.5px 9px; }
-    table.xl-rpt th, table.xl-wide th {
-        background: var(--rpt-th-bg);
-        color: var(--rpt-th-txt);
-        text-align: center;
-        font-weight: 700;
-    }
+    table.xl-rpt th, table.xl-wide th { background: var(--rpt-th-bg); color: var(--rpt-th-txt); text-align: center; font-weight: 700; }
     table.xl-rpt thead tr:last-child th,
     table.xl-wide thead tr:last-child th,
-    table.xl-wide thead th[rowspan="2"] {
-        border-bottom: 2px solid var(--rpt-grid-strong);
-    }
-
+    table.xl-wide thead th[rowspan="2"] { border-bottom: 2px solid var(--rpt-grid-strong); }
     /* Sticky First Column — Data Cells */
     table.xl-rpt td:first-child,
-    table.xl-wide td:first-child {
-        position: sticky;
-        left: 0;
-        z-index: 4;
-        text-align: left;
-        font-weight: 700;
-        color: var(--rpt-sticky-txt);
-        background: var(--rpt-sticky-bg) !important;
-        border-right: 2px solid var(--rpt-grid-strong);
-        box-shadow: -4px 0 0 0 var(--rpt-sticky-bg), 2px 0 5px var(--rpt-sticky-shadow);
-    }
+    table.xl-wide td:first-child { position: sticky; left: 0; z-index: 4; text-align: left; font-weight: 700; color: var(--rpt-sticky-txt); background: var(--rpt-sticky-bg) !important; border-right: 2px solid var(--rpt-grid-strong); box-shadow: -4px 0 0 0 var(--rpt-sticky-bg), 2px 0 5px var(--rpt-sticky-shadow); }
     table.xl-rpt tbody tr:nth-child(even) td:first-child,
-    table.xl-wide tbody tr:nth-child(even) td:first-child {
-        background: var(--rpt-sticky-even-bg) !important;
-        box-shadow: -4px 0 0 0 var(--rpt-sticky-even-bg), 2px 0 5px var(--rpt-sticky-shadow);
-    }
-
+    table.xl-wide tbody tr:nth-child(even) td:first-child { background: var(--rpt-sticky-even-bg) !important; box-shadow: -4px 0 0 0 var(--rpt-sticky-even-bg), 2px 0 5px var(--rpt-sticky-shadow); }
     /* Standard Report Tables First Column Header (Stock Summary, Sold, Reval) */
-    table.xl-rpt thead th:first-child {
-        position: sticky;
-        left: 0;
-        z-index: 5;
-        text-align: left;
-        font-weight: 700;
-        background: var(--rpt-sticky-hdr-bg) !important;
-        color: var(--rpt-sticky-hdr-txt) !important;
-        border-right: 2px solid var(--rpt-grid-strong);
-        box-shadow: -4px 0 0 0 var(--rpt-sticky-hdr-bg), 2px 0 5px var(--rpt-sticky-shadow);
-    }
-
+    table.xl-rpt thead th:first-child { position: sticky; left: 0; z-index: 5; text-align: left; font-weight: 700; background: var(--rpt-sticky-hdr-bg) !important; color: var(--rpt-sticky-hdr-txt) !important; border-right: 2px solid var(--rpt-grid-strong); box-shadow: -4px 0 0 0 var(--rpt-sticky-hdr-bg), 2px 0 5px var(--rpt-sticky-shadow); }
     /* Top-Left Corner Dimension Header (Goods In-Out & Ledger) */
     table.xl-wide thead tr th.dim-corner,
-    table.xl-wide thead tr th.dim-corner:first-child {
-        position: sticky;
-        left: 0;
-        z-index: 9;
-        text-align: center !important;
-        vertical-align: middle !important;
-        font-size: 14px !important;
-        font-weight: 800 !important;
-        letter-spacing: 0.45px;
-        padding: 9px 16px !important;
-        background: var(--rpt-corner-grad) !important;
-        background-color: var(--rpt-corner-bg) !important;
-        color: var(--rpt-corner-txt) !important;
-        border-right: 2px solid var(--rpt-corner-border) !important;
-        border-bottom: 2px solid var(--rpt-corner-border) !important;
-        box-shadow: -4px 0 0 0 var(--rpt-corner-bg), 2px 0 6px var(--rpt-sticky-shadow) !important;
-    }
-
+    table.xl-wide thead tr th.dim-corner:first-child { position: sticky; left: 0; z-index: 9; text-align: center !important; vertical-align: middle !important; font-size: 14px !important; font-weight: 800 !important; letter-spacing: 0.45px; padding: 9px 16px !important; background: var(--rpt-corner-grad) !important; background-color: var(--rpt-corner-bg) !important; color: var(--rpt-corner-txt) !important; border-right: 2px solid var(--rpt-corner-border) !important; border-bottom: 2px solid var(--rpt-corner-border) !important; box-shadow: -4px 0 0 0 var(--rpt-corner-bg), 2px 0 6px var(--rpt-sticky-shadow) !important; }
     /* Zebra Rows + Subtle Column Group Tints + Crisp Hover */
     table.xl-rpt tbody tr:nth-child(odd) td,
     table.xl-wide tbody tr:nth-child(odd) td { background-color: var(--rpt-row-odd); }
@@ -1282,48 +456,27 @@ _BASE_APP_CSS = """
     table.xl-wide tbody tr td.c-curr,
     table.xl-wide tbody tr td.c-curr-tint { background-image: linear-gradient(var(--c-curr-bg), var(--c-curr-bg)); }
     table.xl-rpt tbody tr:hover td,
-    table.xl-wide tbody tr:hover td {
-        background-color: var(--rpt-row-hover) !important;
-        background-image: none !important;
-    }
+    table.xl-wide tbody tr:hover td { background-color: var(--rpt-row-hover) !important; background-image: none !important; }
     table.xl-rpt tbody tr:hover td:first-child,
-    table.xl-wide tbody tr:hover td:first-child {
-        background: var(--rpt-row-hover) !important;
-        box-shadow: -4px 0 0 0 var(--rpt-row-hover), 2px 0 5px var(--rpt-sticky-shadow);
-    }
+    table.xl-wide tbody tr:hover td:first-child { background: var(--rpt-row-hover) !important; box-shadow: -4px 0 0 0 var(--rpt-row-hover), 2px 0 5px var(--rpt-sticky-shadow); }
     table.xl-rpt td.gt-col { background-color: var(--rpt-gt-col-bg) !important; font-weight: 700; }
-
     /* Group Header & Value Colours (Top Color Accent Line on Clean White in Light Mode) */
-    .h-plus   { background: var(--h-plus-bg) !important; color: var(--h-plus-txt) !important; border-top: 2.5px solid var(--h-plus-top) !important; }
-    .h-plus2  { background: var(--h-plus2-bg) !important; color: var(--h-plus2-txt) !important; }
-    .h-minus  { background: var(--h-minus-bg) !important; color: var(--h-minus-txt) !important; border-top: 2.5px solid var(--h-minus-top) !important; }
+    .h-plus { background: var(--h-plus-bg) !important; color: var(--h-plus-txt) !important; border-top: 2.5px solid var(--h-plus-top) !important; }
+    .h-plus2 { background: var(--h-plus2-bg) !important; color: var(--h-plus2-txt) !important; }
+    .h-minus { background: var(--h-minus-bg) !important; color: var(--h-minus-txt) !important; border-top: 2.5px solid var(--h-minus-top) !important; }
     .h-minus2 { background: var(--h-minus2-bg) !important; color: var(--h-minus2-txt) !important; }
-    .h-neu    { background: var(--h-neu-bg) !important; color: var(--h-neu-txt) !important; border-top: 2.5px solid var(--h-neu-top) !important; }
-    .h-neu2   { background: var(--h-neu2-bg) !important; color: var(--h-neu2-txt) !important; }
-    .h-curr   { background: var(--h-curr-bg) !important; color: var(--h-curr-txt) !important; border-top: 2.5px solid var(--h-curr-top) !important; }
-    .h-curr2  { background: var(--h-curr2-bg) !important; color: var(--h-curr2-txt) !important; }
-
+    .h-neu { background: var(--h-neu-bg) !important; color: var(--h-neu-txt) !important; border-top: 2.5px solid var(--h-neu-top) !important; }
+    .h-neu2 { background: var(--h-neu2-bg) !important; color: var(--h-neu2-txt) !important; }
+    .h-curr { background: var(--h-curr-bg) !important; color: var(--h-curr-txt) !important; border-top: 2.5px solid var(--h-curr-top) !important; }
+    .h-curr2 { background: var(--h-curr2-bg) !important; color: var(--h-curr2-txt) !important; }
     .c-plus { color: var(--c-plus-txt) !important; font-weight: 600; }
     .c-minus, .val-neg { color: var(--c-minus-txt) !important; font-weight: 600; }
     .c-curr { color: var(--c-curr-txt) !important; font-weight: 600; }
     .c-profit, .val-pos { color: var(--c-profit-txt) !important; font-weight: 700; }
     .c-neu { color: var(--c-neu-txt) !important; font-weight: 500; }
-
-    tr.gt-row td {
-        background: var(--gt-bg) !important;
-        background-image: none !important;
-        color: var(--gt-txt) !important;
-        font-weight: 700 !important;
-        font-size: 12.5px;
-        border-top: 2px solid var(--gt-border) !important;
-        border-bottom: 2px solid var(--gt-border) !important;
-    }
+    tr.gt-row td { background: var(--gt-bg) !important; background-image: none !important; color: var(--gt-txt) !important; font-weight: 700 !important; font-size: 12.5px; border-top: 2px solid var(--gt-border) !important; border-bottom: 2px solid var(--gt-border) !important; }
     table.xl-rpt tr.gt-row td:first-child,
-    table.xl-wide tr.gt-row td:first-child {
-        background: var(--gt-first-bg) !important;
-        color: var(--gt-first-txt) !important;
-        box-shadow: -4px 0 0 0 var(--gt-first-bg), 2px 0 5px var(--rpt-sticky-shadow);
-    }
+    table.xl-wide tr.gt-row td:first-child { background: var(--gt-first-bg) !important; color: var(--gt-first-txt) !important; box-shadow: -4px 0 0 0 var(--gt-first-bg), 2px 0 5px var(--rpt-sticky-shadow); }
     tr.gt-row td.c-plus { color: var(--gt-plus-txt) !important; }
     tr.gt-row td.c-minus, tr.gt-row td.val-neg { color: var(--gt-minus-txt) !important; }
     tr.gt-row td.c-curr { color: var(--gt-curr-txt) !important; }
@@ -2083,6 +1236,7 @@ def render_styled_report_table(
     fmt_map: dict = None,
     signed_cols: set = None,
     highlight_total_col: bool = False,
+    center_title: bool = False,
 ) -> str:
     if df.empty:
         return ""
@@ -2094,8 +1248,10 @@ def render_styled_report_table(
     col_is_gt = [highlight_total_col and c == "Grand Total" for c in cols]
     col_not_metric = [c != "Metric" for c in cols]
 
+    hdr_cls = "banner-row" if center_title else "rpt-title"
+    hdr_html = f'<div class="{hdr_cls}">{escape(title)}</div>' if title else ""
     html = [
-        f'<div class="rpt-outer"><div class="rpt-title">{escape(title)}</div>'
+        f'{hdr_html}<div class="rpt-outer">'
         '<div class="rpt-wrap"><table class="xl-rpt"><thead><tr>'
     ]
     html.extend(f"<th>{escape(str(c))}</th>" for c in cols)
@@ -2906,11 +2062,11 @@ def render_excel_ledger_html(df_led: pd.DataFrame, block_title: str, banner_text
     fp = lambda v: f"{v:,.2f}%"
     sc = lambda v: "c-profit" if v > 0.004 else ("c-minus" if v < -0.004 else "c-neu")
 
-    html = ['<div class="rpt-outer">']
+    html = []
     if banner_text:
         html.append(f'<div class="banner-row">{escape(banner_text)}</div>')
     html.append(
-        f'<div class="rpt-wrap rpt-wrap-wide"><table class="xl-wide"><thead><tr><th rowspan="2" class="dim-corner">{escape(block_title)}</th>'
+        f'<div class="rpt-outer"><div class="rpt-wrap rpt-wrap-wide"><table class="xl-wide"><thead><tr><th rowspan="2" class="dim-corner">{escape(block_title)}</th>'
         '<th class="h-plus" colspan="4">Opening (+)</th><th class="h-plus" colspan="4">Purchase (+)</th>'
         '<th class="h-plus" colspan="4">New Inward (+)</th><th class="h-plus" colspan="4">Transfer (+)</th>'
         '<th class="h-minus" colspan="4">Sales Invoice (-)</th><th class="h-minus" colspan="4">Transfer (-)</th>'
@@ -3142,11 +2298,11 @@ def render_gio_html(df_gio: pd.DataFrame, dim_title: str, include_expense: bool 
         else ""
     )
 
-    html = ['<div class="rpt-outer">']
+    html = []
     if banner_text:
         html.append(f'<div class="banner-row">{escape(banner_text)}</div>')
     html.append(
-        f'<div class="rpt-wrap rpt-wrap-wide"><table class="xl-wide"><thead><tr><th rowspan="2" class="dim-corner">{escape(dim_title)}</th>'
+        f'<div class="rpt-outer"><div class="rpt-wrap rpt-wrap-wide"><table class="xl-wide"><thead><tr><th rowspan="2" class="dim-corner">{escape(dim_title)}</th>'
         '<th class="h-plus" colspan="3">Opening (+)</th><th class="h-plus" colspan="3">Inward (Purch + New Inw + Trn+)</th>'
         '<th class="h-minus" colspan="5">Outward (Sales + Trn-)</th><th class="h-neu" colspan="3">BALANCE</th>'
         '<th class="h-curr" colspan="3">CURRENT STOCK</th><th class="h-neu" rowspan="2">Per Day Sold $</th>'
@@ -3751,6 +2907,7 @@ def _cached_reval_html(rev_sig, sel_rh_t: tuple, sel_rm_t: tuple, sel_rs_t: tupl
             {c: "cur" for c in nc_m},
             set(nc_m),
             highlight_total_col=True,
+            center_title=True,
         )
         return "html", html
     return "df", rev_df.head(100)
@@ -3955,6 +3112,7 @@ def _cached_total_pl_bundle(io_sig, rev_sig, wl_sig, man_sig, latest_m_lbl: str)
         f"LAXMI DIAMOND PVT. LTD. — Total Stock & Revaluation P/L (Updated till {latest_m_lbl})",
         pl_fmt,
         pl_signed,
+        center_title=True,
     )
     return html, float(gcomp), exp_t
 
