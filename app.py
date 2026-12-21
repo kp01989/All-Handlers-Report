@@ -281,17 +281,6 @@ st.markdown(
         height: 2.9rem !important;
         background: transparent !important;
     }}
-    /* Hide Top-Right Streamlit Toolbar Buttons (Share, Star, Edit, GitHub, Menu) */
-    header[data-testid="stHeader"] div[data-testid="stToolbar"],
-    div[data-testid="stToolbarActions"],
-    div[data-testid="stActionButton"],
-    div[data-testid="stMainMenu"],
-    div[data-testid="stAppDeployButton"],
-    .stAppDeployButton,
-    #MainMenu {{
-        display: none !important;
-        visibility: hidden !important;
-    }}
     .block-container, div[data-testid="stMainBlockContainer"] {{
         padding: 3.6rem 1.5rem 0 1.5rem !important;
         max-width: 100% !important;
@@ -2659,6 +2648,13 @@ else:
     st.markdown(
         """<style>
         header[data-testid="stHeader"],
+        header[data-testid="stHeader"] div[data-testid="stToolbar"],
+        div[data-testid="stToolbarActions"],
+        div[data-testid="stActionButton"],
+        div[data-testid="stMainMenu"],
+        div[data-testid="stAppDeployButton"],
+        .stAppDeployButton,
+        #MainMenu,
         section[data-testid="stSidebar"],
         div[data-testid="collapsedControl"],
         div[data-testid="stSidebarCollapsedControl"],
