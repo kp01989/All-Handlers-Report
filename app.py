@@ -65,11 +65,194 @@ st.set_page_config(
 )
 
 # ==============================================================================
-# UNIFIED DARK THEME, CENTURY GOTHIC FONT & NATIVE FREEZE PANES CSS
+# ADAPTIVE LIGHT / DARK THEME, CENTURY GOTHIC FONT & NATIVE FREEZE PANES CSS
 # ==============================================================================
+def _detect_ui_theme() -> str:
+    try:
+        theme_obj = getattr(st.context, "theme", None)
+        if theme_obj is not None:
+            t_val = theme_obj.get("type") if isinstance(theme_obj, dict) else getattr(theme_obj, "type", None)
+            if str(t_val).strip().lower() in ("light", "dark"):
+                return str(t_val).strip().lower()
+    except Exception:
+        pass
+    return "auto"
+
+
+_DARK_VARS = """
+        --nav-border: #30363d;
+        --nav-text: #94a3b8;
+        --nav-hover-text: #f0f6fc;
+        --nav-hover-bg: rgba(23, 37, 59, 0.55);
+        --nav-hover-border: rgba(56, 189, 248, 0.22);
+        --nav-act-bg: linear-gradient(135deg, #111827 0%, #17253b 50%, #0f172a 100%);
+        --nav-act-text: #f0f6fc;
+        --nav-act-border: rgba(56, 189, 248, 0.42);
+        --nav-act-accent: #38bdf8;
+        --nav-act-shadow: 0 3px 12px rgba(0, 0, 0, 0.42), 0 0 10px rgba(56, 189, 248, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        --brand-bg: linear-gradient(135deg, #111827 0%, #17253b 50%, #0f172a 100%);
+        --brand-border: rgba(56, 189, 248, 0.32);
+        --brand-shadow: 0 4px 16px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+        --scroll-track: #0e1117;
+        --scroll-thumb: #30363d;
+        --scroll-thumb-hover: #484f58;
+        --slicer-bg: #1c2431;
+        --slicer-txt: #f0f6fc;
+        --slicer-accent: #58a6ff;
+        --lock-bg: linear-gradient(135deg, #111827 0%, #17253b 55%, #0f172a 100%);
+        --lock-border: rgba(56, 189, 248, 0.38);
+        --lock-shadow: 0 6px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        --lock-hdr: #f0f6fc;
+        --lock-sub: #94a3b8;
+        --rpt-outer-bg: #0e1117;
+        --rpt-outer-border: #30363d;
+        --rpt-outer-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+        --rpt-title-bg: linear-gradient(90deg, #161b22, #1f2937);
+        --rpt-title-txt: #f0f6fc;
+        --rpt-title-border: #30363d;
+        --rpt-grid: #262c36;
+        --rpt-grid-strong: #30363d;
+        --rpt-txt: #e6edf3;
+        --rpt-row-odd: #0e1117;
+        --rpt-row-even: #131720;
+        --rpt-row-hover: #1c2431;
+        --rpt-th-bg: #161b22;
+        --rpt-th-txt: #c9d1d9;
+        --rpt-sticky-bg: #161b22;
+        --rpt-sticky-txt: #f0f6fc;
+        --rpt-sticky-hdr-bg: #1c2431;
+        --rpt-sticky-shadow: rgba(0, 0, 0, 0.35);
+        --rpt-corner-bg: #193252;
+        --rpt-corner-grad: linear-gradient(135deg, #1c3a5e 0%, #132842 100%);
+        --rpt-corner-txt: #e0f2fe;
+        --rpt-corner-border: #386492;
+        --rpt-gt-col-bg: #17202e;
+        --h-plus-bg: #161b22;
+        --h-plus-txt: #9ab9d4;
+        --h-plus2-bg: #1c2128;
+        --h-plus2-txt: #a7c2d9;
+        --h-minus-bg: #161b22;
+        --h-minus-txt: #d69494;
+        --h-minus2-bg: #1c2128;
+        --h-minus2-txt: #dea5a5;
+        --h-neu-bg: #161b22;
+        --h-neu-txt: #d8dee6;
+        --h-neu2-bg: #1c2128;
+        --h-neu2-txt: #b8c2ce;
+        --c-plus-txt: #89aecb;
+        --c-minus-txt: #d48484;
+        --c-profit-txt: #3fa35b;
+        --c-neu-txt: #d8dee6;
+        --gt-bg: #1f2d40;
+        --gt-txt: #ffffff;
+        --gt-border: #4a6b8a;
+        --gt-first-bg: #25374f;
+        --gt-first-txt: #f0f4f8;
+        --gt-plus-txt: #a5c4dd;
+        --gt-minus-txt: #e2a0a0;
+        --gt-profit-txt: #5eb876;
+        --gt-neu-txt: #ffffff;
+        --log-hdr: #9ab9d4;
+        --log-border: #30363d;
+        --log-txt: #c9d1d9;
+        --log-strong: #f0f6fc;
+"""
+
+_LIGHT_VARS = """
+        --nav-border: #cbd5e1;
+        --nav-text: #475569;
+        --nav-hover-text: #0f172a;
+        --nav-hover-bg: #e2e8f0;
+        --nav-hover-border: #94a3b8;
+        --nav-act-bg: linear-gradient(135deg, #163254 0%, #1e4672 100%);
+        --nav-act-text: #ffffff;
+        --nav-act-border: #1e4672;
+        --nav-act-accent: #0284c7;
+        --nav-act-shadow: 0 2px 10px rgba(15, 39, 68, 0.22);
+        --brand-bg: linear-gradient(135deg, #0f2744 0%, #1d426c 55%, #163254 100%);
+        --brand-border: rgba(30, 64, 175, 0.28);
+        --brand-shadow: 0 4px 14px rgba(15, 39, 68, 0.16);
+        --scroll-track: #f1f5f9;
+        --scroll-thumb: #cbd5e1;
+        --scroll-thumb-hover: #94a3b8;
+        --slicer-bg: #e8f1fb;
+        --slicer-txt: #0f294a;
+        --slicer-accent: #2563eb;
+        --lock-bg: linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%);
+        --lock-border: #cbd5e1;
+        --lock-shadow: 0 6px 20px rgba(15, 23, 42, 0.10);
+        --lock-hdr: #0f172a;
+        --lock-sub: #475569;
+        --rpt-outer-bg: #ffffff;
+        --rpt-outer-border: #cbd5e1;
+        --rpt-outer-shadow: 0 2px 10px rgba(15, 23, 42, 0.07);
+        --rpt-title-bg: linear-gradient(90deg, #1b365d, #274c77);
+        --rpt-title-txt: #ffffff;
+        --rpt-title-border: #162c4a;
+        --rpt-grid: #dce4ee;
+        --rpt-grid-strong: #94a3b8;
+        --rpt-txt: #1e293b;
+        --rpt-row-odd: #ffffff;
+        --rpt-row-even: #f8fafc;
+        --rpt-row-hover: #e0f2fe;
+        --rpt-th-bg: #edf2f7;
+        --rpt-th-txt: #1e293b;
+        --rpt-sticky-bg: #f1f5f9;
+        --rpt-sticky-txt: #0f172a;
+        --rpt-sticky-hdr-bg: #e2e8f0;
+        --rpt-sticky-shadow: rgba(15, 23, 42, 0.10);
+        --rpt-corner-bg: #1e3a5f;
+        --rpt-corner-grad: linear-gradient(135deg, #1e3a5f 0%, #2a4f7c 100%);
+        --rpt-corner-txt: #ffffff;
+        --rpt-corner-border: #60a5fa;
+        --rpt-gt-col-bg: #eaf2fb;
+        --h-plus-bg: #dbeafe;
+        --h-plus-txt: #1e3a8a;
+        --h-plus2-bg: #eff6ff;
+        --h-plus2-txt: #1d4ed8;
+        --h-minus-bg: #fee2e2;
+        --h-minus-txt: #991b1b;
+        --h-minus2-bg: #fef2f2;
+        --h-minus2-txt: #b91c1c;
+        --h-neu-bg: #e2e8f0;
+        --h-neu-txt: #0f172a;
+        --h-neu2-bg: #f1f5f9;
+        --h-neu2-txt: #334155;
+        --c-plus-txt: #1d4ed8;
+        --c-minus-txt: #b91c1c;
+        --c-profit-txt: #15803d;
+        --c-neu-txt: #1e293b;
+        --gt-bg: #dbe8f8;
+        --gt-txt: #0f172a;
+        --gt-border: #648cb8;
+        --gt-first-bg: #c6dcf5;
+        --gt-first-txt: #0f294a;
+        --gt-plus-txt: #1e3a8a;
+        --gt-minus-txt: #991b1b;
+        --gt-profit-txt: #14532d;
+        --gt-neu-txt: #0f172a;
+        --log-hdr: #1e3a8a;
+        --log-border: #cbd5e1;
+        --log-txt: #334155;
+        --log-strong: #0f172a;
+"""
+
+_ACTIVE_UI_THEME = _detect_ui_theme()
+if _ACTIVE_UI_THEME == "light":
+    _THEME_ROOT_CSS = f":root {{{_LIGHT_VARS}}}"
+elif _ACTIVE_UI_THEME == "dark":
+    _THEME_ROOT_CSS = f":root {{{_DARK_VARS}}}"
+else:
+    _THEME_ROOT_CSS = (
+        f":root {{{_DARK_VARS}}}\n"
+        f"    @media (prefers-color-scheme: light) {{ :root {{{_LIGHT_VARS}}} }}"
+    )
+
 st.markdown(
-    """<style>
+    f"""<style>
     @import url('https://fonts.googleapis.com/css2?family=Questrial&display=swap');
+
+    {_THEME_ROOT_CSS}
 
     /* Global Century Gothic Font Across Entire App (Icons Safe) */
     :root, html, body, .stApp,
@@ -83,21 +266,21 @@ st.markdown(
     .stApp p, .stApp label, .stApp button, .stApp input, .stApp textarea,
     .stApp select, .stApp th, .stApp td, .stApp li,
     [data-baseweb="select"], [data-baseweb="input"], [data-baseweb="popover"],
-    [data-baseweb="menu"], [data-baseweb="tooltip"] {
+    [data-baseweb="menu"], [data-baseweb="tooltip"] {{
         font-family: 'Century Gothic', 'Questrial', 'AppleGothic', sans-serif !important;
         --font: 'Century Gothic', 'Questrial', 'AppleGothic', sans-serif;
         --gdg-font-family: 'Century Gothic', 'Questrial', 'AppleGothic', sans-serif;
-    }
+    }}
     span[data-testid="stIconMaterial"],
     .material-symbols-rounded,
-    .material-icons {
+    .material-icons {{
         font-family: 'Material Symbols Rounded', 'Material Icons' !important;
-    }
+    }}
 
-    header[data-testid="stHeader"] {
+    header[data-testid="stHeader"] {{
         height: 2.9rem !important;
         background: transparent !important;
-    }
+    }}
     /* Hide Top-Right Streamlit Toolbar Buttons (Share, Star, Edit, GitHub, Menu) */
     header[data-testid="stHeader"] div[data-testid="stToolbar"],
     div[data-testid="stToolbarActions"],
@@ -105,21 +288,21 @@ st.markdown(
     div[data-testid="stMainMenu"],
     div[data-testid="stAppDeployButton"],
     .stAppDeployButton,
-    #MainMenu {
+    #MainMenu {{
         display: none !important;
         visibility: hidden !important;
-    }
-    .block-container, div[data-testid="stMainBlockContainer"] {
+    }}
+    .block-container, div[data-testid="stMainBlockContainer"] {{
         padding: 3.6rem 1.5rem 0 1.5rem !important;
         max-width: 100% !important;
         width: 100% !important;
         box-sizing: border-box !important;
-    }
-    section[data-testid="stMain"] { overflow-y: hidden !important; }
-    div[data-testid="stMetricValue"] { font-size: 1.4rem; }
+    }}
+    section[data-testid="stMain"] {{ overflow-y: hidden !important; }}
+    div[data-testid="stMetricValue"] {{ font-size: 1.4rem; }}
 
     /* Brand Header Bar (Main Page Top — Frozen Above Tabs) */
-    .app-brand-bar {
+    .app-brand-bar {{
         position: relative;
         display: flex;
         align-items: center;
@@ -128,19 +311,19 @@ st.markdown(
         box-sizing: border-box;
         padding: 10px 18px;
         margin-bottom: 8px;
-        background: linear-gradient(135deg, #111827 0%, #17253b 50%, #0f172a 100%);
-        border: 1px solid rgba(56, 189, 248, 0.32);
+        background: var(--brand-bg);
+        border: 1px solid var(--brand-border);
         border-radius: 12px;
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.07);
-    }
-    .app-brand-left { display: flex; align-items: center; gap: 13px; }
-    .app-brand-logo svg {
+        box-shadow: var(--brand-shadow);
+    }}
+    .app-brand-left {{ display: flex; align-items: center; gap: 13px; }}
+    .app-brand-logo svg {{
         width: 40px;
         height: 40px;
         display: block;
         filter: drop-shadow(0 2px 8px rgba(56, 189, 248, 0.35));
-    }
-    .app-brand-title {
+    }}
+    .app-brand-title {{
         font-size: 1.44rem;
         font-weight: 800;
         color: #f0f6fc;
@@ -148,16 +331,16 @@ st.markdown(
         line-height: 1.15;
         margin: 0;
         text-shadow: 0 1px 6px rgba(56, 189, 248, 0.18);
-    }
-    .app-brand-sub {
+    }}
+    .app-brand-sub {{
         font-size: 0.76rem;
-        color: #94a3b8;
+        color: #cbd5e1;
         letter-spacing: 0.9px;
         text-transform: uppercase;
         margin-top: 2px;
         font-weight: 600;
-    }
-    .app-brand-pill {
+    }}
+    .app-brand-pill {{
         position: absolute;
         right: 16px;
         background: rgba(15, 23, 42, 0.78);
@@ -168,17 +351,17 @@ st.markdown(
         padding: 5px 13px;
         border-radius: 20px;
         letter-spacing: 0.35px;
-    }
+    }}
 
-    /* Frozen Top Navigation Bars (Matching Header Navy-Cyan Glass Effect) */
-    div.st-key-nav-main-bar, div.st-key-nav-sub-bar {
+    /* Frozen Top Navigation Bars (Adaptive Light / Dark) */
+    div.st-key-nav-main-bar, div.st-key-nav-sub-bar {{
         width: 100% !important;
         max-width: 100% !important;
-        border-bottom: 1px solid #30363d;
+        border-bottom: 1px solid var(--nav-border);
         padding-bottom: 6px;
         margin-bottom: 4px;
-    }
-    div.st-key-nav-main-bar button, div.st-key-nav-sub-bar button {
+    }}
+    div.st-key-nav-main-bar button, div.st-key-nav-sub-bar button {{
         border: 1px solid transparent !important;
         border-radius: 8px !important;
         background: transparent !important;
@@ -186,32 +369,30 @@ st.markdown(
         padding: 5px 8px !important;
         font-size: 12.5px !important;
         font-weight: 600 !important;
-        color: #94a3b8 !important;
+        color: var(--nav-text) !important;
         border-bottom: 2px solid transparent !important;
         transition: all 0.18s ease;
-    }
-    div.st-key-nav-main-bar button:hover, div.st-key-nav-sub-bar button:hover {
-        color: #f0f6fc !important;
-        background: rgba(23, 37, 59, 0.55) !important;
-        border: 1px solid rgba(56, 189, 248, 0.22) !important;
-    }
+    }}
+    div.st-key-nav-main-bar button:hover, div.st-key-nav-sub-bar button:hover {{
+        color: var(--nav-hover-text) !important;
+        background: var(--nav-hover-bg) !important;
+        border: 1px solid var(--nav-hover-border) !important;
+    }}
     div.st-key-nav-main-bar button[kind="primary"],
     div.st-key-nav-main-bar button[data-testid="stBaseButton-primary"],
     div.st-key-nav-sub-bar button[kind="primary"],
-    div.st-key-nav-sub-bar button[data-testid="stBaseButton-primary"] {
-        color: #f0f6fc !important;
+    div.st-key-nav-sub-bar button[data-testid="stBaseButton-primary"] {{
+        color: var(--nav-act-text) !important;
         font-weight: 700 !important;
-        background: linear-gradient(135deg, #111827 0%, #17253b 50%, #0f172a 100%) !important;
-        border: 1px solid rgba(56, 189, 248, 0.42) !important;
-        border-bottom: 2px solid #38bdf8 !important;
-        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.42),
-                    0 0 10px rgba(56, 189, 248, 0.14),
-                    inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
-        text-shadow: 0 1px 6px rgba(56, 189, 248, 0.25);
-    }
+        background: var(--nav-act-bg) !important;
+        border: 1px solid var(--nav-act-border) !important;
+        border-bottom: 2px solid var(--nav-act-accent) !important;
+        box-shadow: var(--nav-act-shadow) !important;
+        text-shadow: 0 1px 6px rgba(56, 189, 248, 0.22);
+    }}
 
     /* Native Freeze Panes + Uniform 100% Table Width */
-    div[class*="st-key-scroll-body-main-"] {
+    div[class*="st-key-scroll-body-main-"] {{
         width: 100% !important;
         max-width: 100% !important;
         box-sizing: border-box !important;
@@ -222,8 +403,8 @@ st.markdown(
         overflow-x: hidden !important;
         padding: 8px 4px 56px 0 !important;
         scrollbar-gutter: stable;
-    }
-    div[class*="st-key-scroll-body-reports-"] {
+    }}
+    div[class*="st-key-scroll-body-reports-"] {{
         width: 100% !important;
         max-width: 100% !important;
         box-sizing: border-box !important;
@@ -234,8 +415,8 @@ st.markdown(
         overflow-x: hidden !important;
         padding: 8px 4px 64px 0 !important;
         scrollbar-gutter: stable;
-    }
-    div[class*="st-key-scroll-body-"] > * { flex-shrink: 0 !important; }
+    }}
+    div[class*="st-key-scroll-body-"] > * {{ flex-shrink: 0 !important; }}
     div[class*="st-key-scroll-body-"] div[data-testid="stVerticalBlockBorderWrapper"],
     div[class*="st-key-scroll-body-"] div[data-testid="stVerticalBlockBorderWrapper"] > div,
     div[class*="st-key-scroll-body-"] div[data-testid="stVerticalBlock"],
@@ -246,92 +427,93 @@ st.markdown(
     div[class*="st-key-scroll-body-"] div[data-testid="stElementContainer"]:has(div[data-testid="stAlert"]),
     div[class*="st-key-scroll-body-"] div[data-testid="stElementContainer"]:has(div[data-testid="stExpander"]),
     div[class*="st-key-scroll-body-"] div[data-testid="stMarkdown"],
-    div[class*="st-key-scroll-body-"] div[data-testid="stMarkdownContainer"] {
+    div[class*="st-key-scroll-body-"] div[data-testid="stMarkdownContainer"] {{
         width: 100% !important;
         max-width: 100% !important;
         min-width: 0 !important;
         box-sizing: border-box !important;
-    }
+    }}
 
     /* Compact Content-Fitted Action Rows, Buttons & Uploaders */
     div[class*="st-key-scroll-body-"] > div[data-testid="stElementContainer"]:has(> div[data-testid="stButton"]),
-    div[class*="st-key-scroll-body-"] > div[data-testid="stElementContainer"]:has(> div[data-testid="stDownloadButton"]) {
+    div[class*="st-key-scroll-body-"] > div[data-testid="stElementContainer"]:has(> div[data-testid="stDownloadButton"]) {{
         width: fit-content !important;
         max-width: 100% !important;
-    }
+    }}
     div[class*="st-key-scroll-body-"] > div[data-testid="stElementContainer"] div[data-testid="stButton"] button,
     div[class*="st-key-scroll-body-"] > div[data-testid="stElementContainer"] div[data-testid="stDownloadButton"] button,
     div[class*="st-key-compact-row-"] div[data-testid="stButton"] button,
-    div[class*="st-key-compact-row-"] div[data-testid="stDownloadButton"] button {
+    div[class*="st-key-compact-row-"] div[data-testid="stDownloadButton"] button {{
         width: auto !important;
         padding: 0.42rem 1.25rem !important;
         border-radius: 8px !important;
         font-weight: 600 !important;
-    }
-    div[class*="st-key-compact-row-"] {
+    }}
+    div[class*="st-key-compact-row-"] {{
         display: flex !important;
         flex-direction: row !important;
         flex-wrap: wrap !important;
         align-items: flex-end !important;
         gap: 14px !important;
         width: 100% !important;
-    }
+    }}
     div[class*="st-key-compact-row-"] > div[data-testid="stElementContainer"],
-    div[class*="st-key-compact-row-"] > .element-container {
+    div[class*="st-key-compact-row-"] > .element-container {{
         width: auto !important;
         max-width: 100% !important;
         flex: 0 0 auto !important;
-    }
-    div[class*="st-key-compact-row-"] div[data-testid="stFileUploader"] {
+    }}
+    div[class*="st-key-compact-row-"] div[data-testid="stFileUploader"] {{
         width: 360px !important;
         max-width: 100% !important;
-    }
-    div[class*="st-key-compact-row-"] div[data-testid="stFileUploader"] section {
+    }}
+    div[class*="st-key-compact-row-"] div[data-testid="stFileUploader"] section {{
         padding: 6px 12px !important;
         min-height: 38px !important;
-    }
-    div[class*="st-key-scroll-body-"] div[data-testid="stExpander"] div[data-testid="stFileUploader"] {
+    }}
+    div[class*="st-key-scroll-body-"] div[data-testid="stExpander"] div[data-testid="stFileUploader"] {{
         max-width: 440px !important;
-    }
+    }}
+
     /* Content-Fitted Slicer Buttons & Header Row (Text Width + Slight Padding) */
-    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] {
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] {{
         display: flex !important;
         flex-direction: row !important;
         flex-wrap: nowrap !important;
         align-items: center !important;
         gap: 8px !important;
         width: 100% !important;
-    }
-    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] > div[data-testid="stElementContainer"]:has(div[data-testid="stMarkdown"]) {
+    }}
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] > div[data-testid="stElementContainer"]:has(div[data-testid="stMarkdown"]) {{
         width: auto !important;
         flex: 1 1 auto !important;
         min-width: 0 !important;
-    }
-    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] > div[data-testid="stElementContainer"]:has(div[data-testid="stButton"]) {
+    }}
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] > div[data-testid="stElementContainer"]:has(div[data-testid="stButton"]) {{
         width: auto !important;
         flex: 0 0 auto !important;
-    }
-    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] .slicer-hdr {
+    }}
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] .slicer-hdr {{
         margin-bottom: 0 !important;
-    }
-    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-flex-"] {
+    }}
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-flex-"] {{
         display: flex !important;
         flex-direction: row !important;
         flex-wrap: wrap !important;
         align-items: center !important;
         gap: 6px !important;
         width: 100% !important;
-    }
+    }}
     div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-flex-"] > div[data-testid="stElementContainer"],
     div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-flex-"] > .element-container,
     div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-flex-"] div[data-testid="stButton"],
-    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] div[data-testid="stButton"] {
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] div[data-testid="stButton"] {{
         width: auto !important;
         max-width: 100% !important;
         flex: 0 0 auto !important;
-    }
+    }}
     div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-flex-"] div[data-testid="stButton"] button,
-    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] div[data-testid="stButton"] button {
+    div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] div[data-testid="stButton"] button {{
         width: auto !important;
         min-width: 0 !important;
         padding: 0.28rem 0.78rem !important;
@@ -339,162 +521,183 @@ st.markdown(
         border-radius: 7px !important;
         white-space: nowrap !important;
         font-size: 12.5px !important;
-    }
-    /* Admin Security Lock Card (Navy-Cyan Glass) */
-    div[class*="st-key-admin-lock-card-"] {
-        background: linear-gradient(135deg, #111827 0%, #17253b 55%, #0f172a 100%) !important;
-        border: 1px solid rgba(56, 189, 248, 0.38) !important;
+    }}
+
+    /* Admin Security Lock Card */
+    div[class*="st-key-admin-lock-card-"] {{
+        background: var(--lock-bg) !important;
+        border: 1px solid var(--lock-border) !important;
         border-radius: 12px !important;
         padding: 16px 20px !important;
-        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
-    }
-    .admin-lock-hdr {
+        box-shadow: var(--lock-shadow) !important;
+    }}
+    .admin-lock-hdr {{
         font-size: 1.05rem;
         font-weight: 700;
-        color: #f0f6fc;
+        color: var(--lock-hdr);
         margin-bottom: 4px;
-    }
-    .admin-lock-sub {
+    }}
+    .admin-lock-sub {{
         font-size: 0.82rem;
-        color: #94a3b8;
+        color: var(--lock-sub);
         margin-bottom: 12px;
-    }
+    }}
+
     /* Sleek Scrollbars */
     div[class*="st-key-scroll-body-"]::-webkit-scrollbar,
-    .rpt-wrap::-webkit-scrollbar { width: 7px; height: 8px; }
+    .rpt-wrap::-webkit-scrollbar {{ width: 7px; height: 8px; }}
     div[class*="st-key-scroll-body-"]::-webkit-scrollbar-track,
-    .rpt-wrap::-webkit-scrollbar-track { background: #0e1117; }
+    .rpt-wrap::-webkit-scrollbar-track {{ background: var(--scroll-track); }}
     div[class*="st-key-scroll-body-"]::-webkit-scrollbar-thumb,
-    .rpt-wrap::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
+    .rpt-wrap::-webkit-scrollbar-thumb {{ background: var(--scroll-thumb); border-radius: 4px; }}
     div[class*="st-key-scroll-body-"]::-webkit-scrollbar-thumb:hover,
-    .rpt-wrap::-webkit-scrollbar-thumb:hover { background: #484f58; }
+    .rpt-wrap::-webkit-scrollbar-thumb:hover {{ background: var(--scroll-thumb-hover); }}
 
-    /* Slicers & Unified Report Tables (Bleed-Free Sticky First Column) */
-    .slicer-hdr {
-        background: #1c2431;
-        color: #f0f6fc;
+    /* Slicers & Unified Report Tables (Adaptive Light / Dark + Bleed-Free Sticky Col) */
+    .slicer-hdr {{
+        background: var(--slicer-bg);
+        color: var(--slicer-txt);
         font-weight: 700;
         font-size: 13px;
         padding: 5px 10px;
         border-radius: 5px;
-        border-left: 3px solid #58a6ff;
+        border-left: 3px solid var(--slicer-accent);
         margin-bottom: 6px;
         letter-spacing: 0.3px;
-    }
-    .rpt-outer {
+    }}
+    .rpt-outer {{
         display: block;
         width: 100% !important;
         max-width: 100% !important;
         box-sizing: border-box;
-        border: 1px solid #30363d;
-        border-radius: 6px;
+        border: 1px solid var(--rpt-outer-border);
+        border-radius: 8px;
         overflow: hidden;
-        background: #0e1117;
+        background: var(--rpt-outer-bg);
         margin-bottom: 20px;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-    }
-    .rpt-title, .banner-row {
-        background: linear-gradient(90deg, #161b22, #1f2937);
-        color: #f0f6fc;
+        box-shadow: var(--rpt-outer-shadow);
+    }}
+    .rpt-title, .banner-row {{
+        background: var(--rpt-title-bg);
+        color: var(--rpt-title-txt);
         font-weight: 700;
-        border-bottom: 1px solid #30363d;
+        border-bottom: 1px solid var(--rpt-title-border);
         letter-spacing: 0.3px;
-    }
-    .rpt-title { font-size: 14px; padding: 8px 12px; }
-    .banner-row { font-size: 15px; text-align: center; padding: 7px; }
-    .rpt-wrap {
+    }}
+    .rpt-title {{ font-size: 14px; padding: 8px 12px; }}
+    .banner-row {{ font-size: 15px; text-align: center; padding: 7px; }}
+    .rpt-wrap {{
         display: block;
         width: 100% !important;
         max-width: 100% !important;
         box-sizing: border-box;
         overflow-x: auto;
-        background: #0e1117;
-    }
+        background: var(--rpt-outer-bg);
+    }}
 
-    table.xl-rpt, table.xl-wide {
+    table.xl-rpt, table.xl-wide {{
         border-collapse: separate;
         border-spacing: 0;
-        color: #e6edf3;
-    }
-    table.xl-rpt { font-size: 12.5px; width: 100% !important; min-width: 100% !important; }
-    table.xl-wide { font-size: 12px; width: max-content; min-width: 100% !important; }
+        color: var(--rpt-txt);
+    }}
+    table.xl-rpt {{ font-size: 12.5px; width: 100% !important; min-width: 100% !important; }}
+    table.xl-wide {{ font-size: 12px; width: max-content; min-width: 100% !important; }}
     table.xl-rpt th, table.xl-rpt td,
-    table.xl-wide th, table.xl-wide td {
-        border-right: 1px solid #262c36;
-        border-bottom: 1px solid #262c36;
+    table.xl-wide th, table.xl-wide td {{
+        border-right: 1px solid var(--rpt-grid);
+        border-bottom: 1px solid var(--rpt-grid);
         text-align: right;
         white-space: nowrap;
-    }
-    table.xl-rpt th, table.xl-rpt td { padding: 6px 10px; }
-    table.xl-wide th, table.xl-wide td { padding: 5px 8px; }
-    table.xl-rpt th, table.xl-wide th {
-        background: #161b22;
-        color: #c9d1d9;
+    }}
+    table.xl-rpt th, table.xl-rpt td {{ padding: 6px 10px; }}
+    table.xl-wide th, table.xl-wide td {{ padding: 5px 8px; }}
+    table.xl-rpt th, table.xl-wide th {{
+        background: var(--rpt-th-bg);
+        color: var(--rpt-th-txt);
         text-align: center;
         font-weight: 700;
-    }
+    }}
     table.xl-rpt thead tr:last-child th,
     table.xl-wide thead tr:last-child th,
-    table.xl-wide thead th[rowspan="2"] {
-        border-bottom: 2px solid #30363d;
-    }
+    table.xl-wide thead th[rowspan="2"] {{
+        border-bottom: 2px solid var(--rpt-grid-strong);
+    }}
 
     table.xl-rpt th:first-child, table.xl-rpt td:first-child,
-    table.xl-wide th:first-child:not(.h-plus2), table.xl-wide td:first-child {
+    table.xl-wide th:first-child:not(.h-plus2), table.xl-wide td:first-child {{
         position: sticky;
         left: 0;
         z-index: 4;
         text-align: left;
         font-weight: 700;
-        color: #f0f6fc;
-        background: #161b22 !important;
-        border-right: 2px solid #30363d;
-        box-shadow: -4px 0 0 0 #161b22, 2px 0 4px rgba(0, 0, 0, 0.35);
-    }
-    table.xl-rpt th:first-child, table.xl-wide th:first-child:not(.h-plus2) {
-        background: #1c2431 !important;
+        color: var(--rpt-sticky-txt);
+        background: var(--rpt-sticky-bg) !important;
+        border-right: 2px solid var(--rpt-grid-strong);
+        box-shadow: -4px 0 0 0 var(--rpt-sticky-bg), 2px 0 4px var(--rpt-sticky-shadow);
+    }}
+    table.xl-rpt th:first-child, table.xl-wide th:first-child:not(.h-plus2) {{
+        background: var(--rpt-sticky-hdr-bg) !important;
         z-index: 5;
-        box-shadow: -4px 0 0 0 #1c2431, 2px 0 4px rgba(0, 0, 0, 0.35);
-    }
+        box-shadow: -4px 0 0 0 var(--rpt-sticky-hdr-bg), 2px 0 4px var(--rpt-sticky-shadow);
+    }}
+
+    /* Top-Left Corner Dimension Header (Goods In-Out & Ledger — Centered, Larger, Theme-Matched) */
+    table.xl-wide th.dim-corner {{
+        position: sticky;
+        left: 0;
+        z-index: 6;
+        text-align: center !important;
+        vertical-align: middle !important;
+        font-size: 14px !important;
+        font-weight: 800 !important;
+        letter-spacing: 0.45px;
+        padding: 8px 14px !important;
+        background: var(--rpt-corner-grad) !important;
+        color: var(--rpt-corner-txt) !important;
+        border-right: 2px solid var(--rpt-corner-border) !important;
+        border-bottom: 2px solid var(--rpt-corner-border) !important;
+        box-shadow: -4px 0 0 0 var(--rpt-corner-bg), 2px 0 5px var(--rpt-sticky-shadow) !important;
+    }}
+
     table.xl-rpt tbody tr:nth-child(odd) td,
-    table.xl-wide tbody tr:nth-child(odd) td { background: #0e1117; }
+    table.xl-wide tbody tr:nth-child(odd) td {{ background: var(--rpt-row-odd); }}
     table.xl-rpt tbody tr:nth-child(even) td,
-    table.xl-wide tbody tr:nth-child(even) td { background: #131720; }
+    table.xl-wide tbody tr:nth-child(even) td {{ background: var(--rpt-row-even); }}
     table.xl-rpt tbody tr:hover td,
-    table.xl-wide tbody tr:hover td { background: #1c2431; }
-    table.xl-rpt td.gt-col { background: #17202e !important; font-weight: 700; }
+    table.xl-wide tbody tr:hover td {{ background: var(--rpt-row-hover); }}
+    table.xl-rpt td.gt-col {{ background: var(--rpt-gt-col-bg) !important; font-weight: 700; }}
 
-    /* Group Header & Value Colours */
-    .h-plus   { background: #161b22 !important; color: #9ab9d4 !important; }
-    .h-plus2  { background: #1c2128 !important; color: #a7c2d9 !important; }
-    .h-minus  { background: #161b22 !important; color: #d69494 !important; }
-    .h-minus2 { background: #1c2128 !important; color: #dea5a5 !important; }
-    .h-neu    { background: #161b22 !important; color: #d8dee6 !important; }
-    .h-neu2   { background: #1c2128 !important; color: #b8c2ce !important; }
+    /* Group Header & Value Colours (Adaptive Light / Dark) */
+    .h-plus   {{ background: var(--h-plus-bg) !important; color: var(--h-plus-txt) !important; }}
+    .h-plus2  {{ background: var(--h-plus2-bg) !important; color: var(--h-plus2-txt) !important; }}
+    .h-minus  {{ background: var(--h-minus-bg) !important; color: var(--h-minus-txt) !important; }}
+    .h-minus2 {{ background: var(--h-minus2-bg) !important; color: var(--h-minus2-txt) !important; }}
+    .h-neu    {{ background: var(--h-neu-bg) !important; color: var(--h-neu-txt) !important; }}
+    .h-neu2   {{ background: var(--h-neu2-bg) !important; color: var(--h-neu2-txt) !important; }}
 
-    .c-plus { color: #89aecb !important; font-weight: 500; }
-    .c-minus, .val-neg { color: #d48484 !important; font-weight: 500; }
-    .c-profit, .val-pos { color: #3fa35b !important; font-weight: 600; }
-    .c-neu { color: #d8dee6 !important; }
+    .c-plus {{ color: var(--c-plus-txt) !important; font-weight: 500; }}
+    .c-minus, .val-neg {{ color: var(--c-minus-txt) !important; font-weight: 500; }}
+    .c-profit, .val-pos {{ color: var(--c-profit-txt) !important; font-weight: 600; }}
+    .c-neu {{ color: var(--c-neu-txt) !important; }}
 
-    tr.gt-row td {
-        background: #1f2d40 !important;
-        color: #ffffff !important;
+    tr.gt-row td {{
+        background: var(--gt-bg) !important;
+        color: var(--gt-txt) !important;
         font-weight: 700 !important;
         font-size: 12.5px;
-        border-top: 2px solid #4a6b8a !important;
-        border-bottom: 2px solid #4a6b8a !important;
-    }
+        border-top: 2px solid var(--gt-border) !important;
+        border-bottom: 2px solid var(--gt-border) !important;
+    }}
     table.xl-rpt tr.gt-row td:first-child,
-    table.xl-wide tr.gt-row td:first-child {
-        background: #25374f !important;
-        color: #f0f4f8 !important;
-        box-shadow: -4px 0 0 0 #25374f, 2px 0 4px rgba(0, 0, 0, 0.35);
-    }
-    tr.gt-row td.c-plus { color: #a5c4dd !important; }
-    tr.gt-row td.c-minus, tr.gt-row td.val-neg { color: #e2a0a0 !important; }
-    tr.gt-row td.c-profit, tr.gt-row td.val-pos { color: #5eb876 !important; }
-    tr.gt-row td.c-neu { color: #ffffff !important; }
+    table.xl-wide tr.gt-row td:first-child {{
+        background: var(--gt-first-bg) !important;
+        color: var(--gt-first-txt) !important;
+        box-shadow: -4px 0 0 0 var(--gt-first-bg), 2px 0 4px var(--rpt-sticky-shadow);
+    }}
+    tr.gt-row td.c-plus {{ color: var(--gt-plus-txt) !important; }}
+    tr.gt-row td.c-minus, tr.gt-row td.val-neg {{ color: var(--gt-minus-txt) !important; }}
+    tr.gt-row td.c-profit, tr.gt-row td.val-pos {{ color: var(--gt-profit-txt) !important; }}
+    tr.gt-row td.c-neu {{ color: var(--gt-neu-txt) !important; }}
     </style>""",
     unsafe_allow_html=True,
 )
@@ -1736,14 +1939,14 @@ def render_excel_ledger_html(df_led: pd.DataFrame, block_title: str, banner_text
     if banner_text:
         html.append(f'<div class="banner-row">{escape(banner_text)}</div>')
     html.append(
-        '<div class="rpt-wrap"><table class="xl-wide"><thead><tr><th></th>'
+        f'<div class="rpt-wrap"><table class="xl-wide"><thead><tr><th rowspan="2" class="dim-corner">{escape(block_title)}</th>'
         '<th class="h-plus" colspan="4">Opening (+)</th><th class="h-plus" colspan="4">Purchase (+)</th>'
         '<th class="h-plus" colspan="4">New Inward (+)</th><th class="h-plus" colspan="4">Transfer (+)</th>'
         '<th class="h-minus" colspan="4">Sales Invoice (-)</th><th class="h-minus" colspan="4">Transfer (-)</th>'
         '<th class="h-minus">Weight Loss (-)</th><th class="h-minus">Expense (-)</th><th class="h-plus">Interest (+)</th>'
         '<th class="h-neu">Stock Revaluation (+/-)</th><th class="h-neu" colspan="4">Closing (Effective)</th>'
         '<th class="h-neu" colspan="2">Closing (Current)</th><th class="h-neu" colspan="2">Actual P/L</th><th class="h-neu">Sale %</th></tr>'
-        f'<tr><th>{escape(block_title)}</th>'
+        '<tr>'
         + '<th class="h-plus2">Pcs</th><th class="h-plus2">Weight</th><th class="h-plus2">$/Cts</th><th class="h-plus2">Amount $</th>' * 4
         + '<th class="h-minus2">Pcs</th><th class="h-minus2">Weight</th><th class="h-minus2">$/Cts</th><th class="h-minus2">Amount $</th>' * 2
         + '<th class="h-minus2">Cts</th><th class="h-minus2">Amount $</th><th class="h-plus2">Amount $</th><th class="h-neu2">Amount $</th>'
@@ -1968,7 +2171,7 @@ def render_gio_html(df_gio: pd.DataFrame, dim_title: str, include_expense: bool 
     if banner_text:
         html.append(f'<div class="banner-row">{escape(banner_text)}</div>')
     html.append(
-        f'<div class="rpt-wrap"><table class="xl-wide"><thead><tr><th rowspan="2">{escape(dim_title)}</th>'
+        f'<div class="rpt-wrap"><table class="xl-wide"><thead><tr><th rowspan="2" class="dim-corner">{escape(dim_title)}</th>'
         '<th class="h-plus" colspan="3">Opening (+)</th><th class="h-plus" colspan="3">Inward (Purch + New Inw + Trn+)</th>'
         '<th class="h-minus" colspan="5">Outward (Sales + Trn-)</th><th class="h-neu" colspan="3">BALANCE</th>'
         '<th class="h-neu" colspan="3">CURRENT STOCK</th><th class="h-neu" rowspan="2">Per Day Sold $</th>'
@@ -2750,7 +2953,7 @@ with scroll_box:
                     hdrs = ["Sr.", "Upload Date & Time", "Month", "Category", "File Name", "Rows", "Cts", "Amount $", "⬇️", "🗑️"]
                     for ci, hl in enumerate(hdrs):
                         hc[ci].markdown(
-                            f"<div style='font-size:12px;font-weight:700;color:#9ab9d4;padding:4px 0;border-bottom:1px solid #30363d;'>{hl}</div>",
+                            f"<div style='font-size:12px;font-weight:700;color:var(--log-hdr);padding:4px 0;border-bottom:1px solid var(--log-border);'>{hl}</div>",
                             unsafe_allow_html=True,
                         )
                     auto_ready = len(log_view) <= 15
@@ -2760,14 +2963,14 @@ with scroll_box:
                         oi = int(r_lg["__orig_idx"])
                         ofn = str(r_lg["File Name"])
                         sk = str(r_lg.get("Stored File", "")).strip()
-                        rc[0].markdown(f"<span style='font-size:12.5px;color:#c9d1d9;'>{int(r_lg['Sr. No.'])}</span>", unsafe_allow_html=True)
-                        rc[1].markdown(f"<span style='font-size:12px;color:#c9d1d9;'>{r_lg['Upload Date & Time']}</span>", unsafe_allow_html=True)
-                        rc[2].markdown(f"<span style='font-size:12px;color:#c9d1d9;'>{r_lg['Month']}</span>", unsafe_allow_html=True)
-                        rc[3].markdown(f"<span style='font-size:12px;color:#9ab9d4;'>{r_lg['Category']}</span>", unsafe_allow_html=True)
-                        rc[4].markdown(f"<span style='font-size:12.5px;color:#f0f6fc;font-weight:600;'>{escape(ofn)}</span>", unsafe_allow_html=True)
-                        rc[5].markdown(f"<span style='font-size:12px;color:#c9d1d9;'>{int(float(r_lg.get('Rows', 0) or 0)):,}</span>", unsafe_allow_html=True)
-                        rc[6].markdown(f"<span style='font-size:12px;color:#c9d1d9;'>{float(r_lg.get('Weight (Cts)', 0) or 0):,.2f}</span>", unsafe_allow_html=True)
-                        rc[7].markdown(f"<span style='font-size:12px;color:#c9d1d9;'>$ {float(r_lg.get('Amount ($)', 0) or 0):,.2f}</span>", unsafe_allow_html=True)
+                        rc[0].markdown(f"<span style='font-size:12.5px;color:var(--log-txt);'>{int(r_lg['Sr. No.'])}</span>", unsafe_allow_html=True)
+                        rc[1].markdown(f"<span style='font-size:12px;color:var(--log-txt);'>{r_lg['Upload Date & Time']}</span>", unsafe_allow_html=True)
+                        rc[2].markdown(f"<span style='font-size:12px;color:var(--log-txt);'>{r_lg['Month']}</span>", unsafe_allow_html=True)
+                        rc[3].markdown(f"<span style='font-size:12px;color:var(--log-hdr);'>{r_lg['Category']}</span>", unsafe_allow_html=True)
+                        rc[4].markdown(f"<span style='font-size:12.5px;color:var(--log-strong);font-weight:600;'>{escape(ofn)}</span>", unsafe_allow_html=True)
+                        rc[5].markdown(f"<span style='font-size:12px;color:var(--log-txt);'>{int(float(r_lg.get('Rows', 0) or 0)):,}</span>", unsafe_allow_html=True)
+                        rc[6].markdown(f"<span style='font-size:12px;color:var(--log-txt);'>{float(r_lg.get('Weight (Cts)', 0) or 0):,.2f}</span>", unsafe_allow_html=True)
+                        rc[7].markdown(f"<span style='font-size:12px;color:var(--log-txt);'>$ {float(r_lg.get('Amount ($)', 0) or 0):,.2f}</span>", unsafe_allow_html=True)
 
                         if not sk or sk in ("nan", "None"):
                             rc[8].button("—", key=f"no_dl_{oi}_{r_idx}", disabled=True, help="Re-upload once to enable download")
