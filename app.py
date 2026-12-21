@@ -204,6 +204,7 @@ _DARK_VARS = """
         --tip-bg: linear-gradient(135deg, rgba(245, 158, 11, 0.22) 0%, rgba(180, 83, 9, 0.14) 100%);
         --tip-border: rgba(251, 191, 36, 0.80);
         --tip-shadow: 0 0 14px rgba(245, 158, 11, 0.28), inset 0 1px 0 rgba(254, 240, 138, 0.28);
+        --tip-shadow-bright: 0 0 22px rgba(251, 191, 36, 0.62), inset 0 1px 0 rgba(254, 249, 195, 0.45);
         --tip-icon-glow: drop-shadow(0 0 6px rgba(251, 191, 36, 0.90));
         --tip-shine-grad: linear-gradient(105deg, #d97706 0%, #f59e0b 35%, #fde047 45%, #ffffff 50%, #fde047 55%, #f59e0b 65%, #d97706 100%);
         --scroll-track: #0d1522;
@@ -351,6 +352,7 @@ _LIGHT_VARS = """
         --tip-bg: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
         --tip-border: #f59e0b;
         --tip-shadow: 0 2px 10px rgba(245, 158, 11, 0.24);
+        --tip-shadow-bright: 0 0 18px rgba(245, 158, 11, 0.55);
         --tip-icon-glow: drop-shadow(0 0 4px rgba(245, 158, 11, 0.60));
         --tip-shine-grad: linear-gradient(105deg, #92400e 0%, #b45309 35%, #f59e0b 45%, #fef08a 50%, #f59e0b 55%, #b45309 65%, #92400e 100%);
         --scroll-track: #f3f4f6;
@@ -736,6 +738,18 @@ st.markdown(
         72%  {{ background-position: 0% 0; }}
         100% {{ background-position: 0% 0; }}
     }}
+    @keyframes tipFullBlink {{
+        0%, 100% {{
+            opacity: 1;
+            box-shadow: var(--tip-shadow-bright);
+            filter: brightness(1.12);
+        }}
+        50% {{
+            opacity: 0.22;
+            box-shadow: none;
+            filter: brightness(0.85);
+        }}
+    }}
     .app-brand-tip {{
         position: absolute;
         left: 16px;
@@ -751,6 +765,14 @@ st.markdown(
         border-radius: 22px;
         letter-spacing: 0.25px;
         white-space: nowrap;
+        animation: tipFullBlink 1.5s ease-in-out infinite;
+        will-change: opacity, box-shadow;
+    }}
+    .app-brand-tip:hover {{
+        animation-play-state: paused;
+        opacity: 1 !important;
+        box-shadow: var(--tip-shadow-bright);
+        filter: brightness(1.12);
     }}
     .app-brand-tip .tip-icon {{
         display: inline-block;
