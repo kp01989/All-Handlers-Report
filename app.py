@@ -3558,7 +3558,7 @@ else:
 # ==============================================================================
 st.markdown(
     f"""<div class="app-brand-bar">
-        <div class="app-brand-tip"><span class="tip-icon">💡</span><span class="tip-shine-txt">Tip: Always choose <strong>Dark Theme</strong> for the best viewing experience</span></div>
+        <div class="app-brand-tip"><span class="tip-icon">💡</span><span class="tip-shine-txt">Tip: Always choose <strong><u>Dark Theme</u></strong> for the best viewing experience</span></div>
         <div class="app-brand-left">
             <div class="app-brand-logo"><span class="logo-dark">{APP_LOGO_SVG}</span><span class="logo-light">{APP_LOGO_SVG_LIGHT}</span></div>
             <div>
