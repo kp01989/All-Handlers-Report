@@ -201,12 +201,12 @@ _DARK_VARS = """
         --brand-pill-bg: rgba(15, 23, 42, 0.78);
         --brand-pill-border: rgba(56, 189, 248, 0.35);
         --brand-pill-txt: #bae6fd;
-        --tip-bg: linear-gradient(135deg, rgba(245, 158, 11, 0.22) 0%, rgba(180, 83, 9, 0.14) 100%);
-        --tip-border: rgba(251, 191, 36, 0.80);
-        --tip-shadow: 0 0 14px rgba(245, 158, 11, 0.28), inset 0 1px 0 rgba(254, 240, 138, 0.28);
-        --tip-shadow-bright: 0 0 22px rgba(251, 191, 36, 0.62), inset 0 1px 0 rgba(254, 249, 195, 0.45);
-        --tip-icon-glow: drop-shadow(0 0 6px rgba(251, 191, 36, 0.90));
-        --tip-shine-grad: linear-gradient(105deg, #d97706 0%, #f59e0b 35%, #fde047 45%, #ffffff 50%, #fde047 55%, #f59e0b 65%, #d97706 100%);
+        --tip-bg: linear-gradient(135deg, rgba(245, 158, 11, 0.24) 0%, rgba(180, 83, 9, 0.16) 100%);
+        --tip-border: rgba(251, 191, 36, 0.90);
+        --tip-shadow: 0 0 14px rgba(245, 158, 11, 0.30), inset 0 1px 0 rgba(254, 240, 138, 0.30);
+        --tip-shadow-bright: 0 0 22px rgba(251, 191, 36, 0.65), inset 0 1px 0 rgba(254, 249, 195, 0.48);
+        --tip-icon-glow: drop-shadow(0 0 6px rgba(251, 191, 36, 0.92));
+        --tip-shine-grad: linear-gradient(105deg, #fde047 0%, #fef08a 38%, #ffffff 50%, #fef08a 62%, #fde047 100%);
         --scroll-track: #0d1522;
         --scroll-border: #22324a;
         --scroll-thumb: #436287;
@@ -349,12 +349,12 @@ _LIGHT_VARS = """
         --brand-pill-bg: #f8fafc;
         --brand-pill-border: #cbd5e1;
         --brand-pill-txt: #111827;
-        --tip-bg: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
-        --tip-border: #f59e0b;
-        --tip-shadow: 0 2px 10px rgba(245, 158, 11, 0.24);
-        --tip-shadow-bright: 0 0 18px rgba(245, 158, 11, 0.55);
-        --tip-icon-glow: drop-shadow(0 0 4px rgba(245, 158, 11, 0.60));
-        --tip-shine-grad: linear-gradient(105deg, #92400e 0%, #b45309 35%, #f59e0b 45%, #fef08a 50%, #f59e0b 55%, #b45309 65%, #92400e 100%);
+        --tip-bg: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+        --tip-border: #d97706;
+        --tip-shadow: 0 2px 10px rgba(217, 119, 6, 0.26);
+        --tip-shadow-bright: 0 0 18px rgba(217, 119, 6, 0.55);
+        --tip-icon-glow: drop-shadow(0 0 4px rgba(217, 119, 6, 0.55));
+        --tip-shine-grad: linear-gradient(105deg, #000000 0%, #0f172a 38%, #1d4ed8 47%, #2563eb 50%, #1d4ed8 53%, #0f172a 62%, #000000 100%);
         --scroll-track: #f3f4f6;
         --scroll-border: #e5e7eb;
         --scroll-thumb: #9ca3af;
@@ -742,12 +742,12 @@ st.markdown(
         0%, 100% {{
             opacity: 1;
             box-shadow: var(--tip-shadow-bright);
-            filter: brightness(1.12);
+            filter: brightness(1.08);
         }}
         50% {{
-            opacity: 0.22;
+            opacity: 0.42;
             box-shadow: none;
-            filter: brightness(0.85);
+            filter: brightness(0.92);
         }}
     }}
     .app-brand-tip {{
@@ -765,7 +765,7 @@ st.markdown(
         border-radius: 22px;
         letter-spacing: 0.25px;
         white-space: nowrap;
-        animation: tipFullBlink 1.5s ease-in-out infinite;
+        animation: tipFullBlink 2.8s ease-in-out infinite;
         will-change: opacity, box-shadow;
     }}
     .app-brand-tip:hover {{
@@ -790,7 +790,7 @@ st.markdown(
         background-clip: text;
         color: transparent !important;
         -webkit-text-fill-color: transparent !important;
-        animation: tipLetterShine 2.5s linear infinite;
+        animation: tipLetterShine 3.2s linear infinite;
     }}
     .app-brand-tip .tip-shine-txt strong {{
         font-weight: 800;
