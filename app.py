@@ -103,7 +103,7 @@ st.set_page_config(
 THEME_MODES = [
     ("system", "💻 System", "Match system / browser theme"),
     ("light", "☀️ Light", "Switch to Light theme"),
-    ("dark", "🌙 Dark", "Switch to Dark theme"),
+    ("dark", "🌙 Dark", "Switch to Dark theme (Recommended for best viewing experience)"),
 ]
 
 st.session_state.setdefault("ui_theme_mode", "system")
@@ -703,6 +703,36 @@ st.markdown(
         padding: 5px 13px;
         border-radius: 20px;
         letter-spacing: 0.35px;
+    }}
+    .app-brand-tip {{
+        position: absolute;
+        left: 16px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: var(--brand-pill-bg);
+        border: 1px solid var(--brand-pill-border);
+        color: var(--brand-pill-txt);
+        font-size: 0.75rem;
+        font-weight: 600;
+        padding: 5px 12px;
+        border-radius: 20px;
+        letter-spacing: 0.2px;
+        white-space: nowrap;
+    }}
+    .app-brand-tip strong {{
+        font-weight: 800;
+        color: var(--brand-title);
+    }}
+    @media (max-width: 1080px) {{
+        .app-brand-bar {{
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: space-between;
+        }}
+        .app-brand-tip, .app-brand-pill {{
+            position: static;
+        }}
     }}
 
     /* Frozen Top Navigation Bars (Adaptive Light / Dark) */
@@ -3183,6 +3213,7 @@ else:
 # ==============================================================================
 st.markdown(
     f"""<div class="app-brand-bar">
+        <div class="app-brand-tip">💡 Tip: Always choose <strong>Dark Theme</strong> for the best viewing experience</div>
         <div class="app-brand-left">
             <div class="app-brand-logo"><span class="logo-dark">{APP_LOGO_SVG}</span><span class="logo-light">{APP_LOGO_SVG_LIGHT}</span></div>
             <div>
