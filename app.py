@@ -420,8 +420,8 @@ _BASE_APP_CSS = """
     .slicer-hdr { background: var(--slicer-bg); color: var(--slicer-txt); font-weight: 700; font-size: 13px; padding: 5px 10px; border-radius: 5px; border-left: 3px solid var(--slicer-accent); margin-bottom: 6px; letter-spacing: 0.3px; }
     .rpt-outer { display: block; width: 100% !important; max-width: 100% !important; box-sizing: border-box; border: 1px solid var(--rpt-outer-border); border-radius: 10px; overflow: hidden; background: var(--rpt-outer-bg); margin-bottom: 22px; box-shadow: var(--rpt-outer-shadow); }
     .rpt-title, .banner-row { display: block; width: 100% !important; max-width: 100% !important; box-sizing: border-box; background: var(--rpt-title-bg); color: var(--rpt-title-txt); font-weight: 700; border: 1px solid var(--rpt-outer-border); border-radius: 10px; box-shadow: var(--rpt-outer-shadow); letter-spacing: 0.35px; }
-    .rpt-title { font-size: 14px; padding: 9px 14px; margin: 0 0 10px 0; }
-    .banner-row { font-size: 15px; text-align: center; padding: 10px 14px; margin: 0 0 12px 0; }
+    .rpt-title { font-size: 17px; font-weight: 800; text-align: center; padding: 10px 16px; margin: 0 0 10px 0; letter-spacing: 0.4px; }
+    .banner-row { font-size: 18px; font-weight: 800; text-align: center; padding: 11px 16px; margin: 0 0 12px 0; letter-spacing: 0.45px; }
     .rpt-wrap { display: block; width: 100% !important; max-width: 100% !important; box-sizing: border-box; overflow-x: auto; background: var(--rpt-outer-bg); scrollbar-gutter: stable; scrollbar-width: auto; scrollbar-color: var(--scroll-thumb) var(--scroll-track); }
     .rpt-wrap.rpt-wrap-wide { overflow-x: scroll !important; overflow-y: auto !important; max-height: 68vh; }
     table.xl-rpt, table.xl-wide { border-collapse: separate; border-spacing: 0; color: var(--rpt-txt); font-variant-numeric: tabular-nums; }
@@ -2826,17 +2826,17 @@ def _cached_stock_summary_html(stk_sig, sel_sh_t: tuple, min_w, max_w) -> tuple:
         return stk_h, ""
     stk_fmt = {"Stones": "int", "Weight": "wt", "$/Cts": "cur", "Cost Amount $": "cur"}
     p_defs = [
-        ("1. Stock Status wise Summary", "Stock Status", None),
-        ("2. Size Group wise Summary", "Size Group", SIZE_LABELS),
-        ("3. Color wise Summary", "Color", COLOR_ORDER),
-        ("4. Clarity wise Summary", "Clarity", CLARITY_ORDER),
-        ("5. Cut Group wise Summary", "Cut Group", CUT_GROUP_ORDER),
-        ("6. Fluorescence wise Summary", "Fluo", FLUO_ORDER),
-        ("7. Age Group wise Summary", "Age Group", AGE_LABELS),
-        ("8. Table Black wise Summary", "Table Black", None),
-        ("9. Side Black wise Summary", "Side Black", None),
-        ("10. Tinge Status wise Summary", "Tinge Status", None),
-        ("11. Milky wise Summary", "Milky", None),
+        ("Stock Status wise Summary", "Stock Status", None),
+        ("Size Group wise Summary", "Size Group", SIZE_LABELS),
+        ("Color wise Summary", "Color", COLOR_ORDER),
+        ("Clarity wise Summary", "Clarity", CLARITY_ORDER),
+        ("Cut Group wise Summary", "Cut Group", CUT_GROUP_ORDER),
+        ("Fluorescence wise Summary", "Fluo", FLUO_ORDER),
+        ("Age Group wise Summary", "Age Group", AGE_LABELS),
+        ("Table Black wise Summary", "Table Black", None),
+        ("Side Black wise Summary", "Side Black", None),
+        ("Tinge Status wise Summary", "Tinge Status", None),
+        ("Milky wise Summary", "Milky", None),
     ]
     parts = []
     for title_t, grp_c, ord_c in p_defs:
@@ -3001,11 +3001,11 @@ def _cached_sold_breakdown_html(io_sig, sel_soh_t: tuple, min_w, max_w) -> str:
     if sf.empty:
         return ""
     brk_specs = [
-        ("1. Monthly Selling Summary", "Month", MONTHS_LIST, "Avg. Sold Disc. %", "Avg. Price $/Cts", "Cost to Sold Amt. $ Diff."),
-        ("2. Shape wise Sold", "Shape", SHAPE_ORDER, "Avg. Sold Disc. %", "Avg. Price $/Cts", "Cost to Sale Diff %"),
-        ("3. Size wise Sold", "Size", SIZE_ORDER_GIO, "Avg. Sold Disc. %", "Avg. Price $/Cts", "Cost to Sale Diff %"),
-        ("4. Color wise Sold", "Color", COLOR_ORDER, "Avg. Sold Disc. %", "Avg. Price $/Cts", "Cost to Sale Diff %"),
-        ("5. Clarity wise Sold", "Clarity", CLARITY_ORDER, "Avg. Sold Disc. %", "Avg. Price $/Cts", "Cost to Sale Diff %"),
+        ("Monthly Selling Summary", "Month", MONTHS_LIST, "Avg. Sold Disc. %", "Avg. Price $/Cts", "Cost to Sold Amt. $ Diff."),
+        ("Shape wise Sold", "Shape", SHAPE_ORDER, "Avg. Sold Disc. %", "Avg. Price $/Cts", "Cost to Sale Diff %"),
+        ("Size wise Sold", "Size", SIZE_ORDER_GIO, "Avg. Sold Disc. %", "Avg. Price $/Cts", "Cost to Sale Diff %"),
+        ("Color wise Sold", "Color", COLOR_ORDER, "Avg. Sold Disc. %", "Avg. Price $/Cts", "Cost to Sale Diff %"),
+        ("Clarity wise Sold", "Clarity", CLARITY_ORDER, "Avg. Sold Disc. %", "Avg. Price $/Cts", "Cost to Sale Diff %"),
     ]
     parts = []
     for t_lbl, c_grp, ord_l, d_c, r_c, df_c in brk_specs:
