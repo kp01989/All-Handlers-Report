@@ -268,12 +268,15 @@ _BASE_APP_CSS = """
     div[class*="st-key-kpi-blu-"] div[data-testid="stMetricLabel"], div[class*="st-key-kpi-blu-"] div[data-testid="stMetricLabel"] p, div[class*="st-key-kpi-blu-"] div[data-testid="stMetricLabel"] * { color: var(--kpi-blu-lbl) !important; }
     div[class*="st-key-scroll-body-"] div[class*="st-key-kpi-blu-"] div[data-testid="stMetricValue"] p,
     div[class*="st-key-kpi-blu-"] div[data-testid="stMetricValue"], div[class*="st-key-kpi-blu-"] div[data-testid="stMetricValue"] * { color: var(--kpi-blu-val) !important; }
-    /* Compact Text-Fitted KPI Cards (Consistent Dark Card Colors in Both Dark & Light Themes) */
-    .kpi-strip { display: flex; flex-direction: row; flex-wrap: wrap; align-items: stretch; justify-content: flex-start; gap: 12px; width: 100%; margin: 10px 0 6px 0; box-sizing: border-box; }
-    .kpi-strip.kpi-strip-inline { margin: 0 0 2px 0; }
-    .kpi-chip { display: inline-flex; flex-direction: column; justify-content: center; width: fit-content; max-width: 100%; flex: 0 0 auto; box-sizing: border-box; padding: 8px 16px; border-radius: 10px; box-shadow: var(--kpi-card-shadow); gap: 2px; }
-    .kpi-chip-lbl { font-size: 0.76rem; font-weight: 700; line-height: 1.25; letter-spacing: 0.2px; white-space: nowrap; }
-    .kpi-chip-val { font-size: 1.08rem; font-weight: 800; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    /* Compact Centered Text-Fitted KPI Cards (Consistent Dark Card Colors in Both Dark & Light Themes) */
+    .kpi-strip { display: flex; flex-direction: row; flex-wrap: wrap; align-items: stretch; justify-content: center; gap: 18px 96px; width: 100%; margin: 14px 0 10px 0; box-sizing: border-box; }
+    .kpi-strip.kpi-strip-2 { gap: 18px 140px; }
+    .kpi-strip.kpi-strip-inline { justify-content: center; gap: 14px 56px; margin: 0 0 2px 0; }
+    .kpi-chip { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; width: fit-content; max-width: 100%; flex: 0 0 auto; box-sizing: border-box; padding: 12px 26px; border-radius: 12px; box-shadow: var(--kpi-card-shadow); gap: 4px; }
+    .kpi-chip-lbl { font-size: 0.95rem; font-weight: 700; line-height: 1.28; letter-spacing: 0.25px; white-space: nowrap; text-align: center; }
+    .kpi-chip-val { font-size: 1.48rem; font-weight: 800; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: center; }
+    @media (max-width: 1100px) { .kpi-strip, .kpi-strip.kpi-strip-2 { gap: 16px 48px; } }
+    @media (max-width: 640px) { .kpi-strip, .kpi-strip.kpi-strip-2, .kpi-strip.kpi-strip-inline { gap: 12px 18px; } .kpi-chip { padding: 10px 18px; } .kpi-chip-lbl { font-size: 0.88rem; } .kpi-chip-val { font-size: 1.26rem; } }
     .kpi-chip-pos { background: var(--kpi-pos-bg) !important; border: 1px solid var(--kpi-pos-border) !important; border-top: 3.5px solid var(--kpi-pos-top) !important; }
     .kpi-chip-pos .kpi-chip-lbl { color: var(--kpi-pos-lbl) !important; }
     .kpi-chip-pos .kpi-chip-val { color: var(--kpi-pos-val) !important; }
@@ -1336,7 +1339,12 @@ def format_weight_range_label(min_w, max_w) -> str:
 
 
 def render_kpi_strip(items: list, inline: bool = False) -> str:
-    cls_wrap = "kpi-strip kpi-strip-inline" if inline else "kpi-strip"
+    if inline:
+        cls_wrap = "kpi-strip kpi-strip-inline"
+    elif len(items) == 2:
+        cls_wrap = "kpi-strip kpi-strip-2"
+    else:
+        cls_wrap = "kpi-strip"
     parts = [f'<div class="{cls_wrap}">']
     for item in items:
         label, value = item[0], item[1]
