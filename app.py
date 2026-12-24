@@ -268,10 +268,10 @@ _BASE_APP_CSS = """
     div[class*="st-key-kpi-blu-"] div[data-testid="stMetricLabel"], div[class*="st-key-kpi-blu-"] div[data-testid="stMetricLabel"] p, div[class*="st-key-kpi-blu-"] div[data-testid="stMetricLabel"] * { color: var(--kpi-blu-lbl) !important; }
     div[class*="st-key-scroll-body-"] div[class*="st-key-kpi-blu-"] div[data-testid="stMetricValue"] p,
     div[class*="st-key-kpi-blu-"] div[data-testid="stMetricValue"], div[class*="st-key-kpi-blu-"] div[data-testid="stMetricValue"] * { color: var(--kpi-blu-val) !important; }
-    /* Compact Centered Text-Fitted KPI Cards (Consistent Dark Card Colors in Both Dark & Light Themes) */
-    .kpi-strip { display: flex; flex-direction: row; flex-wrap: wrap; align-items: stretch; justify-content: center; gap: 18px 96px; width: 100%; margin: 14px 0 10px 0; box-sizing: border-box; }
+    /* Compact Left-Aligned Text-Fitted KPI Cards (Consistent Dark Card Colors in Both Dark & Light Themes) */
+    .kpi-strip { display: flex; flex-direction: row; flex-wrap: wrap; align-items: stretch; justify-content: flex-start; gap: 18px 96px; width: 100%; margin: 14px 0 10px 0; box-sizing: border-box; }
     .kpi-strip.kpi-strip-2 { gap: 18px 140px; }
-    .kpi-strip.kpi-strip-inline { justify-content: center; gap: 14px 56px; margin: 0 0 2px 0; }
+    .kpi-strip.kpi-strip-inline { justify-content: flex-start; gap: 14px 56px; margin: 0 0 2px 0; }
     .kpi-chip { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; width: fit-content; max-width: 100%; flex: 0 0 auto; box-sizing: border-box; padding: 12px 26px; border-radius: 12px; box-shadow: var(--kpi-card-shadow); gap: 4px; }
     .kpi-chip-lbl { font-size: 0.95rem; font-weight: 700; line-height: 1.28; letter-spacing: 0.25px; white-space: nowrap; text-align: center; }
     .kpi-chip-val { font-size: 1.48rem; font-weight: 800; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: center; }
