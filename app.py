@@ -4,6 +4,7 @@ import re
 import glob
 import json
 import hmac
+import time
 import base64
 import zipfile
 import urllib.parse
@@ -12,6 +13,7 @@ import urllib.error
 from datetime import datetime, timezone, timedelta
 from functools import lru_cache
 from xml.sax.saxutils import escape
+
 import pandas as pd
 import numpy as np
 import streamlit as st
@@ -96,7 +98,7 @@ _DARK_VARS = """
     --app-btn-pri-hover: #1d4ed8; --pill-wrap-bg: rgba(15, 23, 42, 0.85); --nav-border: #243247;
     --nav-text: #94a3b8; --nav-hover-text: #f8fafc; --nav-hover-bg: rgba(30, 48, 76, 0.65);
     --nav-hover-border: rgba(56, 189, 248, 0.28); --nav-act-bg: linear-gradient(135deg, #132540 0%, #1c3961 55%, #11223b 100%); --nav-act-text: #f8fafc;
-    --nav-act-border: rgba(56, 189, 248, 0.48); --nav-act-accent: #38bdf8; --nav-act-shadow: 0 3px 12px rgba(0, 0, 0, 0.45), 0 0 10px rgba(56, 189, 248, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    --nav-act-border: rgba(56, 189, 248, 0.48); --nav-act-accent: #38bdf8; --tab-act-bottom-w: 2.5px; --nav-act-shadow: 0 3px 12px rgba(0, 0, 0, 0.45), 0 0 10px rgba(56, 189, 248, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     --nav-act-text-shadow: 0 1px 6px rgba(56, 189, 248, 0.22); --brand-bg: linear-gradient(135deg, #0d1b2e 0%, #163052 50%, #0d1b2e 100%); --brand-border: rgba(56, 189, 248, 0.35);
     --brand-top-accent: rgba(56, 189, 248, 0.55); --brand-shadow: 0 4px 18px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08); --brand-title: #f0f6fc;
     --brand-title-shadow: 0 1px 6px rgba(56, 189, 248, 0.18); --brand-sub: #cbd5e1; --brand-pill-bg: rgba(15, 23, 42, 0.78);
@@ -105,13 +107,13 @@ _DARK_VARS = """
     --tip-dim-opacity: 0.45; --tip-dim-filter: brightness(0.90);
     --tip-icon-glow: drop-shadow(0 0 6px rgba(251, 191, 36, 0.92)); --tip-shine-grad: linear-gradient(105deg, #fde047 0%, #fef08a 38%, #ffffff 50%, #fef08a 62%, #fde047 100%); --scroll-track: #0d1522;
     --scroll-border: #22324a; --scroll-thumb: #436287; --scroll-thumb-hover: #38bdf8;
-    --slicer-bg: #162438; --slicer-txt: #f1f5f9; --slicer-accent: #38bdf8;
+    --slicer-bg: #162438; --slicer-txt: #f1f5f9; --slicer-accent: #38bdf8; --slicer-chip-bg: #131d2e; --slicer-chip-txt: #e2e8f0; --slicer-chip-border: #2a3b52; --slicer-chip-hover: #1c2b42; --slicer-sel-bg: #2563eb; --slicer-sel-txt: #ffffff; --slicer-sel-border: #2563eb;
     --lock-bg: linear-gradient(135deg, #111827 0%, #17253b 55%, #0f172a 100%); --lock-border: rgba(56, 189, 248, 0.38); --lock-shadow: 0 6px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
     --lock-hdr: #f0f6fc; --lock-sub: #94a3b8; --alert-bg: #131e30;
     --alert-border: #2a3e5c; --rpt-outer-bg: #0f1724; --rpt-outer-border: #25364f;
-    --rpt-outer-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+    --rpt-outer-shadow: 0 4px 18px rgba(0, 0, 0, 0.45); --rpt-shadow-soft: 0 4px 18px rgba(0, 0, 0, 0.45);
     --rpt-title-bg: linear-gradient(90deg, #11223a 0%, #1a3356 50%, #11223a 100%); --rpt-title-txt: #f1f5f9; --rpt-title-border: #2b4568; --rpt-title-top: #2b4568;
-    --rpt-banner-bg: linear-gradient(90deg, #11223a 0%, #1a3356 50%, #11223a 100%); --rpt-banner-txt: #f1f5f9; --rpt-banner-border: #2b4568;
+    --rpt-banner-bg: linear-gradient(90deg, #11223a 0%, #1a3356 50%, #11223a 100%); --rpt-banner-txt: #f1f5f9; --rpt-banner-border: #2b4568; --banner-accent-bottom: #2b4568;
     --rpt-grid: #1e2d42; --rpt-grid-strong: #324a6b; --rpt-th-grid: #1e2d42; --rpt-th-bottom: #324a6b;
     --rpt-txt: #e2e8f0; --rpt-row-odd: #0f1724; --rpt-row-even: #131e30;
     --rpt-row-hover: #1d2f4a; --rpt-th-bg: #152236; --rpt-th-txt: #cbd5e1;
@@ -140,61 +142,61 @@ _DARK_VARS = """
 """
 
 _LIGHT_VARS = """
-    color-scheme: light; --background-color: #e8eef6; --secondary-background-color: #f1f5f9;
-    --text-color: #0f172a; --primary-color: #1d4ed8; --gdg-bg-cell: #ffffff;
-    --gdg-bg-cell-medium: #eef4fb; --gdg-bg-header: #1e3a5f; --gdg-bg-header-has-focus: #162c4a;
-    --gdg-bg-header-hovered: #274a78; --gdg-text-dark: #0f172a; --gdg-text-medium: #334155;
-    --gdg-text-light: #475569; --gdg-text-header: #ffffff; --gdg-border-color: #cbd5e1;
-    --logo-dark-disp: none; --logo-light-disp: inline-block; --app-bg: #e8eef6;
-    --app-sec-bg: #f1f5f9; --app-card-bg: #ffffff; --app-card-shadow: 0 2px 10px rgba(30, 58, 138, 0.08);
-    --app-input-bg: #ffffff; --app-txt: #0f172a; --app-muted: #475569;
-    --app-border: #cbd5e1; --app-accent: #1d4ed8; --app-btn-bg: #f8fafc;
-    --app-btn-txt: #0f172a; --app-btn-border: #cbd5e1; --app-btn-hover: #dbeafe;
-    --app-btn-pri-bg: #1d4ed8; --app-btn-pri-txt: #ffffff; --app-btn-pri-border: #1e40af;
-    --app-btn-pri-hover: #1e3a8a; --pill-wrap-bg: #dbeafe; --nav-border: #bfdbfe;
-    --nav-text: #1e293b; --nav-hover-text: #1e3a8a; --nav-hover-bg: #dbeafe;
-    --nav-hover-border: #93c5fd; --nav-act-bg: linear-gradient(135deg, #1e40af 0%, #2563eb 100%); --nav-act-text: #ffffff;
-    --nav-act-border: #1e40af; --nav-act-accent: #0f2957; --nav-act-shadow: 0 3px 10px rgba(29, 78, 216, 0.28);
-    --nav-act-text-shadow: none; --brand-bg: linear-gradient(135deg, #dbeafe 0%, #eff6ff 50%, #e0f2fe 100%); --brand-border: #93c5fd;
-    --brand-top-accent: #1d4ed8; --brand-shadow: 0 3px 12px rgba(30, 58, 138, 0.12); --brand-title: #0f2957;
-    --brand-title-shadow: none; --brand-sub: #334155; --brand-pill-bg: #1e3a8a;
-    --brand-pill-border: #1e40af; --brand-pill-txt: #ffffff; --tip-bg: linear-gradient(135deg, #fde68a 0%, #fbbf24 100%);
-    --tip-border: #b45309; --tip-shadow: 0 2px 10px rgba(217, 119, 6, 0.30); --tip-shadow-bright: 0 0 18px rgba(245, 158, 11, 0.65);
-    --tip-dim-opacity: 0.68; --tip-dim-filter: brightness(0.96);
-    --tip-icon-glow: drop-shadow(0 0 4px rgba(180, 83, 9, 0.50)); --tip-shine-grad: linear-gradient(105deg, #000000 0%, #0f172a 38%, #1d4ed8 48%, #2563eb 50%, #1d4ed8 52%, #0f172a 62%, #000000 100%); --scroll-track: #e2e8f0;
-    --scroll-border: #cbd5e1; --scroll-thumb: #64748b; --scroll-thumb-hover: #1d4ed8;
-    --slicer-bg: linear-gradient(90deg, #dbeafe 0%, #eff6ff 100%); --slicer-txt: #1e3a8a; --slicer-accent: #1d4ed8;
-    --lock-bg: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%); --lock-border: #60a5fa; --lock-shadow: 0 6px 20px rgba(30, 58, 138, 0.12);
-    --lock-hdr: #1e3a8a; --lock-sub: #475569; --alert-bg: #eff6ff;
-    --alert-border: #93c5fd; --rpt-outer-bg: #ffffff; --rpt-outer-border: #94a3b8;
-    --rpt-outer-shadow: 0 3px 14px rgba(15, 23, 42, 0.08);
-    --rpt-title-bg: linear-gradient(90deg, #dbeafe 0%, #eff6ff 50%, #dbeafe 100%); --rpt-title-txt: #1e3a8a; --rpt-title-border: #93c5fd; --rpt-title-top: #1d4ed8;
-    --rpt-banner-bg: linear-gradient(90deg, #1e3a8a 0%, #1d4ed8 50%, #1e3a8a 100%); --rpt-banner-txt: #ffffff; --rpt-banner-border: #1e3a8a;
-    --rpt-grid: #cbd5e1; --rpt-grid-strong: #64748b; --rpt-th-grid: rgba(255, 255, 255, 0.22); --rpt-th-bottom: #1d4ed8;
-    --rpt-txt: #0f172a; --rpt-row-odd: #ffffff; --rpt-row-even: #eef4fb;
-    --rpt-row-hover: #dbeafe; --rpt-th-bg: #1e3a5f; --rpt-th-txt: #ffffff;
-    --rpt-sticky-bg: #f1f5f9; --rpt-sticky-even-bg: #e2e8f0; --rpt-sticky-txt: #0f172a;
-    --rpt-sticky-hdr-bg: #162c4a; --rpt-sticky-hdr-txt: #e0f2fe; --rpt-sticky-shadow: rgba(15, 23, 42, 0.14);
-    --rpt-corner-bg: #1e3a8a; --rpt-corner-grad: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 100%); --rpt-corner-txt: #ffffff;
-    --rpt-corner-border: #1e40af; --rpt-gt-col-bg: #e0f2fe; --h-plus-bg: #dbeafe;
-    --h-plus-txt: #1e3a8a; --h-plus-top: #2563eb; --h-plus2-bg: #eff6ff;
-    --h-plus2-txt: #1e40af; --h-minus-bg: #ffe4e6; --h-minus-txt: #9f1239;
-    --h-minus-top: #e11d48; --h-minus2-bg: #fff1f2; --h-minus2-txt: #be123c;
-    --h-neu-bg: #e2e8f0; --h-neu-txt: #0f172a; --h-neu-top: #475569;
-    --h-neu2-bg: #f1f5f9; --h-neu2-txt: #1e293b; --h-curr-bg: #d1fae5;
-    --h-curr-txt: #065f46; --h-curr-top: #059669; --h-curr2-bg: #ecfdf5;
-    --h-curr2-txt: #047857; --c-plus-bg: rgba(37, 99, 235, 0.055); --c-minus-bg: rgba(225, 29, 72, 0.05);
-    --c-curr-bg: rgba(5, 150, 105, 0.065); --c-plus-txt: #1e40af; --c-minus-txt: #be123c;
-    --c-curr-txt: #047857; --c-profit-txt: #15803d; --c-neu-txt: #0f172a;
-    --gt-bg: #dbeafe; --gt-txt: #0f172a; --gt-border: #1e3a8a;
-    --gt-first-bg: #bfdbfe; --gt-first-txt: #0f172a; --gt-plus-txt: #1e3a8a;
-    --gt-minus-txt: #9f1239; --gt-curr-txt: #065f46; --gt-profit-txt: #166534;
-    --gt-neu-txt: #0f172a; --log-hdr: #1e3a8a; --log-border: #cbd5e1;
-    --log-txt: #334155; --log-strong: #0f172a;
-    --metric-bg: #ffffff; --metric-border: #93c5fd; --metric-top: #2563eb; --metric-lbl: #1e40af; --metric-val: #0f172a;
-    --kpi-pos-bg: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%); --kpi-pos-border: #6ee7b7; --kpi-pos-top: #059669; --kpi-pos-lbl: #065f46; --kpi-pos-val: #15803d;
-    --kpi-neg-bg: linear-gradient(135deg, #fff1f2 0%, #ffffff 100%); --kpi-neg-border: #fda4af; --kpi-neg-top: #e11d48; --kpi-neg-lbl: #9f1239; --kpi-neg-val: #be123c;
-    --kpi-blu-bg: linear-gradient(135deg, #eff6ff 0%, #ffffff 100%); --kpi-blu-border: #93c5fd; --kpi-blu-top: #1d4ed8; --kpi-blu-lbl: #1e40af; --kpi-blu-val: #0f2957;
+    color-scheme: light; --background-color: #f4f5f7; --secondary-background-color: #ffffff;
+    --text-color: #111827; --primary-color: #15803d; --gdg-bg-cell: #ffffff;
+    --gdg-bg-cell-medium: #f8f9fb; --gdg-bg-header: #1f2937; --gdg-bg-header-has-focus: #111827;
+    --gdg-bg-header-hovered: #374151; --gdg-text-dark: #111827; --gdg-text-medium: #374151;
+    --gdg-text-light: #6b7280; --gdg-text-header: #ffffff; --gdg-border-color: #e5e7eb;
+    --logo-dark-disp: none; --logo-light-disp: inline-block; --app-bg: #f4f5f7;
+    --app-sec-bg: #ffffff; --app-card-bg: #ffffff; --app-card-shadow: 0 3px 14px -2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+    --app-input-bg: #ffffff; --app-txt: #111827; --app-muted: #4b5563;
+    --app-border: #e5e7eb; --app-accent: #15803d; --app-btn-bg: #ffffff;
+    --app-btn-txt: #1f2937; --app-btn-border: #d1d5db; --app-btn-hover: #f0fdf4;
+    --app-btn-pri-bg: #15803d; --app-btn-pri-txt: #ffffff; --app-btn-pri-border: #166534;
+    --app-btn-pri-hover: #166534; --pill-wrap-bg: #e8eaee; --nav-border: #e2e5eb;
+    --nav-text: #4b5563; --nav-hover-text: #111827; --nav-hover-bg: #f3f4f6;
+    --nav-hover-border: #d1d5db; --nav-act-bg: #ffffff; --nav-act-text: #111827;
+    --nav-act-border: #d1d5db; --nav-act-accent: #15803d; --tab-act-bottom-w: 3px; --nav-act-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    --nav-act-text-shadow: none; --brand-bg: linear-gradient(180deg, #ffffff 0%, #fafbfc 100%); --brand-border: #e2e5eb;
+    --brand-top-accent: #15803d; --brand-shadow: 0 3px 14px -2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.03); --brand-title: #111827;
+    --brand-title-shadow: none; --brand-sub: #4b5563; --brand-pill-bg: #111827;
+    --brand-pill-border: #111827; --brand-pill-txt: #ffffff; --tip-bg: linear-gradient(135deg, #fef9e7 0%, #fdefc2 100%);
+    --tip-border: #c59b27; --tip-shadow: 0 2px 10px rgba(197, 155, 39, 0.22); --tip-shadow-bright: 0 0 16px rgba(197, 155, 39, 0.50);
+    --tip-dim-opacity: 0.65; --tip-dim-filter: brightness(0.95);
+    --tip-icon-glow: drop-shadow(0 0 3px rgba(180, 128, 14, 0.45)); --tip-shine-grad: linear-gradient(105deg, #3d2b00 0%, #5c4304 38%, #a16207 47%, #d97706 50%, #a16207 53%, #5c4304 62%, #3d2b00 100%); --scroll-track: #eceef2;
+    --scroll-border: #dde1e7; --scroll-thumb: #9ca3af; --scroll-thumb-hover: #374151;
+    --slicer-bg: #f3f4f6; --slicer-txt: #111827; --slicer-accent: #15803d;
+    --slicer-chip-bg: #ffffff; --slicer-chip-txt: #1f2937; --slicer-chip-border: #d1d5db; --slicer-chip-hover: #f0fdf4;
+    --slicer-sel-bg: #15803d; --slicer-sel-txt: #ffffff; --slicer-sel-border: #166534;
+    --lock-bg: linear-gradient(180deg, #ffffff 0%, #fafbfc 100%); --lock-border: #d1d5db; --lock-shadow: 0 8px 24px -4px rgba(15, 23, 42, 0.10);
+    --lock-hdr: #111827; --lock-sub: #4b5563; --alert-bg: #f8fafc;
+    --alert-border: #cbd5e1; --rpt-outer-bg: #ffffff; --rpt-outer-border: #e2e5eb;
+    --rpt-outer-shadow: 0 4px 18px -2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.03);
+    --rpt-shadow-soft: 0 2px 10px rgba(15, 23, 42, 0.05);
+    --rpt-title-bg: #ffffff; --rpt-title-txt: #111827; --rpt-title-border: #e2e5eb; --rpt-title-top: #1f2937;
+    --rpt-banner-bg: linear-gradient(90deg, #111827 0%, #1f2937 50%, #111827 100%); --rpt-banner-txt: #ffffff; --rpt-banner-border: #111827; --banner-accent-bottom: #15803d;
+    --rpt-grid: #e6e8ec; --rpt-grid-strong: #cbd2d9; --rpt-th-grid: rgba(255, 255, 255, 0.12); --rpt-th-bottom: #111827;
+    --rpt-txt: #111827; --rpt-row-odd: #ffffff; --rpt-row-even: #f8f9fb;
+    --rpt-row-hover: #f0fdf4; --rpt-th-bg: #1f2937; --rpt-th-txt: #ffffff;
+    --rpt-sticky-bg: #f9fafb; --rpt-sticky-even-bg: #f3f4f6; --rpt-sticky-txt: #111827;
+    --rpt-sticky-hdr-bg: #111827; --rpt-sticky-hdr-txt: #ffffff; --rpt-sticky-shadow: rgba(15, 23, 42, 0.08);
+    --rpt-corner-bg: #111827; --rpt-corner-grad: linear-gradient(135deg, #111827 0%, #1f2937 100%); --rpt-corner-txt: #ffffff;
+    --rpt-corner-border: #15803d; --rpt-gt-col-bg: #f3f4f6;
+    --h-plus-bg: #eff4f9; --h-plus-txt: #1e3a5f; --h-plus-top: #2c5282; --h-plus2-bg: #f7f9fc; --h-plus2-txt: #334155;
+    --h-minus-bg: #fcf1f1; --h-minus-txt: #881337; --h-minus-top: #b42318; --h-minus2-bg: #fef7f7; --h-minus2-txt: #334155;
+    --h-neu-bg: #f1f3f5; --h-neu-txt: #111827; --h-neu-top: #374151; --h-neu2-bg: #f8f9fb; --h-neu2-txt: #374151;
+    --h-curr-bg: #edf7f1; --h-curr-txt: #14532d; --h-curr-top: #15803d; --h-curr2-bg: #f5fbf7; --h-curr2-txt: #166534;
+    --c-plus-bg: rgba(30, 58, 95, 0.022); --c-minus-bg: rgba(180, 35, 24, 0.020); --c-curr-bg: rgba(21, 128, 61, 0.032);
+    --c-plus-txt: #1d4e89; --c-minus-txt: #b42318; --c-curr-txt: #166534; --c-profit-txt: #15803d; --c-neu-txt: #111827;
+    --gt-bg: #f3f4f6; --gt-txt: #111827; --gt-border: #111827;
+    --gt-first-bg: #e5e7eb; --gt-first-txt: #111827; --gt-plus-txt: #1e3a5f;
+    --gt-minus-txt: #991b1b; --gt-curr-txt: #14532d; --gt-profit-txt: #14532d;
+    --gt-neu-txt: #111827; --log-hdr: #111827; --log-border: #e5e7eb;
+    --log-txt: #374151; --log-strong: #111827;
+    --metric-bg: #ffffff; --metric-border: #e2e5eb; --metric-top: #1f2937; --metric-lbl: #4b5563; --metric-val: #111827;
+    --kpi-pos-bg: linear-gradient(180deg, #f0fdf4 0%, #ffffff 100%); --kpi-pos-border: #bbf7d0; --kpi-pos-top: #15803d; --kpi-pos-lbl: #166534; --kpi-pos-val: #14532d;
+    --kpi-neg-bg: linear-gradient(180deg, #fef2f2 0%, #ffffff 100%); --kpi-neg-border: #fecaca; --kpi-neg-top: #b91c1c; --kpi-neg-lbl: #991b1b; --kpi-neg-val: #991b1b;
+    --kpi-blu-bg: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%); --kpi-blu-border: #cbd5e1; --kpi-blu-top: #334155; --kpi-blu-lbl: #334155; --kpi-blu-val: #0f172a;
 """
 
 _BASE_APP_CSS = """
@@ -351,7 +353,7 @@ _BASE_APP_CSS = """
     div.st-key-nav-main-bar button[kind="primary"],
     div.st-key-nav-main-bar button[data-testid="stBaseButton-primary"],
     div.st-key-nav-sub-bar button[kind="primary"],
-    div.st-key-nav-sub-bar button[data-testid="stBaseButton-primary"] { color: var(--nav-act-text) !important; font-weight: 700 !important; background: var(--nav-act-bg) !important; border: 1px solid var(--nav-act-border) !important; border-bottom: 2.5px solid var(--nav-act-accent) !important; box-shadow: var(--nav-act-shadow) !important; text-shadow: var(--nav-act-text-shadow); }
+    div.st-key-nav-sub-bar button[data-testid="stBaseButton-primary"] { color: var(--nav-act-text) !important; font-weight: 700 !important; background: var(--nav-act-bg) !important; border: 1px solid var(--nav-act-border) !important; border-bottom: var(--tab-act-bottom-w) solid var(--nav-act-accent) !important; box-shadow: var(--nav-act-shadow) !important; text-shadow: var(--nav-act-text-shadow); }
     div.st-key-nav-main-bar button[kind="primary"] p,
     div.st-key-nav-main-bar button[data-testid="stBaseButton-primary"] p,
     div.st-key-nav-sub-bar button[kind="primary"] p,
@@ -415,6 +417,9 @@ _BASE_APP_CSS = """
     div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] div[data-testid="stButton"] { width: auto !important; max-width: 100% !important; flex: 0 0 auto !important; }
     div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-flex-"] div[data-testid="stButton"] button,
     div[class*="st-key-scroll-body-"] div[class*="st-key-slicer-top-"] div[data-testid="stButton"] button { width: auto !important; min-width: 0 !important; padding: 0.28rem 0.78rem !important; min-height: 32px !important; border-radius: 7px !important; white-space: nowrap !important; font-size: 12.5px !important; }
+    div[class*="st-key-slicer-flex-"] button[kind="secondary"], div[class*="st-key-slicer-flex-"] button[data-testid="stBaseButton-secondary"] { background-color: var(--slicer-chip-bg) !important; color: var(--slicer-chip-txt) !important; border-color: var(--slicer-chip-border) !important; }
+    div[class*="st-key-slicer-flex-"] button[kind="secondary"]:hover, div[class*="st-key-slicer-flex-"] button[data-testid="stBaseButton-secondary"]:hover { background-color: var(--slicer-chip-hover) !important; border-color: var(--slicer-accent) !important; }
+    div[class*="st-key-slicer-flex-"] button[kind="primary"], div[class*="st-key-slicer-flex-"] button[data-testid="stBaseButton-primary"] { background-color: var(--slicer-sel-bg) !important; color: var(--slicer-sel-txt) !important; border-color: var(--slicer-sel-border) !important; }
     div[class*="st-key-slicer-flex-"],
     div[class*="st-key-slicer-flex-"] button { user-select: none !important; -webkit-user-select: none !important; }
     body.slicer-drag-active,
@@ -443,8 +448,8 @@ _BASE_APP_CSS = """
     .slicer-hdr { background: var(--slicer-bg); color: var(--slicer-txt); font-weight: 700; font-size: 13px; padding: 5px 10px; border-radius: 5px; border-left: 3px solid var(--slicer-accent); margin-bottom: 6px; letter-spacing: 0.3px; }
     .rpt-outer { display: block; width: 100% !important; max-width: 100% !important; box-sizing: border-box; border: 1px solid var(--rpt-outer-border); border-radius: 10px; overflow: hidden; background: var(--rpt-outer-bg); margin-bottom: 22px; box-shadow: var(--rpt-outer-shadow); }
     .rpt-title, .banner-row { display: block; width: 100% !important; max-width: 100% !important; box-sizing: border-box; font-weight: 800; text-align: center; border-radius: 10px; box-shadow: var(--rpt-outer-shadow); }
-    .rpt-title { background: var(--rpt-title-bg); color: var(--rpt-title-txt); border: 1px solid var(--rpt-title-border); border-top: 3px solid var(--rpt-title-top); font-size: 17px; padding: 10px 16px; margin: 0 0 10px 0; letter-spacing: 0.4px; }
-    .banner-row { background: var(--rpt-banner-bg); color: var(--rpt-banner-txt); border: 1px solid var(--rpt-banner-border); font-size: 18px; padding: 11px 16px; margin: 0 0 12px 0; letter-spacing: 0.45px; }
+    .rpt-title { background: var(--rpt-title-bg); color: var(--rpt-title-txt); border: 1px solid var(--rpt-title-border); border-top: 3px solid var(--rpt-title-top); box-shadow: var(--rpt-shadow-soft); font-size: 17px; padding: 10px 16px; margin: 0 0 10px 0; letter-spacing: 0.4px; }
+    .banner-row { background: var(--rpt-banner-bg); color: var(--rpt-banner-txt); border: 1px solid var(--rpt-banner-border); border-bottom: 2.5px solid var(--banner-accent-bottom); font-size: 18px; padding: 11px 16px; margin: 0 0 12px 0; letter-spacing: 0.45px; }
     .rpt-wrap { display: block; width: 100% !important; max-width: 100% !important; box-sizing: border-box; overflow-x: auto; background: var(--rpt-outer-bg); scrollbar-gutter: stable; scrollbar-width: auto; scrollbar-color: var(--scroll-thumb) var(--scroll-track); }
     .rpt-wrap.rpt-wrap-wide { overflow-x: scroll !important; overflow-y: auto !important; max-height: 68vh; }
     table.xl-rpt, table.xl-wide { border-collapse: separate; border-spacing: 0; color: var(--rpt-txt); font-variant-numeric: tabular-nums; }
@@ -811,19 +816,37 @@ def _gh_list_dir(token: str, repo: str, sub_dir: str = DATA_DIR) -> dict:
     return {}
 
 
-def _gh_download(token: str, repo: str, rel_path: str, local_path: str) -> bool:
+def _gh_download_with_error(token: str, repo: str, rel_path: str, local_path: str, retries: int = 2) -> tuple:
     url = f"https://api.github.com/repos/{repo}/contents/{urllib.parse.quote(rel_path, safe='/')}"
-    try:
-        req = urllib.request.Request(url, headers=_gh_headers(token, raw=True))
-        with urllib.request.urlopen(req, timeout=45) as resp:
-            raw = resp.read()
+    tmp_path = f"{local_path}.tmp"
+    last_err = "Empty response"
+    for attempt in range(max(1, retries)):
+        try:
+            req = urllib.request.Request(url, headers=_gh_headers(token, raw=True))
+            with urllib.request.urlopen(req, timeout=45) as resp:
+                raw = resp.read()
             if raw:
-                with open(local_path, "wb") as fp:
+                os.makedirs(os.path.dirname(local_path) or ".", exist_ok=True)
+                with open(tmp_path, "wb") as fp:
                     fp.write(raw)
-                return True
-    except Exception:
-        pass
-    return False
+                os.replace(tmp_path, local_path)
+                return True, ""
+            last_err = "Empty file received"
+        except Exception as e:
+            last_err = str(e)
+            if os.path.exists(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
+        if attempt + 1 < retries:
+            time.sleep(1.2)
+    return False, last_err
+
+
+def _gh_download(token: str, repo: str, rel_path: str, local_path: str) -> bool:
+    ok, _ = _gh_download_with_error(token, repo, rel_path, local_path, retries=2)
+    return ok
 
 
 def _gh_upload_bytes(rel_path: str, raw_bytes: bytes, commit_msg: str) -> tuple:
@@ -887,22 +910,50 @@ def cloud_db_fetch_raw_file(storage_name: str):
     return None
 
 
+_CLOUD_SYNC_COOLDOWN_SEC = 60.0
+
+
 @st.cache_resource(show_spinner=False)
+def _get_cloud_boot_cache() -> dict:
+    return {"connected": False, "pulled": [], "failed": [], "error": "", "complete": False, "last_try": 0.0, "key": ("", "")}
+
+
 def hydrate_from_cloud_db_once(token: str, repo: str) -> dict:
-    res = {"connected": False, "pulled": [], "error": ""}
+    state = _get_cloud_boot_cache()
     if not token or not repo:
-        return res
+        return {"connected": False, "pulled": [], "failed": [], "error": "", "complete": False, "last_try": 0.0, "key": ("", "")}
+    cur_key = (token, repo)
+    now = time.monotonic()
+    io_missing = not os.path.exists(IO_FILE)
+    if state.get("key") == cur_key:
+        if state.get("complete") and not io_missing:
+            return state
+        if not state.get("complete") and (now - float(state.get("last_try", 0.0))) < _CLOUD_SYNC_COOLDOWN_SEC:
+            return state
+
+    res = {"connected": False, "pulled": [], "failed": [], "error": "", "complete": False, "last_try": now, "key": cur_key}
     try:
         remote_map = _gh_list_dir(token, repo, DATA_DIR)
         res["connected"] = True
+        dl_errors = []
         for fname in CLOUD_SYNC_FILES:
             lp = os.path.join(DATA_DIR, fname)
             if fname in remote_map and not os.path.exists(lp):
-                if _gh_download(token, repo, f"{DATA_DIR}/{fname}", lp):
+                ok_dl, err_dl = _gh_download_with_error(token, repo, f"{DATA_DIR}/{fname}", lp, retries=2)
+                if ok_dl:
                     res["pulled"].append(fname)
+                else:
+                    res["failed"].append(fname)
+                    dl_errors.append(f"{fname}: {err_dl}")
+        if dl_errors:
+            res["error"] = "; ".join(dl_errors)[:240]
+        else:
+            res["complete"] = True
     except Exception as e:
-        res["error"] = str(e)
-    return res
+        res["error"] = str(e)[:240]
+    state.clear()
+    state.update(res)
+    return state
 
 
 def force_pull_all_from_cloud_db() -> tuple:
@@ -911,13 +962,18 @@ def force_pull_all_from_cloud_db() -> tuple:
         return [], "Cloud DB secrets not configured"
     try:
         remote_map = _gh_list_dir(token, repo, DATA_DIR)
-        pulled = [
-            f for f in CLOUD_SYNC_FILES
-            if f in remote_map
-            and _gh_download(token, repo, f"{DATA_DIR}/{f}", os.path.join(DATA_DIR, f))
-        ]
+        pulled, dl_errors = [], []
+        for f in CLOUD_SYNC_FILES:
+            if f in remote_map:
+                ok_dl, err_dl = _gh_download_with_error(token, repo, f"{DATA_DIR}/{f}", os.path.join(DATA_DIR, f), retries=2)
+                if ok_dl:
+                    pulled.append(f)
+                else:
+                    dl_errors.append(f"{f}: {err_dl}")
         _clear_all_data_caches()
-        hydrate_from_cloud_db_once.clear()
+        _get_cloud_boot_cache().clear()
+        if dl_errors:
+            return pulled, "; ".join(dl_errors)[:240]
         return pulled, ""
     except Exception as e:
         return [], str(e)
@@ -3256,7 +3312,7 @@ if is_admin:
     st.sidebar.subheader("☁️ Permanent Cloud DB")
     if _CLOUD_TOKEN and _CLOUD_REPO:
         if _CLOUD_BOOT_STATUS.get("error"):
-            st.sidebar.error(f"Cloud DB Error: {_CLOUD_BOOT_STATUS['error'][:120]}")
+            st.sidebar.error(f"Cloud DB Error: {_CLOUD_BOOT_STATUS['error'][:180]}")
         else:
             st.sidebar.success(f"Connected: `{_CLOUD_REPO}`")
         if st.sidebar.button("🔄 Pull Latest from Cloud DB", use_container_width=True, key="btn_cloud_pull"):
@@ -3867,7 +3923,12 @@ with scroll_box:
         # SUB-TAB 0: LEDGER
         if active_sub == REPORT_SUB_TABS[0]:
             if not has_io:
-                st.info("Upload monthly files in Tab 1 to generate the Ledger automatically.")
+                if is_admin:
+                    st.info("Upload monthly files in Tab 1 to generate the Ledger automatically.")
+                elif _CLOUD_BOOT_STATUS.get("error"):
+                    st.warning("Data temporarily could not sync from storage. Please refresh in a minute.")
+                else:
+                    st.info("No Ledger data is available yet.")
             else:
                 st.markdown(
                     _cached_ledger_html(_IO_SIG, _STK_SIG, _REV_SIG, _WL_SIG, _MAN_SIG, latest_m),
