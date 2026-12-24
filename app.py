@@ -135,10 +135,11 @@ _DARK_VARS = """
     --gt-minus-txt: #fecdd3; --gt-curr-txt: #a7f3d0; --gt-profit-txt: #6ee7b7;
     --gt-neu-txt: #ffffff; --log-hdr: #93c5fd; --log-border: #25364f;
     --log-txt: #cbd5e1; --log-strong: #f8fafc;
+    --kpi-card-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
     --metric-bg: #101826; --metric-border: #243247; --metric-top: #243247; --metric-lbl: #94a3b8; --metric-val: #e6edf3;
-    --kpi-pos-bg: #0f241c; --kpi-pos-border: rgba(16, 185, 129, 0.45); --kpi-pos-top: #10b981; --kpi-pos-lbl: #6ee7b7; --kpi-pos-val: #4ade80;
-    --kpi-neg-bg: #26141c; --kpi-neg-border: rgba(244, 63, 94, 0.45); --kpi-neg-top: #f43f5e; --kpi-neg-lbl: #fda4af; --kpi-neg-val: #fb7185;
-    --kpi-blu-bg: #102036; --kpi-blu-border: rgba(56, 189, 248, 0.45); --kpi-blu-top: #38bdf8; --kpi-blu-lbl: #93c5fd; --kpi-blu-val: #e0f2fe;
+    --kpi-pos-bg: #0f241c; --kpi-pos-border: rgba(16, 185, 129, 0.45); --kpi-pos-top: #10b981; --kpi-pos-lbl: #6ee7b7; --kpi-pos-val: #f0fdf4;
+    --kpi-neg-bg: #26141c; --kpi-neg-border: rgba(244, 63, 94, 0.45); --kpi-neg-top: #f43f5e; --kpi-neg-lbl: #fda4af; --kpi-neg-val: #fff1f2;
+    --kpi-blu-bg: #102036; --kpi-blu-border: rgba(56, 189, 248, 0.45); --kpi-blu-top: #38bdf8; --kpi-blu-lbl: #93c5fd; --kpi-blu-val: #f0f9ff;
 """
 
 _LIGHT_VARS = """
@@ -193,10 +194,11 @@ _LIGHT_VARS = """
     --gt-minus-txt: #991b1b; --gt-curr-txt: #14532d; --gt-profit-txt: #14532d;
     --gt-neu-txt: #111827; --log-hdr: #111827; --log-border: #e5e7eb;
     --log-txt: #374151; --log-strong: #111827;
-    --metric-bg: #ffffff; --metric-border: #e2e5eb; --metric-top: #1f2937; --metric-lbl: #4b5563; --metric-val: #111827;
-    --kpi-pos-bg: linear-gradient(180deg, #f0fdf4 0%, #ffffff 100%); --kpi-pos-border: #bbf7d0; --kpi-pos-top: #15803d; --kpi-pos-lbl: #166534; --kpi-pos-val: #14532d;
-    --kpi-neg-bg: linear-gradient(180deg, #fef2f2 0%, #ffffff 100%); --kpi-neg-border: #fecaca; --kpi-neg-top: #b91c1c; --kpi-neg-lbl: #991b1b; --kpi-neg-val: #991b1b;
-    --kpi-blu-bg: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%); --kpi-blu-border: #cbd5e1; --kpi-blu-top: #334155; --kpi-blu-lbl: #334155; --kpi-blu-val: #0f172a;
+    --kpi-card-shadow: 0 4px 14px rgba(15, 23, 42, 0.16);
+    --metric-bg: #101826; --metric-border: #243247; --metric-top: #243247; --metric-lbl: #94a3b8; --metric-val: #e6edf3;
+    --kpi-pos-bg: #0f241c; --kpi-pos-border: rgba(16, 185, 129, 0.45); --kpi-pos-top: #10b981; --kpi-pos-lbl: #6ee7b7; --kpi-pos-val: #f0fdf4;
+    --kpi-neg-bg: #26141c; --kpi-neg-border: rgba(244, 63, 94, 0.45); --kpi-neg-top: #f43f5e; --kpi-neg-lbl: #fda4af; --kpi-neg-val: #fff1f2;
+    --kpi-blu-bg: #102036; --kpi-blu-border: rgba(56, 189, 248, 0.45); --kpi-blu-top: #38bdf8; --kpi-blu-lbl: #93c5fd; --kpi-blu-val: #f0f9ff;
 """
 
 _BASE_APP_CSS = """
@@ -231,8 +233,6 @@ _BASE_APP_CSS = """
     div[data-testid="collapsedControl"] button,
     div[data-testid="stSidebarCollapsedControl"] button { color: var(--app-txt) !important; }
     .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6,
-    div[data-testid="stMetricValue"],
-    div[data-testid="stMetricValue"] > div,
     div[data-testid="stWidgetLabel"] p,
     div[data-testid="stWidgetLabel"] label,
     div[data-testid="stCheckbox"] p,
@@ -246,20 +246,28 @@ _BASE_APP_CSS = """
     div[class*="st-key-scroll-body-"] div[data-testid="stMarkdownContainer"] li { color: var(--app-txt) !important; }
     div[data-testid="stCaptionContainer"] p,
     div[data-testid="stCaptionContainer"] { color: var(--app-muted) !important; }
-    div[data-testid="stMetricLabel"] p { color: var(--metric-lbl) !important; font-weight: 700 !important; letter-spacing: 0.2px; }
+    div[class*="st-key-scroll-body-"] div[data-testid="stMetricLabel"] p,
+    div[data-testid="stMetricLabel"], div[data-testid="stMetricLabel"] p, div[data-testid="stMetricLabel"] * { color: var(--metric-lbl) !important; font-weight: 700 !important; letter-spacing: 0.2px; }
     .stApp code { background-color: var(--scroll-track) !important; color: var(--app-txt) !important; border: 1px solid var(--app-border); border-radius: 4px; padding: 1px 5px; }
-    /* Elevated Crisp White/Dark KPI Metric Cards & Bordered Containers */
-    div[data-testid="stMetric"] { background: var(--metric-bg) !important; border: 1px solid var(--metric-border) !important; border-top: 3.5px solid var(--metric-top) !important; border-radius: 10px !important; padding: 12px 16px !important; box-shadow: var(--app-card-shadow) !important; }
-    div[data-testid="stMetricValue"], div[data-testid="stMetricValue"] > div { color: var(--metric-val) !important; font-weight: 800 !important; }
-    div[class*="st-key-kpi-pos-"] div[data-testid="stMetric"] { background: var(--kpi-pos-bg) !important; border-color: var(--kpi-pos-border) !important; border-top: 3.5px solid var(--kpi-pos-top) !important; }
-    div[class*="st-key-kpi-pos-"] div[data-testid="stMetricLabel"] p { color: var(--kpi-pos-lbl) !important; }
-    div[class*="st-key-kpi-pos-"] div[data-testid="stMetricValue"], div[class*="st-key-kpi-pos-"] div[data-testid="stMetricValue"] > div { color: var(--kpi-pos-val) !important; }
-    div[class*="st-key-kpi-neg-"] div[data-testid="stMetric"] { background: var(--kpi-neg-bg) !important; border-color: var(--kpi-neg-border) !important; border-top: 3.5px solid var(--kpi-neg-top) !important; }
-    div[class*="st-key-kpi-neg-"] div[data-testid="stMetricLabel"] p { color: var(--kpi-neg-lbl) !important; }
-    div[class*="st-key-kpi-neg-"] div[data-testid="stMetricValue"], div[class*="st-key-kpi-neg-"] div[data-testid="stMetricValue"] > div { color: var(--kpi-neg-val) !important; }
-    div[class*="st-key-kpi-blu-"] div[data-testid="stMetric"] { background: var(--kpi-blu-bg) !important; border-color: var(--kpi-blu-border) !important; border-top: 3.5px solid var(--kpi-blu-top) !important; }
-    div[class*="st-key-kpi-blu-"] div[data-testid="stMetricLabel"] p { color: var(--kpi-blu-lbl) !important; }
-    div[class*="st-key-kpi-blu-"] div[data-testid="stMetricValue"], div[class*="st-key-kpi-blu-"] div[data-testid="stMetricValue"] > div { color: var(--kpi-blu-val) !important; }
+    /* Dark-Style KPI & Metric Cards (Consistent Across Both Dark & Light Themes) */
+    div[data-testid="stMetric"] { background: var(--metric-bg) !important; border: 1px solid var(--metric-border) !important; border-top: 3.5px solid var(--metric-top) !important; border-radius: 10px !important; padding: 12px 16px !important; box-shadow: var(--kpi-card-shadow) !important; }
+    div[class*="st-key-scroll-body-"] div[data-testid="stMetricValue"] p,
+    div[data-testid="stMetricValue"], div[data-testid="stMetricValue"] * { color: var(--metric-val) !important; font-weight: 800 !important; }
+    div[class*="st-key-kpi-pos-"] div[data-testid="stMetric"] { background: var(--kpi-pos-bg) !important; border-color: var(--kpi-pos-border) !important; border-top: 3.5px solid var(--kpi-pos-top) !important; box-shadow: var(--kpi-card-shadow) !important; }
+    div[class*="st-key-scroll-body-"] div[class*="st-key-kpi-pos-"] div[data-testid="stMetricLabel"] p,
+    div[class*="st-key-kpi-pos-"] div[data-testid="stMetricLabel"], div[class*="st-key-kpi-pos-"] div[data-testid="stMetricLabel"] p, div[class*="st-key-kpi-pos-"] div[data-testid="stMetricLabel"] * { color: var(--kpi-pos-lbl) !important; }
+    div[class*="st-key-scroll-body-"] div[class*="st-key-kpi-pos-"] div[data-testid="stMetricValue"] p,
+    div[class*="st-key-kpi-pos-"] div[data-testid="stMetricValue"], div[class*="st-key-kpi-pos-"] div[data-testid="stMetricValue"] * { color: var(--kpi-pos-val) !important; }
+    div[class*="st-key-kpi-neg-"] div[data-testid="stMetric"] { background: var(--kpi-neg-bg) !important; border-color: var(--kpi-neg-border) !important; border-top: 3.5px solid var(--kpi-neg-top) !important; box-shadow: var(--kpi-card-shadow) !important; }
+    div[class*="st-key-scroll-body-"] div[class*="st-key-kpi-neg-"] div[data-testid="stMetricLabel"] p,
+    div[class*="st-key-kpi-neg-"] div[data-testid="stMetricLabel"], div[class*="st-key-kpi-neg-"] div[data-testid="stMetricLabel"] p, div[class*="st-key-kpi-neg-"] div[data-testid="stMetricLabel"] * { color: var(--kpi-neg-lbl) !important; }
+    div[class*="st-key-scroll-body-"] div[class*="st-key-kpi-neg-"] div[data-testid="stMetricValue"] p,
+    div[class*="st-key-kpi-neg-"] div[data-testid="stMetricValue"], div[class*="st-key-kpi-neg-"] div[data-testid="stMetricValue"] * { color: var(--kpi-neg-val) !important; }
+    div[class*="st-key-kpi-blu-"] div[data-testid="stMetric"] { background: var(--kpi-blu-bg) !important; border-color: var(--kpi-blu-border) !important; border-top: 3.5px solid var(--kpi-blu-top) !important; box-shadow: var(--kpi-card-shadow) !important; }
+    div[class*="st-key-scroll-body-"] div[class*="st-key-kpi-blu-"] div[data-testid="stMetricLabel"] p,
+    div[class*="st-key-kpi-blu-"] div[data-testid="stMetricLabel"], div[class*="st-key-kpi-blu-"] div[data-testid="stMetricLabel"] p, div[class*="st-key-kpi-blu-"] div[data-testid="stMetricLabel"] * { color: var(--kpi-blu-lbl) !important; }
+    div[class*="st-key-scroll-body-"] div[class*="st-key-kpi-blu-"] div[data-testid="stMetricValue"] p,
+    div[class*="st-key-kpi-blu-"] div[data-testid="stMetricValue"], div[class*="st-key-kpi-blu-"] div[data-testid="stMetricValue"] * { color: var(--kpi-blu-val) !important; }
     div[class*="st-key-scroll-body-"] div[data-testid="stVerticalBlockBorderWrapper"],
     div[class*="st-key-slicer-card-"],
     div[class*="st-key-weight-card-"],
