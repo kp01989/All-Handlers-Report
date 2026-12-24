@@ -268,6 +268,24 @@ _BASE_APP_CSS = """
     div[class*="st-key-kpi-blu-"] div[data-testid="stMetricLabel"], div[class*="st-key-kpi-blu-"] div[data-testid="stMetricLabel"] p, div[class*="st-key-kpi-blu-"] div[data-testid="stMetricLabel"] * { color: var(--kpi-blu-lbl) !important; }
     div[class*="st-key-scroll-body-"] div[class*="st-key-kpi-blu-"] div[data-testid="stMetricValue"] p,
     div[class*="st-key-kpi-blu-"] div[data-testid="stMetricValue"], div[class*="st-key-kpi-blu-"] div[data-testid="stMetricValue"] * { color: var(--kpi-blu-val) !important; }
+    /* Compact Text-Fitted KPI Cards (Consistent Dark Card Colors in Both Dark & Light Themes) */
+    .kpi-strip { display: flex; flex-direction: row; flex-wrap: wrap; align-items: stretch; justify-content: flex-start; gap: 12px; width: 100%; margin: 10px 0 6px 0; box-sizing: border-box; }
+    .kpi-strip.kpi-strip-inline { margin: 0 0 2px 0; }
+    .kpi-chip { display: inline-flex; flex-direction: column; justify-content: center; width: fit-content; max-width: 100%; flex: 0 0 auto; box-sizing: border-box; padding: 8px 16px; border-radius: 10px; box-shadow: var(--kpi-card-shadow); gap: 2px; }
+    .kpi-chip-lbl { font-size: 0.76rem; font-weight: 700; line-height: 1.25; letter-spacing: 0.2px; white-space: nowrap; }
+    .kpi-chip-val { font-size: 1.08rem; font-weight: 800; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .kpi-chip-pos { background: var(--kpi-pos-bg) !important; border: 1px solid var(--kpi-pos-border) !important; border-top: 3.5px solid var(--kpi-pos-top) !important; }
+    .kpi-chip-pos .kpi-chip-lbl { color: var(--kpi-pos-lbl) !important; }
+    .kpi-chip-pos .kpi-chip-val { color: var(--kpi-pos-val) !important; }
+    .kpi-chip-neg { background: var(--kpi-neg-bg) !important; border: 1px solid var(--kpi-neg-border) !important; border-top: 3.5px solid var(--kpi-neg-top) !important; }
+    .kpi-chip-neg .kpi-chip-lbl { color: var(--kpi-neg-lbl) !important; }
+    .kpi-chip-neg .kpi-chip-val { color: var(--kpi-neg-val) !important; }
+    .kpi-chip-blu { background: var(--kpi-blu-bg) !important; border: 1px solid var(--kpi-blu-border) !important; border-top: 3.5px solid var(--kpi-blu-top) !important; }
+    .kpi-chip-blu .kpi-chip-lbl { color: var(--kpi-blu-lbl) !important; }
+    .kpi-chip-blu .kpi-chip-val { color: var(--kpi-blu-val) !important; }
+    .kpi-chip-neu { background: var(--metric-bg) !important; border: 1px solid var(--metric-border) !important; border-top: 3.5px solid var(--metric-top) !important; }
+    .kpi-chip-neu .kpi-chip-lbl { color: var(--metric-lbl) !important; }
+    .kpi-chip-neu .kpi-chip-val { color: var(--metric-val) !important; }
     div[class*="st-key-scroll-body-"] div[data-testid="stVerticalBlockBorderWrapper"],
     div[class*="st-key-slicer-card-"],
     div[class*="st-key-weight-card-"],
@@ -1315,6 +1333,24 @@ def format_weight_range_label(min_w, max_w) -> str:
     if max_w is not None:
         return f"≤ {max_w:.2f} Cts"
     return ""
+
+
+def render_kpi_strip(items: list, inline: bool = False) -> str:
+    cls_wrap = "kpi-strip kpi-strip-inline" if inline else "kpi-strip"
+    parts = [f'<div class="{cls_wrap}">']
+    for item in items:
+        label, value = item[0], item[1]
+        variant = item[2] if len(item) > 2 else "neu"
+        if variant not in ("pos", "neg", "blu", "neu"):
+            variant = "neu"
+        parts.append(
+            f'<div class="kpi-chip kpi-chip-{variant}">'
+            f'<div class="kpi-chip-lbl">{escape(str(label))}</div>'
+            f'<div class="kpi-chip-val">{escape(str(value))}</div>'
+            f'</div>'
+        )
+    parts.append("</div>")
+    return "".join(parts)
 
 
 def render_styled_report_table(
@@ -3789,7 +3825,7 @@ with scroll_box:
         if "man_save_msg" in st.session_state:
             st.success(st.session_state.pop("man_save_msg"))
 
-        man_top1, man_top2, man_top3 = st.columns([2, 1.5, 1.5])
+        man_top1, man_top2 = st.columns([2, 3], vertical_alignment="bottom")
         with man_top1:
             def_idx = MONTHS_LIST.index(selected_month) if selected_month in MONTHS_LIST else 0
             man_entry_month = st.selectbox(
@@ -3805,8 +3841,13 @@ with scroll_box:
             ex_m = pd.DataFrame(columns=["Handler", "Expense ($)", "Interest ($)"])
 
         edf = pd.DataFrame({"Handler": handlers_sorted}).merge(ex_m, on="Handler", how="left").fillna(0.0)
-        man_top2.metric(f"Saved Expense ({man_entry_month})", f"$ {edf['Expense ($)'].sum():,.2f}")
-        man_top3.metric(f"Saved Interest ({man_entry_month})", f"$ {edf['Interest ($)'].sum():,.2f}")
+        man_top2.markdown(
+            render_kpi_strip([
+                (f"Saved Expense ({man_entry_month})", f"$ {edf['Expense ($)'].sum():,.2f}", "neu"),
+                (f"Saved Interest ({man_entry_month})", f"$ {edf['Interest ($)'].sum():,.2f}", "neu"),
+            ], inline=True),
+            unsafe_allow_html=True,
+        )
 
         st.subheader(f"Manual Expense & Interest Entry — {man_entry_month}")
         edited = st.data_editor(
@@ -3883,11 +3924,15 @@ with scroll_box:
             st.info("No data uploaded yet. Go to Upload tab or restore a .zip snapshot below.")
         else:
             aud = _cached_audit_bundle(_IO_SIG)
-            m1, m2, m3, m4 = st.columns(4)
-            m1.metric("Total Merged Rows", f"{aud['rows']:,}")
-            m2.metric("Total Carats", f"{aud['cts']:,.2f}")
-            m3.metric("Total Cost ($)", f"${aud['cost']:,.2f}")
-            m4.metric("Total Sale/Sold ($)", f"${aud['sold']:,.2f}")
+            st.markdown(
+                render_kpi_strip([
+                    ("Total Merged Rows", f"{aud['rows']:,}", "neu"),
+                    ("Total Carats", f"{aud['cts']:,.2f}", "neu"),
+                    ("Total Cost ($)", f"${aud['cost']:,.2f}", "neu"),
+                    ("Total Sale/Sold ($)", f"${aud['sold']:,.2f}", "neu"),
+                ]),
+                unsafe_allow_html=True,
+            )
 
             if aud["mh"] or aud["zr"] or aud["dp"]:
                 st.warning(
@@ -4056,13 +4101,13 @@ with scroll_box:
                     if monthly_rates:
                         hi_m, hi_v = max(monthly_rates, key=lambda x: x[1])
                         lo_m, lo_v = min(monthly_rates, key=lambda x: x[1])
-                        k1, k2 = st.columns(2)
-                        with k1:
-                            with st.container(key="kpi-pos-sold-hi"):
-                                st.metric("🟢 Highest Price $/Cts", f"$ {hi_v:,.2f} ({hi_m})")
-                        with k2:
-                            with st.container(key="kpi-neg-sold-lo"):
-                                st.metric("🔴 Lowest Price $/Cts", f"$ {lo_v:,.2f} ({lo_m})")
+                        st.markdown(
+                            render_kpi_strip([
+                                ("🟢 Highest Price $/Cts", f"$ {hi_v:,.2f} ({hi_m})", "pos"),
+                                ("🔴 Lowest Price $/Cts", f"$ {lo_v:,.2f} ({lo_m})", "neg"),
+                            ]),
+                            unsafe_allow_html=True,
+                        )
 
                     st.divider()
                     sh1, sh2 = st.columns([3, 2])
@@ -4090,17 +4135,15 @@ with scroll_box:
                     st.info("No Outward / Revaluation entries found yet.")
                 else:
                     st.markdown(pl_html, unsafe_allow_html=True)
-                    k1, k2, k3 = st.columns(3)
                     _net_pl_val = gcomp - exp_t
-                    with k1:
-                        with st.container(key=("kpi-pos-pl-comp" if gcomp >= 0 else "kpi-neg-pl-comp")):
-                            st.metric("P/L Comp With S.REV $", f"$ {gcomp:,.2f}")
-                    with k2:
-                        with st.container(key="kpi-neg-pl-exp"):
-                            st.metric("Total Expenses", f"$ {exp_t:,.2f}")
-                    with k3:
-                        with st.container(key=("kpi-pos-pl-net" if _net_pl_val >= 0 else "kpi-neg-pl-net")):
-                            st.metric("Net Profit / Loss Amount", f"$ {_net_pl_val:,.2f}")
+                    st.markdown(
+                        render_kpi_strip([
+                            ("P/L Comp With S.REV $", f"$ {gcomp:,.2f}", "pos" if gcomp >= 0 else "neg"),
+                            ("Total Expenses", f"$ {exp_t:,.2f}", "neg"),
+                            ("Net Profit / Loss Amount", f"$ {_net_pl_val:,.2f}", "pos" if _net_pl_val >= 0 else "neg"),
+                        ]),
+                        unsafe_allow_html=True,
+                    )
 
         # SUB-TAB 6: FULL PIVOT WORKBOOK (.XLSX)
         elif active_sub == REPORT_SUB_TABS[6]:
