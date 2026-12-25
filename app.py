@@ -1337,6 +1337,7 @@ def format_weight_range_label(min_w, max_w) -> str:
         return f"≤ {max_w:.2f} Cts"
     return ""
 
+
 def render_kpi_strip(items: list, inline: bool = False) -> str:
     if inline:
         cls_wrap = "kpi-strip kpi-strip-inline"
@@ -1358,6 +1359,7 @@ def render_kpi_strip(items: list, inline: bool = False) -> str:
         )
     parts.append("</div>")
     return "".join(parts)
+
 
 def render_styled_report_table(
     df: pd.DataFrame,
@@ -1629,11 +1631,38 @@ def _cached_parquet(path: str, file_sig, norm_color: bool = False) -> pd.DataFra
     return df
 
 
+def _quarantine_corrupt_file(path: str):
+    try:
+        if os.path.exists(path):
+            bad_path = f"{path}.corrupt_{int(time.time())}"
+            os.replace(path, bad_path)
+    except OSError:
+        pass
+
+
 def load_parquet(path: str, norm_color: bool = False) -> pd.DataFrame:
     sig = _file_sig(path)
     if sig is None:
         return pd.DataFrame()
-    return _cached_parquet(path, sig, norm_color)
+    try:
+        df = _cached_parquet(path, sig, norm_color)
+        return df if isinstance(df, pd.DataFrame) else pd.DataFrame()
+    except Exception:
+        _cached_parquet.clear()
+        _quarantine_corrupt_file(path)
+        token, repo = _get_cloud_db_config()
+        fname = os.path.basename(path)
+        if token and repo and fname in CLOUD_SYNC_FILES:
+            ok_dl, _ = _gh_download_with_error(token, repo, f"{DATA_DIR}/{fname}", path, retries=2)
+            new_sig = _file_sig(path)
+            if ok_dl and new_sig is not None:
+                try:
+                    df = _cached_parquet(path, new_sig, norm_color)
+                    return df if isinstance(df, pd.DataFrame) else pd.DataFrame()
+                except Exception:
+                    _cached_parquet.clear()
+                    _quarantine_corrupt_file(path)
+        return pd.DataFrame()
 
 
 @st.cache_data(show_spinner=False, max_entries=16)
@@ -1646,7 +1675,21 @@ def save_parquet(df: pd.DataFrame, path: str, sync_cloud: bool = True) -> tuple:
     df_out = df.copy()
     for col in df_out.select_dtypes(include=["object", "string", "category"]).columns:
         df_out[col] = df_out[col].astype(str).replace({"nan": "", "None": ""})
-    df_out.to_parquet(path, index=False, compression="lz4")
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    tmp_path = f"{path}.tmp.{os.getpid()}"
+    try:
+        df_out.to_parquet(tmp_path, index=False, compression="lz4")
+        # Quick read-back integrity check before replacing live file
+        _chk = pd.read_parquet(tmp_path)
+        if _chk is None:
+            raise ValueError("Parquet read-back returned None")
+        os.replace(tmp_path, path)
+    finally:
+        if os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
     _clear_all_data_caches()
     if sync_cloud and _CLOUD_TOKEN and _CLOUD_REPO:
         return cloud_db_push_file(path)
@@ -1708,13 +1751,29 @@ def _fetch_remote_template_once() -> str:
     return ""
 
 
+def _is_valid_xlsx(path: str) -> bool:
+    try:
+        if not path or not os.path.exists(path) or os.path.getsize(path) < 1024:
+            return False
+        with open(path, "rb") as fp:
+            sig = fp.read(4)
+        return sig == b"PK\x03\x04"
+    except OSError:
+        return False
+
+
 def find_master_template():
     for cand in ["master_template.xlsx"] + glob.glob("Surat Handlers*.xlsx") + [TEMPLATE_FILE]:
-        if os.path.exists(cand):
+        if _is_valid_xlsx(cand):
             return cand
     fetched = _fetch_remote_template_once()
-    if fetched and os.path.exists(fetched):
+    if fetched and _is_valid_xlsx(fetched):
         return fetched
+    token, repo = _get_cloud_db_config()
+    if token and repo:
+        ok_dl, _ = _gh_download_with_error(token, repo, f"{DATA_DIR}/master_template.xlsx", TEMPLATE_FILE, retries=2)
+        if ok_dl and _is_valid_xlsx(TEMPLATE_FILE):
+            return TEMPLATE_FILE
     return None
 
 
@@ -3977,7 +4036,9 @@ with scroll_box:
     # TAB 4: REPORTS & PIVOT EXPORT (LEDGER + ALL 6 REPORT SUB-TABS)
     # --------------------------------------------------------------------------
     elif active_main == MAIN_TABS[3]:
-        ordered_h = _meta["ordered_h"]
+        ordered_h = _meta.get("ordered_h", [])
+        if _CLOUD_TOKEN and _CLOUD_REPO and not has_io and _CLOUD_BOOT_STATUS.get("error"):
+            st.warning("⚠️ Cloud DB sync issue detected; showing available local data. Admin panel mathi 'Pull Latest from Cloud DB' try karo.")
 
         # SUB-TAB 0: LEDGER
         if active_sub == REPORT_SUB_TABS[0]:
@@ -4187,9 +4248,45 @@ with scroll_box:
                         key="dl_pivot_workbook",
                     )
             else:
-                st.warning("Master Template not found yet. Upload your `.xlsx` file ONCE below — it will auto-sync to your Permanent Cloud DB!")
+                st.info(
+                    "Master Pivot Template (`.xlsx`) haju upload nathi thayu — pan tamaru **Master Data direct fetch** thai sake che. "
+                    "Niche **Direct Master Data Export (.xlsx)** thi instant workbook download karo (reports crash na thay te mate Cloud DB auto-sync pan active che)."
+                )
+                if df_io_master.empty and df_stock_master.empty and df_reval_master.empty and df_wl_master.empty:
+                    st.warning("No master data found locally yet. Tab 1 ma upload karo athva Cloud DB mathi pull karo.")
+                else:
+                    if st.button("📊 Direct Fetch & Build Master Data Export (.xlsx)", type="primary", key="btn_gen_direct_master_xlsx"):
+                        with st.spinner("Fetching all master datasets & building Excel workbook..."):
+                            try:
+                                all_m_list = order_values(
+                                    list(df_io_master["Month"].unique() if not df_io_master.empty and "Month" in df_io_master.columns else [])
+                                    + list(df_stock_master["Month"].unique() if not df_stock_master.empty and "Month" in df_stock_master.columns else []),
+                                    MONTHS_LIST,
+                                )
+                                st.session_state["direct_master_xlsx_bytes"] = build_monthly_merged_excel(
+                                    all_m_list,
+                                    df_io_master,
+                                    df_stock_master,
+                                    df_reval_master,
+                                    df_wl_master,
+                                    df_manual_master,
+                                    df_upload_logs,
+                                )
+                                st.session_state["direct_master_xlsx_name"] = f"Direct_Master_Data_{selected_month.replace(chr(39), '')}.xlsx"
+                                st.success("✅ Direct Master Data workbook ready!")
+                            except Exception as e:
+                                st.error(f"Direct export error: {e}")
+                    if "direct_master_xlsx_bytes" in st.session_state:
+                        st.download_button(
+                            f"⬇️ Download {st.session_state['direct_master_xlsx_name']}",
+                            data=st.session_state["direct_master_xlsx_bytes"],
+                            file_name=st.session_state["direct_master_xlsx_name"],
+                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            type="primary",
+                            key="dl_direct_master_xlsx",
+                        )
 
-            with st.expander("🔄 Upload / Replace Master Pivot Template (.xlsx)", expanded=(active_tpl is None)):
+            with st.expander("🔄 Upload / Replace Master Pivot Template (.xlsx)", expanded=False):
                 tpl_up = st.file_uploader("Upload Master Excel Template (.xlsx only)", type=["xlsx"], key="tpl_uploader")
                 if tpl_up is not None and st.session_state.get("last_saved_tpl_sig") != f"{tpl_up.name}:{tpl_up.size}":
                     with st.spinner("Saving Master Template & syncing to Permanent Cloud DB..."):
