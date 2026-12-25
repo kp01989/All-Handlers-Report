@@ -1910,7 +1910,77 @@ def parse_transfer(file, direction: str, month_label: str, cl_month_label: str):
     return _parse_io_generic(file, extra, direction, s_type, month_label, cl_month_label, pref_sheet="Sheet")
 
 
-def parse_revaluation(file, month_label: str) -> pd.DataFrame:
+def _build_fluo_lookup(src_df: pd.DataFrame, target_ids: set) -> dict:
+    if src_df is None or src_df.empty or not target_ids:
+        return {}
+    sid_col = _find_matching_col(src_df.columns, ["Stone ID", "Stone #", "Stone No"])
+    fluo_col = _find_matching_col(src_df.columns, FLUO_ALIASES, is_fluo=True)
+    if not sid_col or not fluo_col:
+        return {}
+    s_id = src_df[sid_col].astype(str).str.strip().str.upper()
+    hit_mask = s_id.isin(target_ids)
+    if not hit_mask.any():
+        return {}
+    s_fl = src_df.loc[hit_mask, fluo_col].astype(str).str.strip()
+    valid_mask = ~s_fl.str.upper().isin(["", "NAN", "NONE", "NULL"])
+    if not valid_mask.any():
+        return {}
+    sub = pd.DataFrame({"__id": s_id.loc[hit_mask].loc[valid_mask], "__fl": s_fl.loc[valid_mask]})
+    # Prefer real Fluo codes (NON/FNT/MED/STG/VST) over "-" when multiple rows exist
+    sub["__real"] = (sub["__fl"] != "-").astype("int8")
+    sub = sub.sort_values("__real", kind="mergesort").drop_duplicates("__id", keep="last")
+    return dict(zip(sub["__id"], sub["__fl"]))
+
+
+def enrich_reval_fluo(df_reval: pd.DataFrame, df_stock: pd.DataFrame = None, df_io: pd.DataFrame = None) -> pd.DataFrame:
+    if df_reval is None or df_reval.empty:
+        return df_reval
+    sid_col = _find_matching_col(df_reval.columns, ["Stone ID", "Stone #", "Stone No"])
+    if not sid_col:
+        return df_reval
+
+    out = df_reval.copy()
+    existing_fluo_col = _find_matching_col(out.columns, FLUO_ALIASES, is_fluo=True)
+    if existing_fluo_col is not None:
+        cur_fl = out[existing_fluo_col].astype(str).str.strip()
+        cur_fl = cur_fl.mask(cur_fl.str.upper().isin(["NAN", "NONE", "NULL"]), "")
+    else:
+        cur_fl = pd.Series("", index=out.index, dtype="object")
+    cur_fl = cur_fl.astype("object")
+
+    is_blank = cur_fl == ""
+    is_dash = cur_fl == "-"
+    need_mask = is_blank | is_dash
+    if not need_mask.any():
+        out["Fluo"] = cur_fl
+        return out
+
+    sid_norm = out[sid_col].astype(str).str.strip().str.upper()
+    need_ids = set(sid_norm.loc[need_mask].unique()) - {"", "NAN", "NONE"}
+
+    # Check both Current Stock (priority) and Inward & Outward (fallback)
+    stk_map = _build_fluo_lookup(df_stock, need_ids)
+    # Any ID not found in Current Stock or only found as "-" gets checked in Inward & Outward too
+    rem_ids = {k for k in need_ids if (k not in stk_map) or (stk_map.get(k) == "-")}
+    io_map = _build_fluo_lookup(df_io, rem_ids) if rem_ids else {}
+
+    combined_map = dict(io_map)
+    for k, v in stk_map.items():
+        if v != "-" or k not in combined_map:
+            combined_map[k] = v
+
+    if combined_map:
+        mapped = sid_norm.map(combined_map).fillna("")
+        # Fill blank rows with any found value; upgrade "-" rows only if lookup found a real value
+        fill_blank = is_blank & (mapped != "")
+        fill_dash = is_dash & (mapped != "") & (mapped != "-")
+        cur_fl = cur_fl.mask(fill_blank | fill_dash, mapped)
+
+    out["Fluo"] = cur_fl
+    return out
+
+
+def parse_revaluation(file, month_label: str, df_stock: pd.DataFrame = None, df_io: pd.DataFrame = None) -> pd.DataFrame:
     df = read_excel_smart(file)
     df.columns = [str(c).strip() for c in df.columns]
     if "Stone ID" in df.columns:
@@ -1930,6 +2000,7 @@ def parse_revaluation(file, month_label: str) -> pd.DataFrame:
         df["Month"] = month_label
     if "Dia. Cts" in df.columns:
         df["Size"] = assign_size_group(df["Dia. Cts"])
+    df = enrich_reval_fluo(df, df_stock=df_stock, df_io=df_io)
     c_col = "Colour" if "Colour" in df.columns else ("Color" if "Color" in df.columns else None)
     if c_col:
         return normalize_master_colors(df, c_col)
@@ -2415,6 +2486,8 @@ def build_gio_section(
         rc = "Color"
     if rc == "Cut_G" and "Cut_G" not in rev_sub.columns and "Cut" in rev_sub.columns:
         rc = "Cut"
+    if rc == "Fluo" and not rev_sub.empty:
+        rev_sub = enrich_reval_fluo(rev_sub, df_stock=df_stock, df_io=df_io)
     rev_m = _fast_group_sums(rev_sub, rc, ["PL Amount$"])["PL Amount$"]
     exp_m = (
         _fast_group_sums(df_manual, dim_type, ["Expense ($)"])["Expense ($)"]
@@ -2692,10 +2765,11 @@ def build_monthly_merged_excel(months_filter: list, df_io, df_stock, df_reval, d
         m_log.insert(0, "Sr. No.", range(1, len(m_log) + 1))
         _write_sh("Upload Log", m_log)
 
+    df_reval_out = enrich_reval_fluo(df_reval, df_stock=df_stock, df_io=df_io) if (df_reval is not None and not df_reval.empty) else df_reval
     sheets = [
         ("Inward & Outward", df_io),
         ("Current Stock", df_stock),
-        ("Revaluation", df_reval),
+        ("Revaluation", df_reval_out),
         ("Weight Loss", df_wl),
         ("Expense & Interest", df_manual),
     ]
@@ -2792,7 +2866,7 @@ def inject_into_master_template(template_path: str, df_io, df_stock, df_reval, d
     ]
     rev_al = pd.DataFrame()
     if not df_reval.empty:
-        rev_al = df_reval.copy()
+        rev_al = enrich_reval_fluo(df_reval, df_stock=df_stock, df_io=df_io)
         if "Revaluation Date" in rev_al.columns and "Column1" not in rev_al.columns:
             rev_al["Column1"] = rev_al["Revaluation Date"]
         if "Cut_G" not in rev_al.columns:
@@ -3702,7 +3776,7 @@ with scroll_box:
                             warns.append(f"Inward/Outward Cloud Sync: {msg}")
 
                     extra_specs = [
-                        ("Stock Revaluation", slots["Stock Revaluation"], lambda f: parse_revaluation(f, selected_month), df_reval_master, REVAL_FILE, "Dia. Cts", "PL Amount$"),
+                        ("Stock Revaluation", slots["Stock Revaluation"], lambda f: parse_revaluation(f, selected_month, df_stock=df_stock_master, df_io=df_io_master), df_reval_master, REVAL_FILE, "Dia. Cts", "PL Amount$"),
                         ("Weight Loss", slots["Weight Loss"], lambda f: parse_weight_loss(f, selected_month, df_io_master), df_wl_master, WL_FILE, "Loss Cts.", "New Amt $"),
                     ]
                     for cat, flist, fn_p, m_df, fp, w_col, a_col in extra_specs:
