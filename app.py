@@ -598,8 +598,9 @@ UPLOAD_LOG_COLS = [
 
 GITHUB_REPO_RAW_BASE = "https://raw.githubusercontent.com/kp01989/All-Handlers-Report/main"
 GITHUB_TEMPLATE_CANDIDATES = [
-    "master_template.xlsx",
     "data_store/master_template.xlsx",
+    "master_template.xlsx",
+    "templates/master_template.xlsx",
     "Surat Handlers Analysis updated till Nov'2026-27.xlsx",
 ]
 
@@ -1000,6 +1001,7 @@ def force_pull_all_from_cloud_db() -> tuple:
                 else:
                     dl_errors.append(f"{f}: {err_dl}")
         _clear_all_data_caches()
+        _fetch_remote_template_once.clear()
         _get_cloud_boot_cache().clear()
         if dl_errors:
             return pulled, "; ".join(dl_errors)[:240]
@@ -1762,18 +1764,27 @@ def _is_valid_xlsx(path: str) -> bool:
         return False
 
 
+def _hydrate_template_from_cloud_db() -> str:
+    token, repo = _get_cloud_db_config()
+    if not token or not repo:
+        return ""
+    for rel in (f"{DATA_DIR}/master_template.xlsx", "master_template.xlsx"):
+        ok_dl, _ = _gh_download_with_error(token, repo, rel, TEMPLATE_FILE, retries=2)
+        if ok_dl and _is_valid_xlsx(TEMPLATE_FILE):
+            return TEMPLATE_FILE
+    return ""
+
+
 def find_master_template():
     for cand in ["master_template.xlsx"] + glob.glob("Surat Handlers*.xlsx") + [TEMPLATE_FILE]:
         if _is_valid_xlsx(cand):
             return cand
+    cloud_tpl = _hydrate_template_from_cloud_db()
+    if cloud_tpl:
+        return cloud_tpl
     fetched = _fetch_remote_template_once()
     if fetched and _is_valid_xlsx(fetched):
         return fetched
-    token, repo = _get_cloud_db_config()
-    if token and repo:
-        ok_dl, _ = _gh_download_with_error(token, repo, f"{DATA_DIR}/master_template.xlsx", TEMPLATE_FILE, retries=2)
-        if ok_dl and _is_valid_xlsx(TEMPLATE_FILE):
-            return TEMPLATE_FILE
     return None
 
 
@@ -4249,8 +4260,8 @@ with scroll_box:
                     )
             else:
                 st.info(
-                    "Master Pivot Template (`.xlsx`) haju upload nathi thayu — pan tamaru **Master Data direct fetch** thai sake che. "
-                    "Niche **Direct Master Data Export (.xlsx)** thi instant workbook download karo (reports crash na thay te mate Cloud DB auto-sync pan active che)."
+                    "Permanent ilaj mate GitHub repo **`kp01989/All-Handlers-Report`** ma **`data_store/master_template.xlsx`** (athva root ma `master_template.xlsx`) commit kari do — "
+                    "pachi app auto fetch karse. Jyare template na male tyare niche **Direct Master Data Export (.xlsx)** thi instant workbook download thai sake che."
                 )
                 if df_io_master.empty and df_stock_master.empty and df_reval_master.empty and df_wl_master.empty:
                     st.warning("No master data found locally yet. Tab 1 ma upload karo athva Cloud DB mathi pull karo.")
