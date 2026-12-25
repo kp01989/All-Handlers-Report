@@ -38,49 +38,8 @@ st.set_page_config(
 )
 
 # ==============================================================================
-# ADAPTIVE SYSTEM / LIGHT / DARK THEME ENGINE & NATIVE FREEZE PANES CSS
+# FORCED DARK THEME ENGINE & NATIVE FREEZE PANES CSS
 # ==============================================================================
-THEME_MODES = [
-    ("system", "💻 System", "Match system / browser theme"),
-    ("light", "☀️ Light", "Switch to Light theme"),
-    ("dark", "🌙 Dark", "Switch to Dark theme (Recommended for best viewing experience)"),
-]
-
-st.session_state.setdefault("ui_theme_mode", "system")
-
-
-def _set_ui_theme(mode: str):
-    if mode in ("system", "light", "dark"):
-        st.session_state["ui_theme_mode"] = mode
-
-
-def _detect_ui_theme() -> str:
-    chosen = str(st.session_state.get("ui_theme_mode", "system")).strip().lower()
-    if chosen in ("light", "dark"):
-        return chosen
-    try:
-        theme_obj = getattr(st.context, "theme", None)
-        if theme_obj is not None:
-            t_val = theme_obj.get("type") if isinstance(theme_obj, dict) else getattr(theme_obj, "type", None)
-            if str(t_val).strip().lower() in ("light", "dark"):
-                return str(t_val).strip().lower()
-    except Exception:
-        pass
-    return "auto"
-
-
-def _render_theme_switcher(key_suffix: str = "top"):
-    cur = st.session_state.get("ui_theme_mode", "system")
-    with st.container(key=f"theme-pill-{key_suffix}"):
-        for mode_val, lbl, tip in THEME_MODES:
-            st.button(
-                lbl,
-                key=f"btn_theme_{mode_val}_{key_suffix}",
-                type="primary" if cur == mode_val else "secondary",
-                help=tip,
-                on_click=_set_ui_theme,
-                args=(mode_val,),
-            )
 
 
 _DARK_VARS = """
@@ -548,14 +507,9 @@ _BASE_APP_CSS = """
 """
 
 
-@lru_cache(maxsize=4)
-def _build_theme_style_tag(theme_mode: str) -> str:
-    if theme_mode == "light":
-        root_css = f":root {{{_LIGHT_VARS}}}"
-    elif theme_mode == "dark":
-        root_css = f":root {{{_DARK_VARS}}}"
-    else:
-        root_css = f":root {{{_DARK_VARS}}}\n@media (prefers-color-scheme: light) {{:root {{{_LIGHT_VARS}}}}}"
+@lru_cache(maxsize=1)
+def _build_theme_style_tag() -> str:
+    root_css = f":root {{{_DARK_VARS}}}"
     raw_css = (
         "@import url('https://fonts.googleapis.com/css2?family=Questrial&display=swap');\n"
         + root_css
@@ -570,8 +524,7 @@ def _build_theme_style_tag(theme_mode: str) -> str:
     return f"<style>{compact.strip()}</style>"
 
 
-_ACTIVE_UI_THEME = _detect_ui_theme()
-st.markdown(_build_theme_style_tag(_ACTIVE_UI_THEME), unsafe_allow_html=True)
+st.markdown(_build_theme_style_tag(), unsafe_allow_html=True)
 
 # ==============================================================================
 # CONSTANTS & MASTER DEFINITIONS
@@ -3695,7 +3648,6 @@ else:
 # ==============================================================================
 st.markdown(
     f"""<div class="app-brand-bar">
-        <div class="app-brand-tip"><span class="tip-icon">💡</span><span class="tip-shine-txt">Tip: Always choose <strong>Dark Theme</strong> for the best viewing experience</span></div>
         <div class="app-brand-left">
             <div class="app-brand-logo"><span class="logo-dark">{APP_LOGO_SVG}</span><span class="logo-light">{APP_LOGO_SVG_LIGHT}</span></div>
             <div>
@@ -3709,9 +3661,6 @@ st.markdown(
 )
 
 if not is_admin and _is_admin_url_requested():
-    _, t_col = st.columns([5, 1.8])
-    with t_col:
-        _render_theme_switcher("login")
     render_admin_login_screen()
     st.stop()
 
@@ -3731,7 +3680,7 @@ if is_admin:
         st.session_state["active_sub_tab"] = REPORT_SUB_TABS[0]
 
     with st.container(key="nav-main-bar"):
-        m_cols = st.columns([1.25, 1.25, 1.05, 1.15, 1.35], vertical_alignment="center")
+        m_cols = st.columns([1.3, 1.3, 1.1, 1.2], vertical_alignment="center")
         for i, t_lbl in enumerate(MAIN_TABS):
             m_cols[i].button(
                 t_lbl,
@@ -3741,8 +3690,6 @@ if is_admin:
                 on_click=_set_main_tab,
                 args=(t_lbl,),
             )
-        with m_cols[-1]:
-            _render_theme_switcher("admin")
 
     active_main = st.session_state["active_main_tab"]
     if active_main == MAIN_TABS[3]:
@@ -3769,7 +3716,7 @@ else:
         st.session_state["active_sub_tab"] = VIEWER_REPORT_TABS[0]
 
     with st.container(key="nav-sub-bar"):
-        s_cols = st.columns([0.72, 1.38, 1.02, 1.28, 0.62, 1.52, 1.55], vertical_alignment="center")
+        s_cols = st.columns([0.8, 1.45, 1.1, 1.35, 0.7, 1.6], vertical_alignment="center")
         for i, s_lbl in enumerate(VIEWER_REPORT_TABS):
             s_cols[i].button(
                 s_lbl,
@@ -3779,8 +3726,6 @@ else:
                 on_click=_set_sub_tab,
                 args=(s_lbl,),
             )
-        with s_cols[-1]:
-            _render_theme_switcher("viewer")
     active_sub = st.session_state["active_sub_tab"]
     scroll_box = st.container(border=False, key=f"scroll-body-reports-{VIEWER_REPORT_TABS.index(active_sub)}")
 
