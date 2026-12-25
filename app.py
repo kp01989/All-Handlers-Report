@@ -629,7 +629,7 @@ SIZE_ORDER_GIO = [
 ]
 COLOR_ORDER = ["D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "Y", "Fancy Color"]
 CLARITY_ORDER = ["FL", "IF", "VVS1", "VVS2", "VS1", "VS2", "SI1", "SI2", "I1", "I2", "I3"]
-CUT_GROUP_ORDER = ["3EX", "EX", "VG", "GD", "-"]
+CUT_GROUP_ORDER = ["3EX", "EX", "VG", "GD", "FR", "PR", "ID", "-"]
 FLUO_ORDER = ["NON", "FNT", "MED", "STG", "VST", "-"]
 
 MASTER_IO_COLS = [
@@ -1500,12 +1500,35 @@ def assign_age_group(days: pd.Series) -> pd.Series:
     ).astype(str).replace("nan", "")
 
 
+def _is_round_shape_series(df: pd.DataFrame) -> pd.Series:
+    has_shp = "Shape" in df.columns
+    has_shpg = "Shape Group" in df.columns
+    if not has_shp and not has_shpg:
+        return pd.Series(True, index=df.index)
+    if has_shp:
+        shp = df["Shape"].fillna("").astype(str).str.strip().str.upper()
+        is_rnd = shp.isin(["RBC", "ROUND"])
+        if has_shpg:
+            shpg = df["Shape Group"].fillna("").astype(str).str.strip().str.upper()
+            is_rnd = is_rnd | ((shp == "") & shpg.isin(["RBC", "ROUND"]))
+        return is_rnd
+    shpg = df["Shape Group"].fillna("").astype(str).str.strip().str.upper()
+    return shpg.isin(["RBC", "ROUND"])
+
+
 def assign_cut_group(df: pd.DataFrame) -> pd.Series:
-    cut, pol, sym = [
-        df[c].fillna("").astype(str).str.strip().str.upper()
-        for c in ("Cut", "Polish", "Symmetry")
-    ]
-    vals = np.where((cut == "EX") & (pol == "EX") & (sym == "EX"), "3EX", np.where(cut == "", "-", cut))
+    cut = df["Cut"].fillna("").astype(str).str.strip().str.upper() if "Cut" in df.columns else pd.Series("", index=df.index)
+    pol = df["Polish"].fillna("").astype(str).str.strip().str.upper() if "Polish" in df.columns else pd.Series("", index=df.index)
+    sym = df["Symmetry"].fillna("").astype(str).str.strip().str.upper() if "Symmetry" in df.columns else pd.Series("", index=df.index)
+    cut = cut.mask(cut.isin(["NAN", "NONE", "NULL"]), "")
+    pol = pol.mask(pol.isin(["NAN", "NONE", "NULL"]), "")
+    sym = sym.mask(sym.isin(["NAN", "NONE", "NULL"]), "")
+    is_rnd = _is_round_shape_series(df)
+    vals = np.where(
+        ~is_rnd,
+        "-",
+        np.where((cut == "EX") & (pol == "EX") & (sym == "EX"), "3EX", np.where(cut == "", "-", cut)),
+    )
     return pd.Series(vals, index=df.index)
 
 
@@ -1980,6 +2003,90 @@ def enrich_reval_fluo(df_reval: pd.DataFrame, df_stock: pd.DataFrame = None, df_
     return out
 
 
+def _build_cut_group_lookup(src_df: pd.DataFrame, target_ids: set) -> dict:
+    if src_df is None or src_df.empty or not target_ids:
+        return {}
+    sid_col = _find_matching_col(src_df.columns, ["Stone ID", "Stone #", "Stone No"])
+    if not sid_col:
+        return {}
+    s_id = src_df[sid_col].astype(str).str.strip().str.upper()
+    hit_mask = s_id.isin(target_ids)
+    if not hit_mask.any():
+        return {}
+    sub = src_df.loc[hit_mask]
+    if all(c in sub.columns for c in ("Cut", "Polish", "Symmetry")):
+        cg_s = assign_cut_group(sub)
+    else:
+        cg_col = _find_matching_col(sub.columns, ["Cut Group", "Cut_G", "Cut"])
+        if not cg_col:
+            return {}
+        cg_s = sub[cg_col].fillna("").astype(str).str.strip().str.upper()
+        cg_s = pd.Series(np.where(~_is_round_shape_series(sub), "-", np.where(cg_s == "", "-", cg_s)), index=sub.index)
+    cg_s = cg_s.astype(str).str.strip().str.upper()
+    valid_mask = ~cg_s.isin(["", "NAN", "NONE", "NULL"])
+    if not valid_mask.any():
+        return {}
+    tmp = pd.DataFrame({"__id": s_id.loc[hit_mask].loc[valid_mask], "__cg": cg_s.loc[valid_mask]})
+    # Priority: 3EX (2) > other real Cut grades (1) > "-" (0)
+    tmp["__prio"] = np.where(tmp["__cg"] == "3EX", 2, np.where(tmp["__cg"] != "-", 1, 0)).astype("int8")
+    tmp = tmp.sort_values("__prio", kind="mergesort").drop_duplicates("__id", keep="last")
+    return dict(zip(tmp["__id"], tmp["__cg"]))
+
+
+def enrich_reval_cut_g(df_reval: pd.DataFrame, df_stock: pd.DataFrame = None, df_io: pd.DataFrame = None) -> pd.DataFrame:
+    if df_reval is None or df_reval.empty:
+        return df_reval
+    out = df_reval.copy()
+    is_rnd = _is_round_shape_series(out)
+    cut_raw = out["Cut"].fillna("").astype(str).str.strip().str.upper() if "Cut" in out.columns else pd.Series("", index=out.index)
+    cut_raw = cut_raw.mask(cut_raw.isin(["NAN", "NONE", "NULL"]), "")
+
+    # If Cut/Polish/Symmetry are all already present on Reval itself, compute directly
+    if all(c in out.columns for c in ("Cut", "Polish", "Symmetry")):
+        base_cg = assign_cut_group(out)
+    elif "Cut_G" in out.columns:
+        base_cg = out["Cut_G"].fillna("").astype(str).str.strip().str.upper()
+        base_cg = base_cg.mask(base_cg.isin(["NAN", "NONE", "NULL"]), "")
+        base_cg = pd.Series(
+            np.where(~is_rnd, "-", np.where(base_cg == "", np.where(cut_raw == "", "-", cut_raw), base_cg)),
+            index=out.index,
+        )
+    else:
+        base_cg = pd.Series(np.where(~is_rnd, "-", np.where(cut_raw == "", "-", cut_raw)), index=out.index)
+
+    sid_col = _find_matching_col(out.columns, ["Stone ID", "Stone #", "Stone No"])
+    if sid_col and is_rnd.any():
+        sid_norm = out[sid_col].astype(str).str.strip().str.upper()
+        # Look up Round stones in Stock (priority) and Inward & Outward (fallback) so EX+EX+EX -> 3EX
+        need_mask = is_rnd & (base_cg != "3EX")
+        if need_mask.any():
+            need_ids = set(sid_norm.loc[need_mask].unique()) - {"", "NAN", "NONE"}
+            stk_map = _build_cut_group_lookup(df_stock, need_ids)
+            rem_ids = {k for k in need_ids if (k not in stk_map) or (stk_map.get(k) in ("", "-"))}
+            io_map = _build_cut_group_lookup(df_io, rem_ids) if rem_ids else {}
+
+            combined_map = dict(io_map)
+            for k, v in stk_map.items():
+                if v not in ("", "-") or k not in combined_map:
+                    combined_map[k] = v
+
+            if combined_map:
+                mapped = sid_norm.map(combined_map).fillna("")
+                use_lkp = need_mask & (mapped != "") & (mapped != "-")
+                base_cg = base_cg.mask(use_lkp, mapped)
+
+    # Guarantee non-Round is ALWAYS "-" and no blanks remain
+    out["Cut_G"] = np.where(~is_rnd, "-", np.where(base_cg.astype(str).str.strip() == "", "-", base_cg))
+    return out
+
+
+def enrich_reval_attributes(df_reval: pd.DataFrame, df_stock: pd.DataFrame = None, df_io: pd.DataFrame = None) -> pd.DataFrame:
+    if df_reval is None or df_reval.empty:
+        return df_reval
+    out = enrich_reval_fluo(df_reval, df_stock=df_stock, df_io=df_io)
+    return enrich_reval_cut_g(out, df_stock=df_stock, df_io=df_io)
+
+
 def parse_revaluation(file, month_label: str, df_stock: pd.DataFrame = None, df_io: pd.DataFrame = None) -> pd.DataFrame:
     df = read_excel_smart(file)
     df.columns = [str(c).strip() for c in df.columns]
@@ -2000,7 +2107,7 @@ def parse_revaluation(file, month_label: str, df_stock: pd.DataFrame = None, df_
         df["Month"] = month_label
     if "Dia. Cts" in df.columns:
         df["Size"] = assign_size_group(df["Dia. Cts"])
-    df = enrich_reval_fluo(df, df_stock=df_stock, df_io=df_io)
+    df = enrich_reval_attributes(df, df_stock=df_stock, df_io=df_io)
     c_col = "Colour" if "Colour" in df.columns else ("Color" if "Color" in df.columns else None)
     if c_col:
         return normalize_master_colors(df, c_col)
@@ -2484,8 +2591,8 @@ def build_gio_section(
     rc = {"Color": "Colour", "Cut Group": "Cut_G"}.get(dim_type, dim_type)
     if rc == "Colour" and "Colour" not in rev_sub.columns and "Color" in rev_sub.columns:
         rc = "Color"
-    if rc == "Cut_G" and "Cut_G" not in rev_sub.columns and "Cut" in rev_sub.columns:
-        rc = "Cut"
+    if rc == "Cut_G" and not rev_sub.empty:
+        rev_sub = enrich_reval_cut_g(rev_sub, df_stock=df_stock, df_io=df_io)
     if rc == "Fluo" and not rev_sub.empty:
         rev_sub = enrich_reval_fluo(rev_sub, df_stock=df_stock, df_io=df_io)
     rev_m = _fast_group_sums(rev_sub, rc, ["PL Amount$"])["PL Amount$"]
@@ -2765,7 +2872,7 @@ def build_monthly_merged_excel(months_filter: list, df_io, df_stock, df_reval, d
         m_log.insert(0, "Sr. No.", range(1, len(m_log) + 1))
         _write_sh("Upload Log", m_log)
 
-    df_reval_out = enrich_reval_fluo(df_reval, df_stock=df_stock, df_io=df_io) if (df_reval is not None and not df_reval.empty) else df_reval
+    df_reval_out = enrich_reval_attributes(df_reval, df_stock=df_stock, df_io=df_io) if (df_reval is not None and not df_reval.empty) else df_reval
     sheets = [
         ("Inward & Outward", df_io),
         ("Current Stock", df_stock),
@@ -2855,7 +2962,11 @@ def _fix_sold_sheet_fancy_formulas(s10: str) -> str:
 def inject_into_master_template(template_path: str, df_io, df_stock, df_reval, df_wl) -> bytes:
     out_buf = io.BytesIO()
     io_al = df_io[MASTER_IO_COLS].copy() if not df_io.empty else pd.DataFrame()
+    if not io_al.empty:
+        io_al["Cut Group"] = assign_cut_group(io_al)
     stk_al = df_stock.reindex(columns=STOCK_MASTER_COLS, fill_value="") if not df_stock.empty else pd.DataFrame()
+    if not stk_al.empty:
+        stk_al["Cut Group"] = assign_cut_group(stk_al)
 
     rev_26 = [
         "Month", "Column1", "Handler", "Stone ID", "Dia. Cts",
@@ -2866,11 +2977,9 @@ def inject_into_master_template(template_path: str, df_io, df_stock, df_reval, d
     ]
     rev_al = pd.DataFrame()
     if not df_reval.empty:
-        rev_al = enrich_reval_fluo(df_reval, df_stock=df_stock, df_io=df_io)
+        rev_al = enrich_reval_attributes(df_reval, df_stock=stk_al if not stk_al.empty else df_stock, df_io=io_al if not io_al.empty else df_io)
         if "Revaluation Date" in rev_al.columns and "Column1" not in rev_al.columns:
             rev_al["Column1"] = rev_al["Revaluation Date"]
-        if "Cut_G" not in rev_al.columns:
-            rev_al["Cut_G"] = rev_al.get("Cut", "")
         rev_al = rev_al.reindex(columns=rev_26, fill_value="")
 
     wl_25 = [
