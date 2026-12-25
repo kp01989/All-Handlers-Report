@@ -540,11 +540,11 @@ _BASE_APP_CSS = """
     tr.gt-row td.c-profit, tr.gt-row td.val-pos { color: var(--gt-profit-txt) !important; }
     tr.gt-row td.c-neu { color: var(--gt-neu-txt) !important; }
     /* Ledger Larger Heading Typography */
-    .banner-row.banner-ledger { font-size: 22px !important; padding: 13px 18px !important; letter-spacing: 0.55px; }
-    table.xl-wide.xl-ledger thead tr:first-child th { font-size: 15px !important; font-weight: 800 !important; padding: 8px 11px !important; letter-spacing: 0.3px; }
-    table.xl-wide.xl-ledger thead tr:last-child th { font-size: 13.5px !important; font-weight: 700 !important; padding: 7px 10px !important; }
+    div.banner-row.banner-ledger { font-size: 28px !important; line-height: 1.3 !important; padding: 15px 20px !important; letter-spacing: 0.6px; }
+    table.xl-wide.xl-ledger thead tr:first-child th { font-size: 16px !important; font-weight: 800 !important; padding: 9px 12px !important; letter-spacing: 0.35px; }
+    table.xl-wide.xl-ledger thead tr:last-child th { font-size: 14px !important; font-weight: 700 !important; padding: 7px 10px !important; }
     table.xl-wide.xl-ledger thead tr th.dim-corner,
-    table.xl-wide.xl-ledger thead tr th.dim-corner:first-child { font-size: 17px !important; font-weight: 800 !important; padding: 10px 18px !important; }
+    table.xl-wide.xl-ledger thead tr th.dim-corner:first-child { font-size: 18px !important; font-weight: 800 !important; padding: 10px 18px !important; }
 """
 
 
@@ -2449,7 +2449,7 @@ def render_excel_ledger_html(df_led: pd.DataFrame, block_title: str, banner_text
 
     html = []
     if banner_text:
-        html.append(f'<div class="banner-row banner-ledger">{escape(banner_text)}</div>')
+        html.append(f'<div class="banner-row banner-ledger" style="font-size:28px !important;padding:15px 20px !important;line-height:1.3 !important;">{escape(banner_text)}</div>')
     html.append(
         f'<div class="rpt-outer"><div class="rpt-wrap rpt-wrap-wide"><table class="xl-wide xl-ledger"><thead><tr><th rowspan="2" class="dim-corner">{escape(block_title)}</th>'
         '<th class="h-plus" colspan="4">Opening (+)</th><th class="h-plus" colspan="4">Purchase (+)</th>'
