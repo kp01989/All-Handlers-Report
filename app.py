@@ -1337,7 +1337,6 @@ def format_weight_range_label(min_w, max_w) -> str:
         return f"≤ {max_w:.2f} Cts"
     return ""
 
-
 def render_kpi_strip(items: list, inline: bool = False) -> str:
     if inline:
         cls_wrap = "kpi-strip kpi-strip-inline"
@@ -1359,7 +1358,6 @@ def render_kpi_strip(items: list, inline: bool = False) -> str:
         )
     parts.append("</div>")
     return "".join(parts)
-
 
 def render_styled_report_table(
     df: pd.DataFrame,
