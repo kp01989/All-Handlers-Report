@@ -1500,41 +1500,48 @@ def assign_age_group(days: pd.Series) -> pd.Series:
     ).astype(str).replace("nan", "")
 
 
+def _clean_str_series(series: pd.Series, upper: bool = False) -> pd.Series:
+    # Categorical-safe conversion: never calls fillna("") directly on CategoricalDtype
+    s = series.astype("object")
+    s = s.where(pd.notna(s), "").astype(str).str.strip()
+    if upper:
+        s = s.str.upper()
+        return s.mask(s.isin(["NAN", "NONE", "NULL"]), "")
+    return s.mask(s.str.upper().isin(["NAN", "NONE", "NULL"]), "")
+
+
 def _is_round_shape_series(df: pd.DataFrame) -> pd.Series:
     has_shp = "Shape" in df.columns
     has_shpg = "Shape Group" in df.columns
     if not has_shp and not has_shpg:
         return pd.Series(True, index=df.index)
     if has_shp:
-        shp = df["Shape"].fillna("").astype(str).str.strip().str.upper()
+        shp = _clean_str_series(df["Shape"], upper=True)
         is_rnd = shp.isin(["RBC", "ROUND"])
         if has_shpg:
-            shpg = df["Shape Group"].fillna("").astype(str).str.strip().str.upper()
+            shpg = _clean_str_series(df["Shape Group"], upper=True)
             is_rnd = is_rnd | ((shp == "") & shpg.isin(["RBC", "ROUND"]))
         return is_rnd
-    shpg = df["Shape Group"].fillna("").astype(str).str.strip().str.upper()
+    shpg = _clean_str_series(df["Shape Group"], upper=True)
     return shpg.isin(["RBC", "ROUND"])
 
 
 def assign_cut_group(df: pd.DataFrame) -> pd.Series:
-    cut = df["Cut"].fillna("").astype(str).str.strip().str.upper() if "Cut" in df.columns else pd.Series("", index=df.index)
-    pol = df["Polish"].fillna("").astype(str).str.strip().str.upper() if "Polish" in df.columns else pd.Series("", index=df.index)
-    sym = df["Symmetry"].fillna("").astype(str).str.strip().str.upper() if "Symmetry" in df.columns else pd.Series("", index=df.index)
-    cut = cut.mask(cut.isin(["NAN", "NONE", "NULL"]), "")
-    pol = pol.mask(pol.isin(["NAN", "NONE", "NULL"]), "")
-    sym = sym.mask(sym.isin(["NAN", "NONE", "NULL"]), "")
+    cut = _clean_str_series(df["Cut"], upper=True) if "Cut" in df.columns else pd.Series("", index=df.index, dtype="object")
+    pol = _clean_str_series(df["Polish"], upper=True) if "Polish" in df.columns else pd.Series("", index=df.index, dtype="object")
+    sym = _clean_str_series(df["Symmetry"], upper=True) if "Symmetry" in df.columns else pd.Series("", index=df.index, dtype="object")
     is_rnd = _is_round_shape_series(df)
     vals = np.where(
         ~is_rnd,
         "-",
         np.where((cut == "EX") & (pol == "EX") & (sym == "EX"), "3EX", np.where(cut == "", "-", cut)),
     )
-    return pd.Series(vals, index=df.index)
+    return pd.Series(vals, index=df.index, dtype="object")
 
 
 def _assign_code(series: pd.Series, codes: tuple, fallback: str) -> pd.Series:
-    s = series.fillna("").astype(str).str.strip().str.upper()
-    res = pd.Series(fallback, index=series.index)
+    s = _clean_str_series(series, upper=True)
+    res = pd.Series(fallback, index=series.index, dtype="object")
     for code in codes:
         res = res.mask(s.str.contains(code, regex=False), code)
     return res.mask(s == "", "")
@@ -1544,10 +1551,11 @@ def normalize_master_colors(df: pd.DataFrame, color_col: str = "Color") -> pd.Da
     if df.empty or color_col not in df.columns:
         return df
     out = df.copy()
-    raw_c = out[color_col].fillna("").astype(str).str.strip()
+    raw_c = _clean_str_series(out[color_col], upper=False)
     c = pd.Series(
         np.where(raw_c.str.upper().isin(["FANCY COLOR", "FANCY"]), "Fancy Color", raw_c),
         index=out.index,
+        dtype="object",
     ).astype(str).str.strip()
     is_blank = c.str.upper().isin(["", "-", "NAN", "NONE"])
     if "Stone ID" in out.columns and is_blank.any():
@@ -1560,10 +1568,7 @@ def normalize_master_colors(df: pd.DataFrame, color_col: str = "Color") -> pd.Da
         c.loc[is_blank] = out.loc[is_blank, "Stone ID"].map(known).fillna(c.loc[is_blank])
         is_blank = c.str.upper().isin(["", "-", "NAN", "NONE"])
     if "Handler" in out.columns and is_blank.any():
-        h_fancy = (
-            out["Handler"].fillna("").astype(str).str.strip().str.upper()
-            .str.contains("FANCY COLOR", regex=False)
-        )
+        h_fancy = _clean_str_series(out["Handler"], upper=True).str.contains("FANCY COLOR", regex=False)
         c = c.mask(is_blank & h_fancy, "Fancy Color")
     out[color_col] = c
     return out
@@ -1848,7 +1853,7 @@ def finalize_io_dataframe(
     out = out.loc[mask].copy()
     out["Stone ID"] = stone_s[mask]
     for col in ["Shape", "Color", "Clarity", "Cut", "Polish", "Symmetry", "Fluo", "Handler"]:
-        out[col] = out.get(col, pd.Series("", index=out.index)).fillna("").astype(str).str.strip()
+        out[col] = _clean_str_series(out[col], upper=False) if col in out.columns else pd.Series("", index=out.index, dtype="object")
     for col in ["Weight", "Rap $", "Cost Amount $", "Sale/Sold Amount $"]:
         out[col] = clean_numeric(out[col])
     dt_col = pd.to_datetime(out["Date"], errors="coerce")
@@ -1940,12 +1945,12 @@ def _build_fluo_lookup(src_df: pd.DataFrame, target_ids: set) -> dict:
     fluo_col = _find_matching_col(src_df.columns, FLUO_ALIASES, is_fluo=True)
     if not sid_col or not fluo_col:
         return {}
-    s_id = src_df[sid_col].astype(str).str.strip().str.upper()
+    s_id = _clean_str_series(src_df[sid_col], upper=True)
     hit_mask = s_id.isin(target_ids)
     if not hit_mask.any():
         return {}
-    s_fl = src_df.loc[hit_mask, fluo_col].astype(str).str.strip()
-    valid_mask = ~s_fl.str.upper().isin(["", "NAN", "NONE", "NULL"])
+    s_fl = _clean_str_series(src_df.loc[hit_mask, fluo_col], upper=False)
+    valid_mask = s_fl != ""
     if not valid_mask.any():
         return {}
     sub = pd.DataFrame({"__id": s_id.loc[hit_mask].loc[valid_mask], "__fl": s_fl.loc[valid_mask]})
@@ -1965,11 +1970,9 @@ def enrich_reval_fluo(df_reval: pd.DataFrame, df_stock: pd.DataFrame = None, df_
     out = df_reval.copy()
     existing_fluo_col = _find_matching_col(out.columns, FLUO_ALIASES, is_fluo=True)
     if existing_fluo_col is not None:
-        cur_fl = out[existing_fluo_col].astype(str).str.strip()
-        cur_fl = cur_fl.mask(cur_fl.str.upper().isin(["NAN", "NONE", "NULL"]), "")
+        cur_fl = _clean_str_series(out[existing_fluo_col], upper=False)
     else:
         cur_fl = pd.Series("", index=out.index, dtype="object")
-    cur_fl = cur_fl.astype("object")
 
     is_blank = cur_fl == ""
     is_dash = cur_fl == "-"
@@ -1978,8 +1981,8 @@ def enrich_reval_fluo(df_reval: pd.DataFrame, df_stock: pd.DataFrame = None, df_
         out["Fluo"] = cur_fl
         return out
 
-    sid_norm = out[sid_col].astype(str).str.strip().str.upper()
-    need_ids = set(sid_norm.loc[need_mask].unique()) - {"", "NAN", "NONE"}
+    sid_norm = _clean_str_series(out[sid_col], upper=True)
+    need_ids = set(sid_norm.loc[need_mask].unique()) - {""}
 
     # Check both Current Stock (priority) and Inward & Outward (fallback)
     stk_map = _build_fluo_lookup(df_stock, need_ids)
@@ -1993,7 +1996,7 @@ def enrich_reval_fluo(df_reval: pd.DataFrame, df_stock: pd.DataFrame = None, df_
             combined_map[k] = v
 
     if combined_map:
-        mapped = sid_norm.map(combined_map).fillna("")
+        mapped = _clean_str_series(sid_norm.map(combined_map), upper=False)
         # Fill blank rows with any found value; upgrade "-" rows only if lookup found a real value
         fill_blank = is_blank & (mapped != "")
         fill_dash = is_dash & (mapped != "") & (mapped != "-")
@@ -2009,7 +2012,7 @@ def _build_cut_group_lookup(src_df: pd.DataFrame, target_ids: set) -> dict:
     sid_col = _find_matching_col(src_df.columns, ["Stone ID", "Stone #", "Stone No"])
     if not sid_col:
         return {}
-    s_id = src_df[sid_col].astype(str).str.strip().str.upper()
+    s_id = _clean_str_series(src_df[sid_col], upper=True)
     hit_mask = s_id.isin(target_ids)
     if not hit_mask.any():
         return {}
@@ -2020,10 +2023,10 @@ def _build_cut_group_lookup(src_df: pd.DataFrame, target_ids: set) -> dict:
         cg_col = _find_matching_col(sub.columns, ["Cut Group", "Cut_G", "Cut"])
         if not cg_col:
             return {}
-        cg_s = sub[cg_col].fillna("").astype(str).str.strip().str.upper()
-        cg_s = pd.Series(np.where(~_is_round_shape_series(sub), "-", np.where(cg_s == "", "-", cg_s)), index=sub.index)
-    cg_s = cg_s.astype(str).str.strip().str.upper()
-    valid_mask = ~cg_s.isin(["", "NAN", "NONE", "NULL"])
+        cg_s = _clean_str_series(sub[cg_col], upper=True)
+        cg_s = pd.Series(np.where(~_is_round_shape_series(sub), "-", np.where(cg_s == "", "-", cg_s)), index=sub.index, dtype="object")
+    cg_s = _clean_str_series(cg_s, upper=True)
+    valid_mask = cg_s != ""
     if not valid_mask.any():
         return {}
     tmp = pd.DataFrame({"__id": s_id.loc[hit_mask].loc[valid_mask], "__cg": cg_s.loc[valid_mask]})
@@ -2038,29 +2041,28 @@ def enrich_reval_cut_g(df_reval: pd.DataFrame, df_stock: pd.DataFrame = None, df
         return df_reval
     out = df_reval.copy()
     is_rnd = _is_round_shape_series(out)
-    cut_raw = out["Cut"].fillna("").astype(str).str.strip().str.upper() if "Cut" in out.columns else pd.Series("", index=out.index)
-    cut_raw = cut_raw.mask(cut_raw.isin(["NAN", "NONE", "NULL"]), "")
+    cut_raw = _clean_str_series(out["Cut"], upper=True) if "Cut" in out.columns else pd.Series("", index=out.index, dtype="object")
 
     # If Cut/Polish/Symmetry are all already present on Reval itself, compute directly
     if all(c in out.columns for c in ("Cut", "Polish", "Symmetry")):
         base_cg = assign_cut_group(out)
     elif "Cut_G" in out.columns:
-        base_cg = out["Cut_G"].fillna("").astype(str).str.strip().str.upper()
-        base_cg = base_cg.mask(base_cg.isin(["NAN", "NONE", "NULL"]), "")
+        base_cg = _clean_str_series(out["Cut_G"], upper=True)
         base_cg = pd.Series(
             np.where(~is_rnd, "-", np.where(base_cg == "", np.where(cut_raw == "", "-", cut_raw), base_cg)),
             index=out.index,
+            dtype="object",
         )
     else:
-        base_cg = pd.Series(np.where(~is_rnd, "-", np.where(cut_raw == "", "-", cut_raw)), index=out.index)
+        base_cg = pd.Series(np.where(~is_rnd, "-", np.where(cut_raw == "", "-", cut_raw)), index=out.index, dtype="object")
 
     sid_col = _find_matching_col(out.columns, ["Stone ID", "Stone #", "Stone No"])
     if sid_col and is_rnd.any():
-        sid_norm = out[sid_col].astype(str).str.strip().str.upper()
+        sid_norm = _clean_str_series(out[sid_col], upper=True)
         # Look up Round stones in Stock (priority) and Inward & Outward (fallback) so EX+EX+EX -> 3EX
         need_mask = is_rnd & (base_cg != "3EX")
         if need_mask.any():
-            need_ids = set(sid_norm.loc[need_mask].unique()) - {"", "NAN", "NONE"}
+            need_ids = set(sid_norm.loc[need_mask].unique()) - {""}
             stk_map = _build_cut_group_lookup(df_stock, need_ids)
             rem_ids = {k for k in need_ids if (k not in stk_map) or (stk_map.get(k) in ("", "-"))}
             io_map = _build_cut_group_lookup(df_io, rem_ids) if rem_ids else {}
@@ -2071,12 +2073,12 @@ def enrich_reval_cut_g(df_reval: pd.DataFrame, df_stock: pd.DataFrame = None, df
                     combined_map[k] = v
 
             if combined_map:
-                mapped = sid_norm.map(combined_map).fillna("")
+                mapped = _clean_str_series(sid_norm.map(combined_map), upper=True)
                 use_lkp = need_mask & (mapped != "") & (mapped != "-")
                 base_cg = base_cg.mask(use_lkp, mapped)
 
     # Guarantee non-Round is ALWAYS "-" and no blanks remain
-    out["Cut_G"] = np.where(~is_rnd, "-", np.where(base_cg.astype(str).str.strip() == "", "-", base_cg))
+    out["Cut_G"] = np.where(~is_rnd, "-", np.where(_clean_str_series(base_cg, upper=True) == "", "-", base_cg))
     return out
 
 
@@ -2202,7 +2204,7 @@ def parse_current_stock(file, month_label: str) -> pd.DataFrame:
     out["Cut Group"] = assign_cut_group(out)
     out["Table Black"] = _assign_code(out["Table Inclusion"], ("TB1", "TB2", "TB3"), "No")
     out["Side Black"] = _assign_code(out["Side Inclusion"], ("SB1", "SB2", "SB3"), "No")
-    t_up = out["Tinge"].fillna("").astype(str).str.strip().str.upper()
+    t_up = _clean_str_series(out["Tinge"], upper=True)
     out["Tinge Status"] = np.where(t_up == "", "", np.where(t_up == "NO", "No Tinge", "Tinge"))
     out["Size Group"] = assign_size_group(out["Weight"])
     out["Age Group"] = assign_age_group(out["Age"])
