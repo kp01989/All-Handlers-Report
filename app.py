@@ -418,6 +418,35 @@ _BASE_APP_CSS = """
     div[class*="st-key-slicer-flex-"] button.slicer-drag-rem p { color: var(--app-btn-txt) !important; }
     div.st-key-slicer-drag-bridge,
     div[data-testid="stElementContainer"]:has(div.st-key-slicer-drag-bridge) { position: fixed !important; top: 0 !important; left: 0 !important; width: 1px !important; height: 1px !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; opacity: 0 !important; overflow: hidden !important; pointer-events: none !important; z-index: -1 !important; }
+    /* Compact Single-Screen Admin Sidebar (Fits Everything in One Screen Without Scroll) */
+    section[data-testid="stSidebar"] div[data-testid="stSidebarHeader"] { height: 2.0rem !important; min-height: 2.0rem !important; padding: 0.2rem 0.65rem 0 0.65rem !important; margin: 0 !important; }
+    section[data-testid="stSidebar"] div[data-testid="stSidebarContent"] { overflow-y: auto !important; scrollbar-width: none !important; }
+    section[data-testid="stSidebar"] div[data-testid="stSidebarContent"]::-webkit-scrollbar { width: 0 !important; height: 0 !important; display: none !important; }
+    section[data-testid="stSidebar"] div[data-testid="stSidebarUserContent"] { padding: 0.15rem 0.75rem 0.5rem 0.75rem !important; }
+    section[data-testid="stSidebar"] div[data-testid="stVerticalBlock"] { gap: 0.36rem !important; }
+    section[data-testid="stSidebar"] hr { margin: 0.22rem 0 !important; border-color: var(--app-border) !important; }
+    section[data-testid="stSidebar"] button { min-height: 30px !important; height: 30px !important; padding: 0.15rem 0.6rem !important; font-size: 12px !important; border-radius: 7px !important; }
+    section[data-testid="stSidebar"] div[data-testid="stWidgetLabel"] { margin-bottom: 1px !important; min-height: 0 !important; }
+    section[data-testid="stSidebar"] div[data-testid="stWidgetLabel"] p { font-size: 11px !important; line-height: 1.2 !important; color: var(--app-muted) !important; }
+    section[data-testid="stSidebar"] div[data-baseweb="select"] > div,
+    section[data-testid="stSidebar"] div[data-baseweb="input"] { min-height: 31px !important; height: 31px !important; font-size: 11.5px !important; }
+    section[data-testid="stSidebar"] div[data-baseweb="input"] input { padding: 4px 8px !important; font-size: 11.5px !important; }
+    section[data-testid="stSidebar"] div[data-testid="stCheckbox"] { margin-top: 2px !important; }
+    section[data-testid="stSidebar"] div[data-testid="stCheckbox"] p { font-size: 11.5px !important; line-height: 1.25 !important; }
+    section[data-testid="stSidebar"] div[data-testid="stAlert"] { padding: 5px 9px !important; }
+    section[data-testid="stSidebar"] div[data-testid="stAlert"] p { font-size: 11.5px !important; line-height: 1.25 !important; }
+    .sb-sec-title { font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #93c5fd !important; margin: 1px 0 1px 0; line-height: 1.2; }
+    .sb-pill { display: flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 7px; font-size: 11.5px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; width: 100%; }
+    .sb-pill-ok { background: #0f241c; border: 1px solid rgba(16, 185, 129, 0.48); color: #6ee7b7 !important; }
+    .sb-pill-ok code { background: rgba(16, 185, 129, 0.14) !important; color: #a7f3d0 !important; border: none !important; padding: 0 4px !important; font-size: 11px !important; }
+    .sb-pill-warn { background: #29200e; border: 1px solid rgba(245, 158, 11, 0.48); color: #fde68a !important; white-space: normal; }
+    .sb-pill-err { background: #26141c; border: 1px solid rgba(244, 63, 94, 0.50); color: #fda4af !important; white-space: normal; }
+    .sb-stat-card { background: #0d1626; border: 1px solid var(--app-border); border-radius: 8px; padding: 6px 9px; width: 100%; box-sizing: border-box; }
+    .sb-stat-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 3px 0; border-bottom: 1px solid rgba(36, 50, 71, 0.55); font-size: 11.5px; line-height: 1.25; }
+    .sb-stat-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .sb-stat-lbl { color: #94a3b8 !important; font-weight: 600; white-space: nowrap; }
+    .sb-stat-val { color: #f1f5f9 !important; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .sb-stat-sz { color: #64748b !important; font-weight: 600; font-size: 10.5px; }
     /* Dynamic Sidebar Admin Toggle Button (Emerald Unlocked -> Rose Lock on Hover) */
     section[data-testid="stSidebar"] div.st-key-btn_lock_admin button { background: linear-gradient(135deg, #0f2920 0%, #13382b 100%) !important; color: #6ee7b7 !important; border: 1.5px solid rgba(16, 185, 129, 0.60) !important; border-radius: 9px !important; font-weight: 700 !important; letter-spacing: 0.25px; box-shadow: 0 2px 10px rgba(16, 185, 129, 0.18) !important; transition: all 0.2s ease !important; }
     section[data-testid="stSidebar"] div.st-key-btn_lock_admin button p { color: #6ee7b7 !important; font-weight: 700 !important; }
@@ -534,7 +563,7 @@ st.markdown(_build_theme_style_tag(), unsafe_allow_html=True)
 # ==============================================================================
 # CONSTANTS & MASTER DEFINITIONS
 # ==============================================================================
-APP_CACHE_VER = "v19"
+APP_CACHE_VER = "v20"
 DATA_DIR = "data_store"
 RAW_DIR = os.path.join(DATA_DIR, "raw_uploads")
 os.makedirs(RAW_DIR, exist_ok=True)
@@ -3884,12 +3913,18 @@ def _sync_month(src_key):
 
 
 if is_admin:
-    st.sidebar.subheader("☁️ Permanent Cloud DB")
+    st.sidebar.markdown('<div class="sb-sec-title">☁️ Permanent Cloud DB</div>', unsafe_allow_html=True)
     if _CLOUD_TOKEN and _CLOUD_REPO:
         if _CLOUD_BOOT_STATUS.get("error"):
-            st.sidebar.error(f"Cloud DB Error: {_CLOUD_BOOT_STATUS['error'][:180]}")
+            st.sidebar.markdown(
+                f'<div class="sb-pill sb-pill-err">❌ {escape(_CLOUD_BOOT_STATUS["error"][:120])}</div>',
+                unsafe_allow_html=True,
+            )
         else:
-            st.sidebar.success(f"Connected: `{_CLOUD_REPO}`")
+            st.sidebar.markdown(
+                f'<div class="sb-pill sb-pill-ok" title="{escape(_CLOUD_REPO)}">🟢 <code>{escape(_CLOUD_REPO)}</code></div>',
+                unsafe_allow_html=True,
+            )
         if st.sidebar.button("🔄 Pull Latest from Cloud DB", use_container_width=True, key="btn_cloud_pull"):
             with st.spinner("Syncing latest files from Cloud DB..."):
                 pulled, err = force_pull_all_from_cloud_db()
@@ -3901,9 +3936,11 @@ if is_admin:
                 else:
                     st.sidebar.info("No files in Cloud DB yet.")
     else:
-        st.sidebar.warning("Cloud DB not connected (Add [github] token & repo OR GITHUB_TOKEN & GITHUB_DATA_REPO in Secrets)")
+        st.sidebar.markdown(
+            '<div class="sb-pill sb-pill-warn">⚠️ Cloud DB not connected (Add Secrets)</div>',
+            unsafe_allow_html=True,
+        )
 
-    st.sidebar.divider()
     _admin_btn_lbl = "🔓 Admin Unlocked · Lock" if is_admin else "🔒 Admin Locked"
     st.sidebar.button(
         _admin_btn_lbl,
@@ -3914,43 +3951,66 @@ if is_admin:
     )
 
     st.sidebar.divider()
-    st.sidebar.subheader("⚙️ Global Controls")
-    selected_month = st.sidebar.selectbox(
-        "Select Active Month",
-        MONTHS_LIST,
-        key="sb_month_sel",
-        on_change=_sync_month,
-        args=("sb_month_sel",),
-    )
+    st.sidebar.markdown('<div class="sb-sec-title">⚙️ Global Controls</div>', unsafe_allow_html=True)
+    sb_m1, sb_m2 = st.sidebar.columns(2)
+    with sb_m1:
+        selected_month = st.selectbox(
+            "Active Month",
+            MONTHS_LIST,
+            key="sb_month_sel",
+            on_change=_sync_month,
+            args=("sb_month_sel",),
+        )
     cl_def = (
         "Nov'2025-26"
         if selected_month == "Nov'2026-27"
         else MONTHS_LIST[max(0, MONTHS_LIST.index(selected_month) - 1)]
     )
-    selected_cl_month = st.sidebar.text_input("Closing / Prev Month (Cl. Month)", value=cl_def)
+    with sb_m2:
+        selected_cl_month = st.text_input("Cl. / Prev Month", value=cl_def)
     replace_mode = st.sidebar.checkbox(
-        "Replace existing data for selected Month & Status",
+        "Replace existing (Month & Status)",
         value=True,
         help="Prevents duplicates if you re-upload a corrected file.",
     )
 
     st.sidebar.divider()
-    st.sidebar.subheader("📦 Parquet Storage Status")
+    st.sidebar.markdown('<div class="sb-sec-title">📦 Parquet Storage Status</div>', unsafe_allow_html=True)
+    _stat_rows_html = []
     for lbl, df_x, fp in [
         ("Inward/Outward", df_io_master, IO_FILE),
         ("Current Stock", df_stock_master, STOCK_FILE),
         ("Revaluation", df_reval_master, REVAL_FILE),
         ("Weight Loss", df_wl_master, WL_FILE),
     ]:
-        st.sidebar.write(f"**{lbl}:** {len(df_x):,} rows ({file_mb(fp)})")
-    st.sidebar.write(f"**Expense/Interest:** {len(df_manual_master):,} rows")
+        _stat_rows_html.append(
+            f'<div class="sb-stat-row">'
+            f'<span class="sb-stat-lbl">{escape(lbl)}</span>'
+            f'<span class="sb-stat-val">{len(df_x):,} <span class="sb-stat-sz">({file_mb(fp)})</span></span>'
+            f'</div>'
+        )
+    _stat_rows_html.append(
+        f'<div class="sb-stat-row">'
+        f'<span class="sb-stat-lbl">Expense/Interest</span>'
+        f'<span class="sb-stat-val">{len(df_manual_master):,} <span class="sb-stat-sz">rows</span></span>'
+        f'</div>'
+    )
+    st.sidebar.markdown(
+        f'<div class="sb-stat-card">{"".join(_stat_rows_html)}</div>',
+        unsafe_allow_html=True,
+    )
 
     active_tpl = find_master_template()
-    st.sidebar.divider()
     if active_tpl:
-        st.sidebar.success(f"📑 Pivot Template: Ready ({file_mb(active_tpl)})")
+        st.sidebar.markdown(
+            f'<div class="sb-pill sb-pill-ok">📑 Pivot Template: Ready ({file_mb(active_tpl)})</div>',
+            unsafe_allow_html=True,
+        )
     else:
-        st.sidebar.warning("📑 Pivot Template: Not found (Upload in Reports)")
+        st.sidebar.markdown(
+            '<div class="sb-pill sb-pill-warn">📑 Pivot Template: Not found</div>',
+            unsafe_allow_html=True,
+        )
 else:
     selected_month = latest_m
     selected_cl_month = ""
