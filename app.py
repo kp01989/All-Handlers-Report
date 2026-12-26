@@ -2433,24 +2433,75 @@ def _append_ledger_total(df_res: pd.DataFrame, total_label: str = "Total") -> pd
     return pd.concat([df_res, pd.DataFrame([tot])], ignore_index=True)
 
 
+LEDGER_FLOW_COLS = [
+    "pu_p", "pu_w", "pu_a", "in_p", "in_w", "in_a", "tp_p", "tp_w", "tp_a",
+    "sa_p", "sa_w", "sa_a", "tm_p", "tm_w", "tm_a",
+    "wl_w", "exp_a", "int_a", "rev_a",
+]
+
+
 def build_all_months_ledgers(df_io, df_reval, df_wl, df_manual, handlers_order, ordered_months, df_stock=None):
     maps = _precompute_ledger_maps(df_io, df_reval, df_wl, df_manual, df_stock=df_stock)
     per_month_dfs = {
         m: _build_ledger_month_from_maps(maps, m, handlers_order)
         for m in ordered_months
     }
+    first_m_lbl = ordered_months[0]
+    latest_cl_m = ordered_months[-1]
+    for m_cand in reversed(ordered_months):
+        if float(per_month_dfs[m_cand].iloc[-1]["cc_a"]) > 0.0:
+            latest_cl_m = m_cand
+            break
+
+    # All Handlers (YTD): Opening FIXED to first month of the year, Flows summed, Closing Current from latest closing month
     all_rows = pd.concat([df[df["Handler"] != "Total"] for df in per_month_dfs.values()], ignore_index=True)
-    grp_h = all_rows.groupby("Handler", as_index=False, sort=False, observed=True)[LEDGER_SUM_COLS].sum()
+    grp_h = all_rows.groupby("Handler", as_index=False, sort=False, observed=True)[LEDGER_FLOW_COLS].sum()
     grp_h = sort_by_order(grp_h, "Handler", handlers_order)
+
+    first_h = per_month_dfs[first_m_lbl]
+    first_h = first_h[first_h["Handler"] != "Total"].set_index("Handler")
+    latest_h = per_month_dfs[latest_cl_m]
+    latest_h = latest_h[latest_h["Handler"] != "Total"].set_index("Handler")
+
+    for col in ("op_p", "op_w", "op_a"):
+        grp_h[col] = grp_h["Handler"].map(first_h[col]).fillna(0.0).astype(float)
+    grp_h["cc_a"] = grp_h["Handler"].map(latest_h["cc_a"]).fillna(0.0).astype(float)
+
+    grp_h["ce_p"] = grp_h["op_p"] + grp_h["pu_p"] + grp_h["in_p"] + grp_h["tp_p"] - grp_h["sa_p"] - grp_h["tm_p"]
+    grp_h["ce_w"] = grp_h["op_w"] + grp_h["pu_w"] + grp_h["in_w"] + grp_h["tp_w"] - grp_h["sa_w"] - grp_h["tm_w"] - grp_h["wl_w"]
+    grp_h["ce_a"] = grp_h["op_a"] + grp_h["pu_a"] + grp_h["in_a"] + grp_h["tp_a"] - grp_h["sa_a"] - grp_h["tm_a"] - grp_h["exp_a"] + grp_h["int_a"]
+    grp_h["pl_a"] = np.where(grp_h["cc_a"] > 0, grp_h["cc_a"] - grp_h["ce_a"], 0.0)
+
     for pfx in ("op", "pu", "in", "tp", "sa", "tm", "ce"):
         grp_h[f"{pfx}_r"] = np.where(grp_h[f"{pfx}_w"] > 0, grp_h[f"{pfx}_a"] / grp_h[f"{pfx}_w"], 0.0)
     grp_h["cc_r"] = np.where(grp_h["ce_w"] > 0, grp_h["cc_a"] / grp_h["ce_w"], 0.0)
     grp_h["pl_pct"] = np.where(grp_h["cc_a"] > 0, grp_h["pl_a"] / grp_h["cc_a"] * 100.0, 0.0)
     inflow_h = grp_h["op_a"] + grp_h["pu_a"] + grp_h["in_a"] + grp_h["tp_a"]
     grp_h["sale_pct"] = np.where(inflow_h > 0, (grp_h["sa_a"] + grp_h["tm_a"]) / inflow_h * 100.0, 0.0)
+    df_all_h = _append_ledger_total(grp_h)
 
+    # All Months: Each row is that month's Total; bottom Total row keeps first-month Opening fixed & latest month Closing
     m_rows = [{**per_month_dfs[m].iloc[-1].to_dict(), "Handler": m} for m in ordered_months]
-    return per_month_dfs, _append_ledger_total(grp_h), _append_ledger_total(pd.DataFrame(m_rows))
+    df_m_body = pd.DataFrame(m_rows)
+    tot_m = {"Handler": "Total"}
+    for col in ("op_p", "op_w", "op_a"):
+        tot_m[col] = float(df_m_body.iloc[0][col])
+    for col in LEDGER_FLOW_COLS:
+        tot_m[col] = float(df_m_body[col].sum())
+    tot_m["ce_p"] = tot_m["op_p"] + tot_m["pu_p"] + tot_m["in_p"] + tot_m["tp_p"] - tot_m["sa_p"] - tot_m["tm_p"]
+    tot_m["ce_w"] = tot_m["op_w"] + tot_m["pu_w"] + tot_m["in_w"] + tot_m["tp_w"] - tot_m["sa_w"] - tot_m["tm_w"] - tot_m["wl_w"]
+    tot_m["ce_a"] = tot_m["op_a"] + tot_m["pu_a"] + tot_m["in_a"] + tot_m["tp_a"] - tot_m["sa_a"] - tot_m["tm_a"] - tot_m["exp_a"] + tot_m["int_a"]
+    tot_m["cc_a"] = float(per_month_dfs[latest_cl_m].iloc[-1]["cc_a"])
+    tot_m["pl_a"] = (tot_m["cc_a"] - tot_m["ce_a"]) if tot_m["cc_a"] > 0 else 0.0
+    for pfx in ("op", "pu", "in", "tp", "sa", "tm", "ce"):
+        tot_m[f"{pfx}_r"] = tot_m[f"{pfx}_a"] / tot_m[f"{pfx}_w"] if tot_m[f"{pfx}_w"] else 0.0
+    tot_m["cc_r"] = tot_m["cc_a"] / tot_m["ce_w"] if tot_m["ce_w"] else 0.0
+    tot_m["pl_pct"] = (tot_m["pl_a"] / tot_m["cc_a"] * 100.0) if tot_m["cc_a"] else 0.0
+    inflow_m = tot_m["op_a"] + tot_m["pu_a"] + tot_m["in_a"] + tot_m["tp_a"]
+    tot_m["sale_pct"] = ((tot_m["sa_a"] + tot_m["tm_a"]) / inflow_m * 100.0) if inflow_m else 0.0
+    df_all_m = pd.concat([df_m_body, pd.DataFrame([tot_m])], ignore_index=True)
+
+    return per_month_dfs, df_all_h, df_all_m
 
 
 def render_excel_ledger_html(df_led: pd.DataFrame, block_title: str, banner_text: str = None) -> str:
