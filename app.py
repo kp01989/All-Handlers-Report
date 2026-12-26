@@ -418,6 +418,11 @@ _BASE_APP_CSS = """
     div[class*="st-key-slicer-flex-"] button.slicer-drag-rem p { color: var(--app-btn-txt) !important; }
     div.st-key-slicer-drag-bridge,
     div[data-testid="stElementContainer"]:has(div.st-key-slicer-drag-bridge) { position: fixed !important; top: 0 !important; left: 0 !important; width: 1px !important; height: 1px !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; opacity: 0 !important; overflow: hidden !important; pointer-events: none !important; z-index: -1 !important; }
+    /* Dynamic Sidebar Admin Toggle Button (Emerald Unlocked -> Rose Lock on Hover) */
+    section[data-testid="stSidebar"] div.st-key-btn_lock_admin button { background: linear-gradient(135deg, #0f2920 0%, #13382b 100%) !important; color: #6ee7b7 !important; border: 1.5px solid rgba(16, 185, 129, 0.60) !important; border-radius: 9px !important; font-weight: 700 !important; letter-spacing: 0.25px; box-shadow: 0 2px 10px rgba(16, 185, 129, 0.18) !important; transition: all 0.2s ease !important; }
+    section[data-testid="stSidebar"] div.st-key-btn_lock_admin button p { color: #6ee7b7 !important; font-weight: 700 !important; }
+    section[data-testid="stSidebar"] div.st-key-btn_lock_admin button:hover { background: linear-gradient(135deg, #2e1520 0%, #3d1b29 100%) !important; color: #fecdd3 !important; border-color: rgba(244, 63, 94, 0.78) !important; box-shadow: 0 2px 12px rgba(244, 63, 94, 0.28) !important; }
+    section[data-testid="stSidebar"] div.st-key-btn_lock_admin button:hover p { color: #fecdd3 !important; }
     /* Admin Security Lock Card */
     div[class*="st-key-admin-lock-card-"] { background: var(--lock-bg) !important; border: 1px solid var(--lock-border) !important; border-radius: 12px !important; padding: 16px 20px !important; box-shadow: var(--lock-shadow) !important; }
     .admin-lock-hdr { font-size: 1.05rem; font-weight: 700; color: var(--lock-hdr); margin-bottom: 4px; }
@@ -529,7 +534,7 @@ st.markdown(_build_theme_style_tag(), unsafe_allow_html=True)
 # ==============================================================================
 # CONSTANTS & MASTER DEFINITIONS
 # ==============================================================================
-APP_CACHE_VER = "v18"
+APP_CACHE_VER = "v19"
 DATA_DIR = "data_store"
 RAW_DIR = os.path.join(DATA_DIR, "raw_uploads")
 os.makedirs(RAW_DIR, exist_ok=True)
@@ -3879,14 +3884,35 @@ def _sync_month(src_key):
 
 
 if is_admin:
-    st.sidebar.subheader(f"🔐 Admin Mode ({APP_CACHE_VER})")
-    st.sidebar.success("🔓 Admin Unlocked")
+    st.sidebar.subheader("☁️ Permanent Cloud DB")
+    if _CLOUD_TOKEN and _CLOUD_REPO:
+        if _CLOUD_BOOT_STATUS.get("error"):
+            st.sidebar.error(f"Cloud DB Error: {_CLOUD_BOOT_STATUS['error'][:180]}")
+        else:
+            st.sidebar.success(f"Connected: `{_CLOUD_REPO}`")
+        if st.sidebar.button("🔄 Pull Latest from Cloud DB", use_container_width=True, key="btn_cloud_pull"):
+            with st.spinner("Syncing latest files from Cloud DB..."):
+                pulled, err = force_pull_all_from_cloud_db()
+                if err:
+                    st.sidebar.error(f"Sync failed: {err}")
+                elif pulled:
+                    st.sidebar.success(f"Pulled {len(pulled)} files!")
+                    st.rerun()
+                else:
+                    st.sidebar.info("No files in Cloud DB yet.")
+    else:
+        st.sidebar.warning("Cloud DB not connected (Add [github] token & repo OR GITHUB_TOKEN & GITHUB_DATA_REPO in Secrets)")
+
+    st.sidebar.divider()
+    _admin_btn_lbl = "🔓 Admin Unlocked · Lock" if is_admin else "🔒 Admin Locked"
     st.sidebar.button(
-        "🔒 Lock & Exit Admin",
+        _admin_btn_lbl,
         use_container_width=True,
         key="btn_lock_admin",
+        help="Admin Mode Active — Click to Lock & Exit Admin",
         on_click=_lock_admin,
     )
+
     st.sidebar.divider()
     st.sidebar.subheader("⚙️ Global Controls")
     selected_month = st.sidebar.selectbox(
@@ -3907,26 +3933,6 @@ if is_admin:
         value=True,
         help="Prevents duplicates if you re-upload a corrected file.",
     )
-
-    st.sidebar.divider()
-    st.sidebar.subheader("☁️ Permanent Cloud DB")
-    if _CLOUD_TOKEN and _CLOUD_REPO:
-        if _CLOUD_BOOT_STATUS.get("error"):
-            st.sidebar.error(f"Cloud DB Error: {_CLOUD_BOOT_STATUS['error'][:180]}")
-        else:
-            st.sidebar.success(f"Connected: `{_CLOUD_REPO}`")
-        if st.sidebar.button("🔄 Pull Latest from Cloud DB", use_container_width=True, key="btn_cloud_pull"):
-            with st.spinner("Syncing latest files from Cloud DB..."):
-                pulled, err = force_pull_all_from_cloud_db()
-                if err:
-                    st.sidebar.error(f"Sync failed: {err}")
-                elif pulled:
-                    st.sidebar.success(f"Pulled {len(pulled)} files!")
-                    st.rerun()
-                else:
-                    st.sidebar.info("No files in Cloud DB yet.")
-    else:
-        st.sidebar.warning("Cloud DB not connected (Add [github] token & repo OR GITHUB_TOKEN & GITHUB_DATA_REPO in Secrets)")
 
     st.sidebar.divider()
     st.sidebar.subheader("📦 Parquet Storage Status")
