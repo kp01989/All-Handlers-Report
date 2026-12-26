@@ -529,7 +529,7 @@ st.markdown(_build_theme_style_tag(), unsafe_allow_html=True)
 # ==============================================================================
 # CONSTANTS & MASTER DEFINITIONS
 # ==============================================================================
-APP_CACHE_VER = "v17"
+APP_CACHE_VER = "v18"
 DATA_DIR = "data_store"
 RAW_DIR = os.path.join(DATA_DIR, "raw_uploads")
 os.makedirs(RAW_DIR, exist_ok=True)
@@ -2279,10 +2279,15 @@ def get_active_ordered_months(df_io, df_reval, df_wl, df_manual) -> list:
     if df_io.empty or "Month" not in df_io.columns:
         return []
     ordered_all = order_values(df_io["Month"].unique(), MONTHS_LIST)
+    ordered_set = set(ordered_all)
     active_set = set()
     if "Status" in df_io.columns:
-        non_op = df_io.loc[df_io["Status"].astype(str).str.strip() != "Opening", "Month"]
+        st_s = df_io["Status"].astype(str).str.strip()
+        non_op = df_io.loc[st_s != "Opening", "Month"]
         active_set.update(non_op.dropna().astype(str).unique())
+        if "Cl. Month" in df_io.columns:
+            cl_m = df_io.loc[st_s == "Opening", "Cl. Month"].dropna().astype(str).unique()
+            active_set.update(m for m in cl_m if m in ordered_set)
     for extra in (df_reval, df_wl):
         if extra is not None and not extra.empty and "Month" in extra.columns:
             active_set.update(extra["Month"].dropna().astype(str).unique())
@@ -2654,11 +2659,18 @@ def build_gio_section(
                         cs_s_m[k] = v
     else:
         sc = {"Size": "Size Group"}.get(dim_type, dim_type)
-        if not stk_sub.empty and sc in stk_sub.columns:
+        use_live_stk = not stk_sub.empty and sc in stk_sub.columns
+        if use_live_stk and m_list and "Month" in stk_sub.columns:
+            stk_months = {str(x).strip() for x in stk_sub["Month"].dropna().unique()}
+            if stk_months and last_sel_m not in stk_months:
+                use_live_stk = False
+        if use_live_stk:
             sg = _fast_group_sums(stk_sub, sc, ["Cost Amount $", "Amount $"])
             cs_c_m, cs_s_m = sg["Cost Amount $"], sg["Amount $"]
         else:
             cl_rows = io_sub[(st_type == "Opening") & (io_sub["Cl. Month"] == last_sel_m)]
+            if cl_rows.empty:
+                cl_rows = io_sub[(io_sub["Status"] == "Closing") & (io_sub["Month"] == last_sel_m)]
             cl_g = _fast_group_sums(cl_rows, dim_type, ["Cost Amount $", "Sale/Sold Amount $"])
             cs_c_m, cs_s_m = cl_g["Cost Amount $"], cl_g["Sale/Sold Amount $"]
 
@@ -2963,35 +2975,8 @@ def build_monthly_merged_excel(months_filter: list, df_io, df_stock, df_reval, d
     return output.getvalue()
 
 
-_STOCK_FORMULA_TEMPLATES = {
-    "Pcs": lambda r: 'IF(Stock[[#This Row],[Handler]]&lt;&gt;"",1,"")',
-    "Rap Total": lambda r: 'Stock[[#This Row],[Weight]]*Stock[[#This Row],[Rap $]]',
-    "Cut Group": lambda r: f'IFERROR(IF($H{r}="","-",VLOOKUP($H{r}&amp;$I{r}&amp;$J{r},Helper!$J:$K,2,0)),"")',
-    "Table Black": lambda r: f'IF(Z{r}="","",IF(Z{r}="","",IF(ISNUMBER(SEARCH("TB1",Z{r})),"TB1",IF(ISNUMBER(SEARCH("TB2",Z{r})),"TB2",IF(ISNUMBER(SEARCH("TB3",Z{r})),"TB3","No")))))',
-    "Side Black": lambda r: f'IF(AA{r}="","",IF(AA{r}="","",IF(ISNUMBER(SEARCH("SB1",AA{r})),"SB1",IF(ISNUMBER(SEARCH("SB2",AA{r})),"SB2",IF(ISNUMBER(SEARCH("SB3",AA{r})),"SB3","No")))))',
-    "Tinge Status": lambda r: f'IF(V{r}="","",IF(V{r}="No","No Tinge","Tinge"))',
-    "Size Group": lambda r: f'IFERROR(VLOOKUP($E{r},Helper!$A:$B,2,1),"")',
-    "Age Group": lambda r: f'IFERROR(VLOOKUP($B{r},Helper!$D:$E,2,1),"")',
-}
-
-_IO_FORMULA_TEMPLATES = {
-    "Cut Group": lambda r: f'IFERROR(VLOOKUP($F{r}&amp;$G{r}&amp;$H{r},Helper!$J:$K,2,0),"-")',
-    "Size": lambda r: f'IFERROR(VLOOKUP($C{r},Helper!$A:$B,2,1),"")',
-    "Out Month": lambda r: f'IFERROR(TEXT(IF($Q{r}="Outward",$M{r},"In Stock"),"mmm\'yyyy"),"In Stock")',
-    "Rap Total": lambda r: 'Movement[[#This Row],[Rap $]]*Movement[[#This Row],[Weight]]',
-}
-
-_REVAL_FORMULA_TEMPLATES = {
-    "Size": lambda r: 'IFERROR(VLOOKUP(Revaluation[[#This Row],[Dia. Cts]],Helper!$A:$B,2,1),"")',
-}
-
-_WL_FORMULA_TEMPLATES = {
-    "Month": lambda r: f'TEXT(A{r},"mmm\'yyyy")&amp;"-"&amp;TEXT(A{r},"yy")+1',
-}
-
-
-def _build_sheet_xml_with_data(orig_xml: str, df: pd.DataFrame, date_cols: set, formula_cols: dict = None):
-    formula_cols = formula_cols or {}
+def _build_sheet_xml_with_data(orig_xml: str, df: pd.DataFrame, date_cols: set):
+    """Writes pure pre-computed static values (NO formulas) into data sheets."""
     m_r1 = re.search(r'<row[^>]*r="1"[^>]*>.*?</row>', orig_xml, flags=re.DOTALL)
     row1_xml = m_r1.group(0) if m_r1 else ""
     m_r2 = re.search(r'<row[^>]*r="2"[^>]*>.*?</row>', orig_xml, flags=re.DOTALL)
@@ -3003,13 +2988,10 @@ def _build_sheet_xml_with_data(orig_xml: str, df: pd.DataFrame, date_cols: set, 
 
     work = df.copy()
     d_idxs = set()
-    f_fns = {}
     for idx, cname in enumerate(work.columns):
         if cname in date_cols:
             d_idxs.add(idx)
             work[cname] = (pd.to_datetime(work[cname], errors="coerce") - pd.Timestamp("1899-12-30")).dt.days.astype("float64")
-        if cname in formula_cols:
-            f_fns[idx] = formula_cols[cname]
 
     ncols = len(work.columns)
     c_ltrs = [_col_letter(i + 1) for i in range(ncols)]
@@ -3020,20 +3002,7 @@ def _build_sheet_xml_with_data(orig_xml: str, df: pd.DataFrame, date_cols: set, 
         cells = []
         for ci, val in enumerate(r_vals):
             cl, sa = c_ltrs[ci], s_attrs[ci]
-            fn_f = f_fns.get(ci)
-            if fn_f is not None:
-                ftxt = fn_f(rn)
-                if val is None or val != val:
-                    cells.append(f'<c r="{cl}{rn}"{sa} t="str"><f>{ftxt}</f><v/></c>')
-                elif isinstance(val, (int, float, np.integer, np.floating)):
-                    cells.append(f'<c r="{cl}{rn}"{sa}><f>{ftxt}</f><v>{val}</v></c>')
-                else:
-                    sv = str(val)
-                    if sv in ("", "NaT", "nan", "None"):
-                        cells.append(f'<c r="{cl}{rn}"{sa} t="str"><f>{ftxt}</f><v/></c>')
-                    else:
-                        cells.append(f'<c r="{cl}{rn}"{sa} t="str"><f>{ftxt}</f><v>{escape(sv)}</v></c>')
-            elif val is None or val != val:
+            if val is None or val != val:
                 cells.append(f'<c r="{cl}{rn}"{sa}/>')
             elif ci in d_idxs:
                 cells.append(f'<c r="{cl}{rn}"{sa}><v>{int(val)}</v></c>')
@@ -3105,11 +3074,50 @@ def _set_numeric_cell_val(sheet_xml: str, cell_ref: str, num_val: float) -> str:
     )
 
 
+def _set_cell_formula(sheet_xml: str, cell_ref: str, formula_txt: str) -> str:
+    def _repl(m):
+        attrs = re.sub(r'\s*t="[^"]*"', "", m.group(1))
+        return f'<c{attrs}><f>{formula_txt}</f></c>'
+    return re.sub(
+        rf'<c([^>]*\br="{cell_ref}"[^>]*)>.*?</c>',
+        _repl,
+        sheet_xml,
+        count=1,
+        flags=re.DOTALL,
+    )
+
+
+def _unhide_row_range(sheet_xml: str, r_start: int, r_end: int) -> str:
+    def _repl(m):
+        rn = int(m.group(1))
+        if r_start <= rn <= r_end:
+            return re.sub(r'\s+hidden="1"', "", m.group(0))
+        return m.group(0)
+    return re.sub(r'<row\b[^>]*\br="(\d+)"[^>]*>', _repl, sheet_xml)
+
+
 def _update_ledger_sheet_xml(s8: str, latest_m_idx: int, df_manual: pd.DataFrame = None) -> str:
     latest_blk_hdr = 4 + 11 * latest_m_idx   # Nov=4, Dec=15, Jan=26, ...
     latest_allm_row = 148 + latest_m_idx     # Nov=148, Dec=149, Jan=150, ...
 
-    # 1. All Handlers (rows 137..144): keep Opening fixed on $A$4, point Closing Current (AI) to latest month
+    # 1. Auto-unhide all active monthly blocks (Nov..latest_m_idx) so Dec etc. appear immediately
+    s8 = _unhide_row_range(s8, 4, 4 + 11 * (latest_m_idx + 1) - 1)
+
+    # 2. Fix Transfer (+) Pcs sign bug in AD (Closing Effective Pcs): -$N -> +$N
+    s8 = re.sub(
+        r'(IFERROR\(\$B\d+\+\$F\d+\+\$J\d+)-(\$N\d+-\$R\d+-\$V\d+,""\))',
+        r'\g<1>+\g<2>',
+        s8,
+    )
+
+    # 3. Fix Expense sign in All Months (rows 148..159) to match Handler blocks (-$AA + $AB)
+    s8 = re.sub(
+        r'(\$E14[89]\+\$I14[89]\+\$M14[89]\+\$Q14[89]-\$U14[89]-\$Y14[89])\+(\$AA14[89]\+\$AB14[89])',
+        r'\g<1>-\g<2>',
+        s8,
+    )
+
+    # 4. All Handlers (rows 137..144): keep Opening fixed on $A$4, point Closing Current (AI) to latest month
     for rn in range(137, 145):
         s8 = re.sub(
             rf'(<c[^>]*\br="AI{rn}"[^>]*>.*?Movement\[Cl\. Month\],)\$A\$4',
@@ -3119,21 +3127,22 @@ def _update_ledger_sheet_xml(s8: str, latest_m_idx: int, df_manual: pd.DataFrame
             flags=re.DOTALL,
         )
 
-    # 2. All Months Total (row 160): sum all 12 months (148:159), point Closing (AD160:AI160) to latest month, fix AL160 YTD Sale %
+    # 5. All Months Total (row 160): fix SUM range to all 12 months (148:159) and exact YTD Closing/P/L formulas
     def _patch_r160(m):
         r160 = m.group(0)
-        r160 = re.sub(r'SUM\(([A-Z]+)148:([A-Z]+)155\)', r'SUM(\1148:\2159)', r160)
-        r160 = re.sub(r'(<c[^>]*\br="AD160"[^>]*><f[^>]*>)AD148(</f>)', rf'\g<1>AD{latest_allm_row}\2', r160)
-        r160 = re.sub(
-            r'(<c[^>]*\br="AL160"[^>]*><f[^>]*>)AL148(</f>)',
-            r'\g<1>IFERROR((U160+Y160)/(E160+I160+M160+Q160),"")\2',
-            r160,
-        )
+        r160 = re.sub(r'SUM\(([A-Z]+)148:([A-Z]+)155\)', r'SUM(\g<1>148:\g<2>159)', r160)
+        r160 = _set_cell_formula(r160, "AD160", 'IFERROR($B160+$F160+$J160+$N160-$R160-$V160,"")')
+        r160 = _set_cell_formula(r160, "AE160", 'IFERROR($C160+$G160+$K160+$O160-$S160-$W160-$Z160,"")')
+        r160 = _set_cell_formula(r160, "AF160", 'IFERROR(AG160/AE160,"")')
+        r160 = _set_cell_formula(r160, "AG160", 'IFERROR($E160+$I160+$M160+$Q160-$U160-$Y160-$AA160+$AB160,"")')
+        r160 = _set_cell_formula(r160, "AH160", 'IFERROR(AI160/AE160,"")')
+        r160 = _set_cell_formula(r160, "AI160", f"AI{latest_allm_row}")
+        r160 = _set_cell_formula(r160, "AL160", 'IFERROR((U160+Y160)/(E160+I160+M160+Q160),"")')
         return r160
 
     s8 = re.sub(r'<row[^>]*\br="160"[^>]*>.*?</row>', _patch_r160, s8, count=1, flags=re.DOTALL)
 
-    # 3. Sync manual Expense ($) (col AA) & Interest ($) (col AB) from Tab 2 into Ledger blocks
+    # 6. Sync manual Expense ($) (col AA) & Interest ($) (col AB) from Tab 2 into Ledger blocks
     if df_manual is not None and not df_manual.empty and {"Month", "Handler", "Expense ($)", "Interest ($)"}.issubset(df_manual.columns):
         m_map, h_tot, mo_tot = {}, {}, {}
         for r in df_manual[["Month", "Handler", "Expense ($)", "Interest ($)"]].itertuples(index=False, name=None):
@@ -3162,23 +3171,57 @@ def _update_ledger_sheet_xml(s8: str, latest_m_idx: int, df_manual: pd.DataFrame
     return s8
 
 
-def _update_gio_sheet_xml(s9: str, latest_m_idx: int) -> str:
+def _update_gio_sheet_xml(s9: str, latest_m_idx: int, latest_m_lbl: str) -> str:
     latest_gio_row = 5 + latest_m_idx  # Nov=5, Dec=6, ...
-    # 1. Fix Q6..Q16 missing Status Type criterion (template had it on Q5 only)
+
+    # 1. Auto-unhide active month rows (5..5+latest_m_idx) in Month table so Dec etc. appear immediately
+    s9 = _unhide_row_range(s9, 5, latest_gio_row)
+
+    # 2. Fix Q6..Q16 missing Status Type criterion (template had it on Q5 only)
     for rn in range(6, 17):
         s9 = s9.replace(
             f'IFERROR(SUMIFS(Movement[Cost Amount $],Movement[Cl. Month],$B{rn}),"")',
             f'IFERROR(SUMIFS(Movement[Cost Amount $],Movement[Cl. Month],$B{rn},Movement[Status Type],$C$3),"")',
         )
-    # 2. Row 17 (Month table Grand Total): point Current Stock Q17/R17 to latest month & make X17/Z17 dynamic YTD
+
+    # 3. Row 17 (Month table Grand Total): keep Opening C17:E17 fixed on Row 5 (first month),
+    #    point Current Stock Q17/R17 to latest active month, and compute X17/Z17 dynamically YTD
     def _patch_r17(m):
         r17 = m.group(0)
-        r17 = re.sub(r'(<c[^>]*\br="Q17"[^>]*><f[^>]*>)SUM\(Q5:Q16\)(</f>)', rf'\g<1>Q{latest_gio_row}\2', r17)
-        r17 = re.sub(r'(<c[^>]*\br="R17"[^>]*><f[^>]*>)SUM\(R5:R16\)(</f>)', rf'\g<1>R{latest_gio_row}\2', r17)
-        r17 = re.sub(r'(<c[^>]*\br="X17"[^>]*><f[^>]*>)X5(</f>)', r'\g<1>(Q17-((E17+H17)-(L17)))\2', r17)
-        r17 = re.sub(r'(<c[^>]*\br="Z17"[^>]*><f[^>]*>)Z5(</f>)', r'\g<1>X17-Y17\2', r17)
+        r17 = _set_cell_formula(r17, "Q17", f"Q{latest_gio_row}")
+        r17 = _set_cell_formula(r17, "R17", f"R{latest_gio_row}")
+        r17 = _set_cell_formula(r17, "X17", "(Q17-((E17+H17)-(L17)))")
+        r17 = _set_cell_formula(r17, "Z17", "X17-Y17")
         return r17
-    return re.sub(r'<row[^>]*\br="17"[^>]*>.*?</row>', _patch_r17, s9, count=1, flags=re.DOTALL)
+
+    s9 = re.sub(r'<row[^>]*\br="17"[^>]*>.*?</row>', _patch_r17, s9, count=1, flags=re.DOTALL)
+
+    # 4. Handler x Size section (rows 123..152):
+    #    - Set G123 (Month selector) to latest active month so it aligns with Current Stock (Q127:R151)
+    #    - Fix Balance Cost P127 (shared P127:P151) to subtract Cost ($L127) instead of Sold ($K127)
+    #    - Fix Per Day Sale T127..T151 to use Sold (K{rn}) instead of Cost (L{rn})
+    s9 = _set_inline_cell_text(s9, "G123", latest_m_lbl)
+    s9 = s9.replace('IFERROR($E127+$H127-$K127,"")', 'IFERROR($E127+$H127-$L127,"")')
+    for rn in range(127, 153):
+        s9 = s9.replace(
+            f'IFERROR(ROUND(L{rn}/ROUNDUP(MAX(Movement[Date])-DATE(2026,11,15),0),2),"")',
+            f'IFERROR(ROUND(K{rn}/ROUNDUP(MAX(Movement[Date])-DATE(2026,11,15),0),2),"")',
+        )
+    return s9
+
+
+def _update_total_pl_sheet_xml(s12: str, df_io: pd.DataFrame) -> str:
+    if df_io is None or df_io.empty or "Date" not in df_io.columns:
+        return s12
+    dts = pd.to_datetime(df_io["Date"], errors="coerce").dropna()
+    if dts.empty:
+        return s12
+    max_dt = dts.max()
+    upd_str = (max_dt + pd.Timedelta(days=1)).strftime("%d/%m/%Y")
+    end_str = max_dt.strftime("%d/%m/%Y")
+    s12 = _set_inline_cell_text(s12, "B4", f"UPDATED DATE {upd_str}")
+    s12 = _set_inline_cell_text(s12, "B5", f"SALES PERIOD ( 15/11/2026 to {end_str})")
+    return s12
 
 
 def inject_into_master_template(template_path: str, df_io, df_stock, df_reval, df_wl, df_manual=None) -> bytes:
@@ -3212,23 +3255,23 @@ def inject_into_master_template(template_path: str, df_io, df_stock, df_reval, d
     ]
     wl_al = df_wl.reindex(columns=wl_25, fill_value="") if not df_wl.empty else pd.DataFrame()
 
-    # Determine latest active month (for dynamic Ledger/GIO Closing & Titles)
+    # Determine latest active month (for dynamic Ledger/GIO unhide, Closing & Titles)
     active_ms = get_active_ordered_months(df_io, df_reval, df_wl, df_manual) if not df_io.empty else []
     latest_m_lbl = active_ms[-1] if active_ms else MONTHS_LIST[0]
     latest_m_idx = MONTHS_LIST.index(latest_m_lbl) if latest_m_lbl in MONTHS_LIST else 0
 
     tbl_upd, sh_rep = {}, {}
     specs = [
-        (stk_al, "xl/worksheets/sheet2.xml", {"Upload Date"}, _STOCK_FORMULA_TEMPLATES, "xl/tables/table1.xml", "AK"),
-        (io_al, "xl/worksheets/sheet5.xml", {"Date"}, _IO_FORMULA_TEMPLATES, "xl/tables/table4.xml", "W"),
-        (rev_al, "xl/worksheets/sheet4.xml", {"Column1"}, _REVAL_FORMULA_TEMPLATES, "xl/tables/table3.xml", "Z"),
-        (wl_al, "xl/worksheets/sheet3.xml", {"Loss Date"}, _WL_FORMULA_TEMPLATES, "xl/tables/table2.xml", "Y"),
+        (stk_al, "xl/worksheets/sheet2.xml", {"Upload Date"}, "xl/tables/table1.xml", "AK"),
+        (io_al, "xl/worksheets/sheet5.xml", {"Date"}, "xl/tables/table4.xml", "W"),
+        (rev_al, "xl/worksheets/sheet4.xml", {"Column1"}, "xl/tables/table3.xml", "Z"),
+        (wl_al, "xl/worksheets/sheet3.xml", {"Loss Date"}, "xl/tables/table2.xml", "Y"),
     ]
     with zipfile.ZipFile(template_path, "r") as zin, zipfile.ZipFile(out_buf, "w", zipfile.ZIP_DEFLATED) as zout:
         names = set(zin.namelist())
-        for df_x, sh_p, d_cols, f_cols, tbl_p, c_ltr in specs:
+        for df_x, sh_p, d_cols, tbl_p, c_ltr in specs:
             if not df_x.empty and sh_p in names:
-                xml_n, lr = _build_sheet_xml_with_data(zin.read(sh_p).decode("utf-8"), df_x, d_cols, formula_cols=f_cols)
+                xml_n, lr = _build_sheet_xml_with_data(zin.read(sh_p).decode("utf-8"), df_x, d_cols)
                 sh_rep[sh_p] = xml_n.encode("utf-8")
                 tbl_upd[tbl_p] = (c_ltr, lr)
         for item in zin.infolist():
@@ -3256,15 +3299,22 @@ def inject_into_master_template(template_path: str, df_io, df_stock, df_reval, d
                 s8 = _update_ledger_sheet_xml(zin.read(fn).decode("utf-8"), latest_m_idx, df_manual=df_manual)
                 zout.writestr(item, s8.encode("utf-8"))
             elif fn == "xl/worksheets/sheet9.xml":
-                s9 = _update_gio_sheet_xml(zin.read(fn).decode("utf-8"), latest_m_idx)
+                s9 = _update_gio_sheet_xml(zin.read(fn).decode("utf-8"), latest_m_idx, latest_m_lbl)
                 zout.writestr(item, s9.encode("utf-8"))
             elif fn == "xl/worksheets/sheet10.xml":
                 fixed_s10 = _fix_sold_sheet_fancy_formulas(zin.read(fn).decode("utf-8"))
                 zout.writestr(item, fixed_s10.encode("utf-8"))
-            elif fn in tbl_upd:
-                cl, lr = tbl_upd[fn]
-                tx = re.sub(r'\bref="A1:[A-Z]+\d+"', f'ref="A1:{cl}{lr}"', zin.read(fn).decode("utf-8"))
-                tx = re.sub(r'\s*totalsRowCount="1"', ' totalsRowShown="0"', tx)
+            elif fn == "xl/worksheets/sheet12.xml":
+                s12 = _update_total_pl_sheet_xml(zin.read(fn).decode("utf-8"), df_io)
+                zout.writestr(item, s12.encode("utf-8"))
+            elif fn in tbl_upd or fn.startswith("xl/tables/table"):
+                tx = zin.read(fn).decode("utf-8")
+                if fn in tbl_upd:
+                    cl, lr = tbl_upd[fn]
+                    tx = re.sub(r'\bref="A1:[A-Z]+\d+"', f'ref="A1:{cl}{lr}"', tx)
+                    tx = re.sub(r'\s*totalsRowCount="1"', ' totalsRowShown="0"', tx)
+                # Strip calculatedColumnFormula from data tables so data sheets stay values-only (no formulas)
+                tx = re.sub(r'<calculatedColumnFormula>.*?</calculatedColumnFormula>', '', tx, flags=re.DOTALL)
                 zout.writestr(item, tx.encode("utf-8"))
             elif fn.startswith("xl/pivotCache/pivotCacheDefinition") and fn.endswith(".xml"):
                 pc = zin.read(fn).decode("utf-8")
@@ -4671,7 +4721,7 @@ with scroll_box:
                     if df_io_master.empty and df_stock_master.empty:
                         st.warning("Please upload and merge data in Tab 1 first.")
                     else:
-                        with st.spinner("Injecting latest Stock (replaced) + all months IO/Reval/WL with live Excel formulas..."):
+                        with st.spinner("Injecting values-only data sheets (Stock replaced + all months added) & updating report formulas..."):
                             try:
                                 st.session_state["pivot_workbook_bytes"] = inject_into_master_template(
                                     active_tpl, df_io_master, df_stock_master, df_reval_master, df_wl_master, df_manual=df_manual_master
@@ -4680,7 +4730,7 @@ with scroll_box:
                                 st.session_state["pivot_workbook_label"] = export_period_lbl
                                 st.success(
                                     f"✅ Ready for **{inc_months_str}**! Stock replaced (`{len(df_stock_master):,}` rows), "
-                                    f"Inward/Outward (`{len(df_io_master):,}` rows) & Revaluation (`{len(df_reval_master):,}` rows) appended with all November formulas intact. "
+                                    f"Inward/Outward (`{len(df_io_master):,}` rows) & Revaluation (`{len(df_reval_master):,}` rows) added (values-only on data sheets; live formulas on all report sheets). "
                                     "Click Download below, open in Excel (auto-recalculates formulas), and press **Ctrl+Alt+F5** if needed."
                                 )
                             except Exception as e:
