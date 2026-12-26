@@ -445,7 +445,7 @@ _BASE_APP_CSS = """
     .sb-pill-warn { background: #29200e; border: 1px solid rgba(245, 158, 11, 0.50); color: #fde68a !important; white-space: normal; }
     .sb-pill-err { background: #26141c; border: 1px solid rgba(244, 63, 94, 0.52); color: #fda4af !important; white-space: normal; }
     .sb-stat-card { background: #0d1626; border: 1px solid var(--app-border); border-radius: 9px; padding: 8px 11px; width: 100%; box-sizing: border-box; margin: 0; }
-    .sb-stat-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid rgba(36, 50, 71, 0.60); font-size: 12px; line-height: 1.3; }
+    .sb-stat-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 9px 0; border-bottom: 1px solid rgba(36, 50, 71, 0.60); font-size: 13.5px; line-height: 1.4; }
     .sb-stat-row:first-child { padding-top: 1px; }
     .sb-stat-row:last-child { border-bottom: none; padding-bottom: 1px; }
     .sb-stat-lbl { color: #94a3b8 !important; font-weight: 600; white-space: nowrap; }
