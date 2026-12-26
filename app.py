@@ -4002,16 +4002,6 @@ if is_admin:
     )
 
     active_tpl = find_master_template()
-    if active_tpl:
-        st.sidebar.markdown(
-            f'<div class="sb-pill sb-pill-ok">📑 Pivot Template: Ready ({file_mb(active_tpl)})</div>',
-            unsafe_allow_html=True,
-        )
-    else:
-        st.sidebar.markdown(
-            '<div class="sb-pill sb-pill-warn">📑 Pivot Template: Not found</div>',
-            unsafe_allow_html=True,
-        )
 else:
     selected_month = latest_m
     selected_cl_month = ""
