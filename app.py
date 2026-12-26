@@ -423,7 +423,7 @@ _BASE_APP_CSS = """
     section[data-testid="stSidebar"] div[data-testid="stSidebarContent"] { overflow-y: auto !important; scrollbar-width: none !important; }
     section[data-testid="stSidebar"] div[data-testid="stSidebarContent"]::-webkit-scrollbar { width: 0 !important; height: 0 !important; display: none !important; }
     section[data-testid="stSidebar"] div[data-testid="stSidebarUserContent"] { padding: 0.2rem 0.85rem 0.65rem 0.85rem !important; }
-    section[data-testid="stSidebar"] div[data-testid="stVerticalBlock"] { gap: 2.2rem !important; }
+    section[data-testid="stSidebar"] div[data-testid="stVerticalBlock"] { gap: 2rem !important; }
     section[data-testid="stSidebar"] div[data-testid="stElementContainer"] { margin: 0 !important; }
     section[data-testid="stSidebar"] div[data-testid="stMarkdownContainer"] { margin: 0 !important; padding: 0 !important; }
     section[data-testid="stSidebar"] div[data-testid="stMarkdownContainer"] p { margin: 0 !important; }
