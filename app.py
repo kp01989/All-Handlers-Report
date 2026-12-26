@@ -529,6 +529,7 @@ st.markdown(_build_theme_style_tag(), unsafe_allow_html=True)
 # ==============================================================================
 # CONSTANTS & MASTER DEFINITIONS
 # ==============================================================================
+APP_CACHE_VER = "v16"
 DATA_DIR = "data_store"
 RAW_DIR = os.path.join(DATA_DIR, "raw_uploads")
 os.makedirs(RAW_DIR, exist_ok=True)
@@ -3187,7 +3188,7 @@ def _cached_master_meta(io_sig, rev_sig, wl_sig, man_sig) -> dict:
 
 
 @st.cache_data(show_spinner=False, max_entries=8)
-def _cached_ledger_html(io_sig, stk_sig, rev_sig, wl_sig, man_sig, latest_m_lbl: str) -> str:
+def _cached_ledger_html(io_sig, stk_sig, rev_sig, wl_sig, man_sig, latest_m_lbl: str, cache_ver: str = APP_CACHE_VER) -> str:
     df_io = load_parquet(IO_FILE, norm_color=True)
     if df_io.empty:
         return ""
@@ -3213,7 +3214,7 @@ def _cached_ledger_html(io_sig, stk_sig, rev_sig, wl_sig, man_sig, latest_m_lbl:
 
 
 @st.cache_data(show_spinner=False, max_entries=8)
-def _cached_gio_static_html(io_sig, stk_sig, rev_sig, wl_sig, man_sig, first_m_lbl: str, latest_m_lbl: str) -> str:
+def _cached_gio_static_html(io_sig, stk_sig, rev_sig, wl_sig, man_sig, first_m_lbl: str, latest_m_lbl: str, cache_ver: str = APP_CACHE_VER) -> str:
     df_io = load_parquet(IO_FILE, norm_color=True)
     if df_io.empty:
         return ""
@@ -3475,7 +3476,7 @@ def _cached_sold_breakdown_html(io_sig, sel_soh_t: tuple, min_w, max_w) -> str:
 
 
 @st.cache_data(show_spinner=False, max_entries=8)
-def _cached_total_pl_bundle(io_sig, rev_sig, wl_sig, man_sig, latest_m_lbl: str) -> tuple:
+def _cached_total_pl_bundle(io_sig, rev_sig, wl_sig, man_sig, latest_m_lbl: str, cache_ver: str = APP_CACHE_VER) -> tuple:
     df_io = load_parquet(IO_FILE, norm_color=True)
     if df_io.empty:
         return "", 0.0, 0.0
@@ -3655,7 +3656,7 @@ def _sync_month(src_key):
 
 
 if is_admin:
-    st.sidebar.subheader("🔐 Admin Mode")
+    st.sidebar.subheader(f"🔐 Admin Mode ({APP_CACHE_VER})")
     st.sidebar.success("🔓 Admin Unlocked")
     st.sidebar.button(
         "🔒 Lock & Exit Admin",
@@ -4310,7 +4311,7 @@ with scroll_box:
                     st.info("No Ledger data is available yet.")
             else:
                 st.markdown(
-                    _cached_ledger_html(_IO_SIG, _STK_SIG, _REV_SIG, _WL_SIG, _MAN_SIG, latest_m),
+                    _cached_ledger_html(_IO_SIG, _STK_SIG, _REV_SIG, _WL_SIG, _MAN_SIG, latest_m, APP_CACHE_VER),
                     unsafe_allow_html=True,
                 )
 
@@ -4320,7 +4321,7 @@ with scroll_box:
                 st.info("Upload monthly data in Tab 1 to view Goods In-Out Summary.")
             else:
                 st.markdown(
-                    _cached_gio_static_html(_IO_SIG, _STK_SIG, _REV_SIG, _WL_SIG, _MAN_SIG, first_m, latest_m),
+                    _cached_gio_static_html(_IO_SIG, _STK_SIG, _REV_SIG, _WL_SIG, _MAN_SIG, first_m, latest_m, APP_CACHE_VER),
                     unsafe_allow_html=True,
                 )
 
@@ -4456,7 +4457,7 @@ with scroll_box:
             if not has_io:
                 st.info("Upload monthly data in Tab 1 to view Total Stock & Revaluation P/L.")
             else:
-                pl_html, gcomp, exp_t = _cached_total_pl_bundle(_IO_SIG, _REV_SIG, _WL_SIG, _MAN_SIG, latest_m)
+                pl_html, gcomp, exp_t = _cached_total_pl_bundle(_IO_SIG, _REV_SIG, _WL_SIG, _MAN_SIG, latest_m, APP_CACHE_VER)
                 if not pl_html:
                     st.info("No Outward / Revaluation entries found yet.")
                 else:
