@@ -2800,12 +2800,24 @@ def render_gio_html(df_gio: pd.DataFrame, dim_title: str, include_expense: bool 
         if include_expense
         else ""
     )
-
+    _gio_corner_themes = {
+        "Month":        ("#16375e", "linear-gradient(135deg,#1d4675 0%,#102847 100%)", "#38bdf8"),  # Blue
+        "Handler":      ("#0f3d2e", "linear-gradient(135deg,#14533c 0%,#0a291f 100%)", "#10b981"),  # Emerald
+        "Shape":        ("#2f2366", "linear-gradient(135deg,#43318f 0%,#1f1747 100%)", "#a78bfa"),  # Violet
+        "Size":         ("#57350e", "linear-gradient(135deg,#784914 0%,#3b2208 100%)", "#f59e0b"),  # Amber
+        "Color":        ("#5c1932", "linear-gradient(135deg,#7d2244 0%,#3b0f20 100%)", "#fb7185"),  # Rose
+        "Clarity":      ("#0d4457", "linear-gradient(135deg,#115d75 0%,#082c38 100%)", "#22d3ee"),  # Cyan
+        "Cut Group":    ("#4f1b52", "linear-gradient(135deg,#6e2473 0%,#331033 100%)", "#e879f9"),  # Plum
+        "Fluorescence": ("#274714", "linear-gradient(135deg,#38661d 0%,#172e0c 100%)", "#84cc16"),  # Lime
+    }
+    _t_key = "Size" if dim_title.startswith("Size") else dim_title
+    _c_bg, _c_grad, _c_bd = _gio_corner_themes.get(_t_key, ("#16375e", "linear-gradient(135deg,#1d4675 0%,#102847 100%)", "#38bdf8"))
+    _c_style = f" style=\"--rpt-corner-bg:{_c_bg};--rpt-corner-grad:{_c_grad};--rpt-corner-border:{_c_bd};\""
     html = []
     if banner_text:
         html.append(f'<div class="banner-row">{escape(banner_text)}</div>')
     html.append(
-        f'<div class="rpt-outer"><div class="rpt-wrap rpt-wrap-wide"><table class="xl-wide"><thead><tr><th rowspan="2" class="dim-corner">{escape(dim_title)}</th>'
+        f'<div class="rpt-outer"><div class="rpt-wrap rpt-wrap-wide"><table class="xl-wide"><thead><tr><th rowspan="2" class="dim-corner"{_c_style}>{escape(dim_title)}</th>'
         '<th class="h-plus" colspan="3">Opening (+)</th><th class="h-plus" colspan="3">Inward (Purch + New Inw + Trn+)</th>'
         '<th class="h-minus" colspan="5">Outward (Sales + Trn-)</th><th class="h-neu" colspan="3">BALANCE</th>'
         '<th class="h-curr" colspan="3">CURRENT STOCK</th><th class="h-neu" rowspan="2">Per Day Sold $</th>'
@@ -2824,6 +2836,7 @@ def render_gio_html(df_gio: pd.DataFrame, dim_title: str, include_expense: bool 
             if include_expense
             else ""
         )
+        
         html.append(
             f'{tr}<td>{escape(str(r["Label"]))}</td>'
             f'<td class="c-plus">{fi(r["op_p"])}</td><td class="c-plus">{fw(r["op_w"])}</td><td class="c-plus">{fc(r["op_a"])}</td>'
