@@ -768,10 +768,59 @@ def render_admin_login_screen():
 # ==============================================================================
 # PERMANENT CLOUD DB AUTO-SYNC (PRIVATE GITHUB DATA REPO)
 # ==============================================================================
+def _clean_repo_slug(val) -> str:
+    s = str(val or "").strip()
+    s = re.sub(r"^https?://github\.com/", "", s, flags=re.IGNORECASE)
+    s = re.sub(r"\.git$", "", s, flags=re.IGNORECASE)
+    return s.strip("/")
+
+
+def _get_cloud_db_branch() -> str:
+    try:
+        gh_sec = st.secrets.get("github", None)
+        if gh_sec is not None and hasattr(gh_sec, "get"):
+            br = str(gh_sec.get("branch", "")).strip()
+            if br:
+                return br
+        for k in ("GITHUB_BRANCH", "GITHUB_DATA_BRANCH", "BRANCH"):
+            br = str(st.secrets.get(k, "")).strip()
+            if br:
+                return br
+    except Exception:
+        pass
+    return ""
+
+
 def _get_cloud_db_config():
     try:
-        token = str(st.secrets.get("GITHUB_TOKEN", "")).strip()
-        repo = str(st.secrets.get("GITHUB_DATA_REPO", "")).strip().strip("/")
+        token = ""
+        repo = ""
+        # 1. Check top-level keys first
+        for tk in ("GITHUB_TOKEN", "GH_TOKEN", "github_token"):
+            v = str(st.secrets.get(tk, "")).strip()
+            if v:
+                token = v
+                break
+        for rk in ("GITHUB_DATA_REPO", "GITHUB_REPO", "GH_REPO", "github_data_repo", "github_repo"):
+            v = _clean_repo_slug(st.secrets.get(rk, ""))
+            if v:
+                repo = v
+                break
+        # 2. Check [github] section (token / repo / branch)
+        gh_sec = st.secrets.get("github", None)
+        if gh_sec is not None and hasattr(gh_sec, "get"):
+            if not token:
+                for tk in ("token", "GITHUB_TOKEN", "pat", "access_token"):
+                    v = str(gh_sec.get(tk, "")).strip()
+                    if v:
+                        token = v
+                        break
+            if not repo:
+                for rk in ("repo", "data_repo", "GITHUB_DATA_REPO", "repository"):
+                    v = _clean_repo_slug(gh_sec.get(rk, ""))
+                    if v:
+                        repo = v
+                        break
         if token and repo and "/" in repo:
             return token, repo
     except Exception:
@@ -787,8 +836,17 @@ def _gh_headers(token: str, raw: bool = False) -> dict:
     }
 
 
+def _gh_contents_url(repo: str, rel_path: str, with_ref: bool = True) -> str:
+    url = f"https://api.github.com/repos/{repo}/contents/{urllib.parse.quote(rel_path, safe='/')}"
+    if with_ref:
+        br = _get_cloud_db_branch()
+        if br:
+            url += f"?ref={urllib.parse.quote(br, safe='')}"
+    return url
+
+
 def _gh_list_dir(token: str, repo: str, sub_dir: str = DATA_DIR) -> dict:
-    url = f"https://api.github.com/repos/{repo}/contents/{urllib.parse.quote(sub_dir, safe='/')}"
+    url = _gh_contents_url(repo, sub_dir, with_ref=True)
     try:
         req = urllib.request.Request(url, headers=_gh_headers(token))
         with urllib.request.urlopen(req, timeout=15) as resp:
@@ -806,7 +864,7 @@ def _gh_list_dir(token: str, repo: str, sub_dir: str = DATA_DIR) -> dict:
 
 
 def _gh_download_with_error(token: str, repo: str, rel_path: str, local_path: str, retries: int = 2) -> tuple:
-    url = f"https://api.github.com/repos/{repo}/contents/{urllib.parse.quote(rel_path, safe='/')}"
+    url = _gh_contents_url(repo, rel_path, with_ref=True)
     tmp_path = f"{local_path}.tmp"
     last_err = "Empty response"
     for attempt in range(max(1, retries)):
@@ -849,9 +907,12 @@ def _gh_upload_bytes(rel_path: str, raw_bytes: bytes, commit_msg: str) -> tuple:
             "message": commit_msg,
             "content": base64.b64encode(raw_bytes).decode("ascii"),
         }
+        br = _get_cloud_db_branch()
+        if br:
+            payload["branch"] = br
         if sha:
             payload["sha"] = sha
-        url = f"https://api.github.com/repos/{repo}/contents/{urllib.parse.quote(rel_path, safe='/')}"
+        url = _gh_contents_url(repo, rel_path, with_ref=False)
         headers = {**_gh_headers(token), "Content-Type": "application/json"}
         req = urllib.request.Request(
             url, data=json.dumps(payload).encode("utf-8"), method="PUT", headers=headers
@@ -3590,7 +3651,7 @@ if is_admin:
                 else:
                     st.sidebar.info("No files in Cloud DB yet.")
     else:
-        st.sidebar.warning("Cloud DB not connected (Add GITHUB_TOKEN & GITHUB_DATA_REPO in Secrets)")
+        st.sidebar.warning("Cloud DB not connected (Add [github] token & repo OR GITHUB_TOKEN & GITHUB_DATA_REPO in Secrets)")
 
     st.sidebar.divider()
     st.sidebar.subheader("📦 Parquet Storage Status")
