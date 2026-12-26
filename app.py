@@ -423,11 +423,11 @@ _BASE_APP_CSS = """
     section[data-testid="stSidebar"] div[data-testid="stSidebarContent"] { overflow-y: auto !important; scrollbar-width: none !important; }
     section[data-testid="stSidebar"] div[data-testid="stSidebarContent"]::-webkit-scrollbar { width: 0 !important; height: 0 !important; display: none !important; }
     section[data-testid="stSidebar"] div[data-testid="stSidebarUserContent"] { padding: 0.2rem 0.85rem 0.65rem 0.85rem !important; }
-    section[data-testid="stSidebar"] div[data-testid="stVerticalBlock"] { gap: 2rem !important; }
+    section[data-testid="stSidebar"] div[data-testid="stVerticalBlock"] { gap: 1.15rem !important; }
     section[data-testid="stSidebar"] div[data-testid="stElementContainer"] { margin: 0 !important; }
     section[data-testid="stSidebar"] div[data-testid="stMarkdownContainer"] { margin: 0 !important; padding: 0 !important; }
     section[data-testid="stSidebar"] div[data-testid="stMarkdownContainer"] p { margin: 0 !important; }
-    section[data-testid="stSidebar"] hr { margin: 0.2rem 0 !important; border-color: var(--app-border) !important; }
+    section[data-testid="stSidebar"] hr { margin: 0.35rem 0 !important; border-color: var(--app-border) !important; }
     section[data-testid="stSidebar"] button { min-height: 34px !important; height: 34px !important; padding: 0.2rem 0.7rem !important; font-size: 12.5px !important; border-radius: 8px !important; }
     section[data-testid="stSidebar"] div[data-testid="stWidgetLabel"] { margin-bottom: 3px !important; min-height: 0 !important; }
     section[data-testid="stSidebar"] div[data-testid="stWidgetLabel"] p { font-size: 11.5px !important; line-height: 1.25 !important; color: var(--app-muted) !important; }
@@ -444,13 +444,13 @@ _BASE_APP_CSS = """
     .sb-pill-ok code { background: rgba(16, 185, 129, 0.14) !important; color: #a7f3d0 !important; border: none !important; padding: 1px 5px !important; font-size: 11.5px !important; }
     .sb-pill-warn { background: #29200e; border: 1px solid rgba(245, 158, 11, 0.50); color: #fde68a !important; white-space: normal; }
     .sb-pill-err { background: #26141c; border: 1px solid rgba(244, 63, 94, 0.52); color: #fda4af !important; white-space: normal; }
-    .sb-stat-card { background: #0d1626; border: 1px solid var(--app-border); border-radius: 9px; padding: 8px 11px; width: 100%; box-sizing: border-box; margin: 0; }
+    .sb-stat-card { background: #0d1626; border: 1px solid var(--app-border); border-radius: 9px; padding: 10px 12px; width: 100%; box-sizing: border-box; margin: 0; }
     .sb-stat-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 9px 0; border-bottom: 1px solid rgba(36, 50, 71, 0.60); font-size: 13.5px; line-height: 1.4; }
-    .sb-stat-row:first-child { padding-top: 1px; }
-    .sb-stat-row:last-child { border-bottom: none; padding-bottom: 1px; }
+    .sb-stat-row:first-child { padding-top: 4px; }
+    .sb-stat-row:last-child { border-bottom: none; padding-bottom: 4px; }
     .sb-stat-lbl { color: #94a3b8 !important; font-weight: 600; white-space: nowrap; }
     .sb-stat-val { color: #f1f5f9 !important; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .sb-stat-sz { color: #64748b !important; font-weight: 600; font-size: 11px; }
+    .sb-stat-sz { color: #64748b !important; font-weight: 600; font-size: 12px; }
     /* Dynamic Sidebar Admin Toggle Button (Emerald Unlocked -> Rose Lock on Hover) */
     section[data-testid="stSidebar"] div.st-key-btn_lock_admin button { background: linear-gradient(135deg, #0f2920 0%, #13382b 100%) !important; color: #6ee7b7 !important; border: 1.5px solid rgba(16, 185, 129, 0.60) !important; border-radius: 9px !important; font-weight: 700 !important; letter-spacing: 0.25px; box-shadow: 0 2px 10px rgba(16, 185, 129, 0.18) !important; transition: all 0.2s ease !important; }
     section[data-testid="stSidebar"] div.st-key-btn_lock_admin button p { color: #6ee7b7 !important; font-weight: 700 !important; }
@@ -500,6 +500,25 @@ _BASE_APP_CSS = """
     /* Top-Left Corner Dimension Header (Goods In-Out & Ledger) */
     table.xl-wide thead tr th.dim-corner,
     table.xl-wide thead tr th.dim-corner:first-child { position: sticky; left: 0; z-index: 9; text-align: center !important; vertical-align: middle !important; font-size: 14px !important; font-weight: 800 !important; letter-spacing: 0.45px; padding: 9px 16px !important; background: var(--rpt-corner-grad) !important; background-color: var(--rpt-corner-bg) !important; color: var(--rpt-corner-txt) !important; border-right: 2px solid var(--rpt-corner-border) !important; border-bottom: 2px solid var(--rpt-corner-border) !important; box-shadow: -4px 0 0 0 var(--rpt-corner-bg), 2px 0 6px var(--rpt-sticky-shadow) !important; }
+    /* Distinct Executive Jewel-Tone Corner Backgrounds (Goods In-Out & Ledger) */
+    table.xl-wide thead tr th.dim-corner.dim-c-month,
+    table.xl-wide thead tr th.dim-corner.dim-c-month:first-child { background: linear-gradient(135deg, #1d4ed8 0%, #1e3a8a 60%, #172554 100%) !important; background-color: #1e3a8a !important; color: #f0f9ff !important; border-right: 2px solid #38bdf8 !important; border-bottom: 2px solid #38bdf8 !important; box-shadow: -4px 0 0 0 #1e3a8a, 2px 0 6px var(--rpt-sticky-shadow) !important; }
+    table.xl-wide thead tr th.dim-corner.dim-c-handler,
+    table.xl-wide thead tr th.dim-corner.dim-c-handler:first-child { background: linear-gradient(135deg, #047857 0%, #065f46 60%, #064e3b 100%) !important; background-color: #065f46 !important; color: #ecfdf5 !important; border-right: 2px solid #34d399 !important; border-bottom: 2px solid #34d399 !important; box-shadow: -4px 0 0 0 #065f46, 2px 0 6px var(--rpt-sticky-shadow) !important; }
+    table.xl-wide thead tr th.dim-corner.dim-c-shape,
+    table.xl-wide thead tr th.dim-corner.dim-c-shape:first-child { background: linear-gradient(135deg, #6d28d9 0%, #5b21b6 60%, #3b0764 100%) !important; background-color: #5b21b6 !important; color: #faf5ff !important; border-right: 2px solid #c084fc !important; border-bottom: 2px solid #c084fc !important; box-shadow: -4px 0 0 0 #5b21b6, 2px 0 6px var(--rpt-sticky-shadow) !important; }
+    table.xl-wide thead tr th.dim-corner.dim-c-size,
+    table.xl-wide thead tr th.dim-corner.dim-c-size:first-child { background: linear-gradient(135deg, #b45309 0%, #92400e 60%, #612907 100%) !important; background-color: #92400e !important; color: #fffbeb !important; border-right: 2px solid #fbbf24 !important; border-bottom: 2px solid #fbbf24 !important; box-shadow: -4px 0 0 0 #92400e, 2px 0 6px var(--rpt-sticky-shadow) !important; }
+    table.xl-wide thead tr th.dim-corner.dim-c-color,
+    table.xl-wide thead tr th.dim-corner.dim-c-color:first-child { background: linear-gradient(135deg, #be123c 0%, #9f1239 60%, #6b0d28 100%) !important; background-color: #9f1239 !important; color: #fff1f2 !important; border-right: 2px solid #fb7185 !important; border-bottom: 2px solid #fb7185 !important; box-shadow: -4px 0 0 0 #9f1239, 2px 0 6px var(--rpt-sticky-shadow) !important; }
+    table.xl-wide thead tr th.dim-corner.dim-c-clarity,
+    table.xl-wide thead tr th.dim-corner.dim-c-clarity:first-child { background: linear-gradient(135deg, #0e7490 0%, #155e75 60%, #0c4152 100%) !important; background-color: #155e75 !important; color: #ecfeff !important; border-right: 2px solid #22d3ee !important; border-bottom: 2px solid #22d3ee !important; box-shadow: -4px 0 0 0 #155e75, 2px 0 6px var(--rpt-sticky-shadow) !important; }
+    table.xl-wide thead tr th.dim-corner.dim-c-cut,
+    table.xl-wide thead tr th.dim-corner.dim-c-cut:first-child { background: linear-gradient(135deg, #a21caf 0%, #86198f 60%, #58105e 100%) !important; background-color: #86198f !important; color: #fdf4ff !important; border-right: 2px solid #e879f9 !important; border-bottom: 2px solid #e879f9 !important; box-shadow: -4px 0 0 0 #86198f, 2px 0 6px var(--rpt-sticky-shadow) !important; }
+    table.xl-wide thead tr th.dim-corner.dim-c-fluo,
+    table.xl-wide thead tr th.dim-corner.dim-c-fluo:first-child { background: linear-gradient(135deg, #4d7c0f 0%, #3f6212 60%, #273e0c 100%) !important; background-color: #3f6212 !important; color: #f7fee7 !important; border-right: 2px solid #a3e635 !important; border-bottom: 2px solid #a3e635 !important; box-shadow: -4px 0 0 0 #3f6212, 2px 0 6px var(--rpt-sticky-shadow) !important; }
+    table.xl-wide thead tr th.dim-corner.dim-c-slicer,
+    table.xl-wide thead tr th.dim-corner.dim-c-slicer:first-child { background: linear-gradient(135deg, #4338ca 0%, #3730a3 60%, #241f6e 100%) !important; background-color: #3730a3 !important; color: #eef2ff !important; border-right: 2px solid #818cf8 !important; border-bottom: 2px solid #818cf8 !important; box-shadow: -4px 0 0 0 #3730a3, 2px 0 6px var(--rpt-sticky-shadow) !important; }
     /* Zebra Rows + Subtle Column Group Tints + Crisp Hover */
     table.xl-rpt tbody tr:nth-child(odd) td,
     table.xl-wide tbody tr:nth-child(odd) td { background-color: var(--rpt-row-odd); }
@@ -567,7 +586,7 @@ st.markdown(_build_theme_style_tag(), unsafe_allow_html=True)
 # ==============================================================================
 # CONSTANTS & MASTER DEFINITIONS
 # ==============================================================================
-APP_CACHE_VER = "v22"
+APP_CACHE_VER = "v23"
 DATA_DIR = "data_store"
 RAW_DIR = os.path.join(DATA_DIR, "raw_uploads")
 os.makedirs(RAW_DIR, exist_ok=True)
@@ -721,8 +740,11 @@ def sort_by_order(df: pd.DataFrame, col: str, order_list: list, secondary_col: s
     return out.drop(columns="__ord").reset_index(drop=True)
 
 # ==============================================================================
-# ADMIN ACCESS GATE (SECRET URL ?admin=1 + STREAMLIT SECRETS)
+# ADMIN & SECRET-TOKEN VIEWER ACCESS GATE (AUTO-CLEARS URL PARAMS AFTER UNLOCK)
 # ==============================================================================
+APP_PUBLIC_BASE_URL = "https://all-handlers-report.streamlit.app"
+
+
 def _get_admin_password() -> str:
     try:
         for key in ("ADMIN_PASSWORD", "APP_PASSWORD", "DATA_PASSWORD", "PASSWORD", "admin_password", "password"):
@@ -734,32 +756,120 @@ def _get_admin_password() -> str:
     return ""
 
 
-def _is_admin_url_requested() -> bool:
+def _get_viewer_token() -> str:
     try:
-        val = st.query_params.get("admin", "")
+        for key in ("VIEWER_TOKEN", "ACCESS_KEY", "REPORT_KEY", "VIEW_KEY", "SHARE_TOKEN", "viewer_token", "access_key"):
+            val = st.secrets.get(key, "")
+            if isinstance(val, (str, int, float)) and str(val).strip():
+                return str(val).strip()
+        for sec_name in ("access", "security"):
+            sec = st.secrets.get(sec_name, None)
+            if sec is not None and hasattr(sec, "get"):
+                for key in ("viewer_token", "token", "key", "access_key"):
+                    val = sec.get(key, "")
+                    if isinstance(val, (str, int, float)) and str(val).strip():
+                        return str(val).strip()
+    except Exception:
+        pass
+    return ""
+
+
+def _get_query_param_str(name: str) -> str:
+    try:
+        val = st.query_params.get(name, "")
         if isinstance(val, list):
             val = val[0] if val else ""
-        return str(val).strip().lower() in ("1", "true", "yes", "login")
+        return str(val).strip()
     except Exception:
-        return False
+        return ""
+
+
+def _is_admin_url_requested() -> bool:
+    return _get_query_param_str("admin").lower() in ("1", "true", "yes", "login")
+
+
+def _clear_auth_query_params(keys=("admin", "key", "token", "k")):
+    for k in keys:
+        try:
+            st.query_params.pop(k, None)
+        except Exception:
+            pass
 
 
 def _exit_admin_url():
-    try:
-        st.query_params.pop("admin", None)
-    except Exception:
-        pass
+    _clear_auth_query_params(("admin",))
 
 
 def is_admin_unlocked() -> bool:
     return bool(_get_admin_password()) and bool(st.session_state.get("admin_unlocked", False))
 
 
+def _check_and_unlock_viewer() -> bool:
+    secret_tok = _get_viewer_token()
+    if not secret_tok:
+        if any(_get_query_param_str(p) for p in ("key", "token", "k")):
+            _clear_auth_query_params(("key", "token", "k"))
+        return True
+    if is_admin_unlocked() or bool(st.session_state.get("viewer_unlocked", False)):
+        if any(_get_query_param_str(p) for p in ("key", "token", "k")):
+            _clear_auth_query_params(("key", "token", "k"))
+        return True
+    url_tok = ""
+    for p in ("key", "token", "k"):
+        v = _get_query_param_str(p)
+        if v:
+            url_tok = v
+            break
+    if url_tok:
+        _clear_auth_query_params(("key", "token", "k"))
+        if hmac.compare_digest(url_tok, secret_tok):
+            st.session_state["viewer_unlocked"] = True
+            st.session_state.pop("viewer_token_err", None)
+            return True
+        st.session_state["viewer_token_err"] = True
+    return False
+
+
 def _lock_admin():
     st.session_state["admin_unlocked"] = False
+    st.session_state["viewer_unlocked"] = True
     st.session_state["active_main_tab"] = MAIN_TABS[3]
     st.session_state["active_sub_tab"] = REPORT_SUB_TABS[0]
-    _exit_admin_url()
+    _clear_auth_query_params()
+
+
+def render_viewer_access_screen():
+    secret_tok = _get_viewer_token()
+    st.write("")
+    _, mid, _ = st.columns([1.2, 1.6, 1.2])
+    with mid:
+        with st.container(border=True, key="admin-lock-card-viewer"):
+            st.markdown(
+                '<div class="admin-lock-hdr">🔒 Restricted Report Access</div>'
+                '<div class="admin-lock-sub">Open this dashboard using your authorized secret link, or enter the Access Key below.</div>',
+                unsafe_allow_html=True,
+            )
+            if st.session_state.pop("viewer_token_err", False):
+                st.error("❌ Invalid or expired access link. Please check your secret link or enter the Access Key.")
+            with st.form(key="viewer_access_form", clear_on_submit=True):
+                entered_k = st.text_input(
+                    "Access Key",
+                    type="password",
+                    placeholder="Enter secret access key...",
+                    key="viewer_key_inp",
+                )
+                sub_k = st.form_submit_button(
+                    "🔓 Open Report",
+                    type="primary",
+                    use_container_width=True,
+                )
+            if sub_k:
+                if secret_tok and hmac.compare_digest(str(entered_k).strip(), secret_tok):
+                    st.session_state["viewer_unlocked"] = True
+                    _clear_auth_query_params(("key", "token", "k"))
+                    st.rerun()
+                else:
+                    st.error("❌ Wrong access key! Fari try karo.")
 
 
 def render_admin_login_screen():
@@ -793,6 +903,8 @@ def render_admin_login_screen():
             if submitted:
                 if hmac.compare_digest(str(entered).strip(), secret_pwd):
                     st.session_state["admin_unlocked"] = True
+                    st.session_state["viewer_unlocked"] = True
+                    _clear_auth_query_params()
                     st.rerun()
                 else:
                     st.error("❌ Wrong password! Fari try karo.")
@@ -2556,11 +2668,21 @@ def render_excel_ledger_html(df_led: pd.DataFrame, block_title: str, banner_text
     fp = lambda v: f"{v:,.2f}%"
     sc = lambda v: "c-profit" if v > 0.004 else ("c-minus" if v < -0.004 else "c-neu")
 
+    _led_cycle = ("dim-c-month", "dim-c-clarity", "dim-c-shape", "dim-c-color", "dim-c-cut", "dim-c-fluo", "dim-c-slicer")
+    if block_title == "All Handlers":
+        _led_cls = "dim-c-handler"
+    elif block_title == "All Months":
+        _led_cls = "dim-c-size"
+    elif block_title in MONTHS_LIST:
+        _led_cls = _led_cycle[MONTHS_LIST.index(block_title) % len(_led_cycle)]
+    else:
+        _led_cls = "dim-c-month"
+
     html = []
     if banner_text:
         html.append(f'<div class="banner-row banner-ledger" style="font-size:28px !important;padding:15px 20px !important;line-height:1.3 !important;">{escape(banner_text)}</div>')
     html.append(
-        f'<div class="rpt-outer"><div class="rpt-wrap rpt-wrap-wide"><table class="xl-wide xl-ledger"><thead><tr><th rowspan="2" class="dim-corner">{escape(block_title)}</th>'
+        f'<div class="rpt-outer"><div class="rpt-wrap rpt-wrap-wide"><table class="xl-wide xl-ledger"><thead><tr><th rowspan="2" class="dim-corner {_led_cls}">{escape(block_title)}</th>'
         '<th class="h-plus" colspan="4">Opening (+)</th><th class="h-plus" colspan="4">Purchase (+)</th>'
         '<th class="h-plus" colspan="4">New Inward (+)</th><th class="h-plus" colspan="4">Transfer (+)</th>'
         '<th class="h-minus" colspan="4">Sales Invoice (-)</th><th class="h-minus" colspan="4">Transfer (-)</th>'
@@ -2800,24 +2922,24 @@ def render_gio_html(df_gio: pd.DataFrame, dim_title: str, include_expense: bool 
         if include_expense
         else ""
     )
-    _gio_corner_themes = {
-        "Month":        ("#16375e", "linear-gradient(135deg,#1d4675 0%,#102847 100%)", "#38bdf8"),  # Blue
-        "Handler":      ("#0f3d2e", "linear-gradient(135deg,#14533c 0%,#0a291f 100%)", "#10b981"),  # Emerald
-        "Shape":        ("#2f2366", "linear-gradient(135deg,#43318f 0%,#1f1747 100%)", "#a78bfa"),  # Violet
-        "Size":         ("#57350e", "linear-gradient(135deg,#784914 0%,#3b2208 100%)", "#f59e0b"),  # Amber
-        "Color":        ("#5c1932", "linear-gradient(135deg,#7d2244 0%,#3b0f20 100%)", "#fb7185"),  # Rose
-        "Clarity":      ("#0d4457", "linear-gradient(135deg,#115d75 0%,#082c38 100%)", "#22d3ee"),  # Cyan
-        "Cut Group":    ("#4f1b52", "linear-gradient(135deg,#6e2473 0%,#331033 100%)", "#e879f9"),  # Plum
-        "Fluorescence": ("#274714", "linear-gradient(135deg,#38661d 0%,#172e0c 100%)", "#84cc16"),  # Lime
+
+    _gio_cls_map = {
+        "Month": "dim-c-month",
+        "Handler": "dim-c-handler",
+        "Shape": "dim-c-shape",
+        "Size": "dim-c-size",
+        "Color": "dim-c-color",
+        "Clarity": "dim-c-clarity",
+        "Cut Group": "dim-c-cut",
+        "Fluorescence": "dim-c-fluo",
     }
-    _t_key = "Size" if dim_title.startswith("Size") else dim_title
-    _c_bg, _c_grad, _c_bd = _gio_corner_themes.get(_t_key, ("#16375e", "linear-gradient(135deg,#1d4675 0%,#102847 100%)", "#38bdf8"))
-    _c_style = f" style=\"--rpt-corner-bg:{_c_bg};--rpt-corner-grad:{_c_grad};--rpt-corner-border:{_c_bd};\""
+    _dim_cls = "dim-c-slicer" if dim_title.startswith("Size —") else _gio_cls_map.get(dim_title, "dim-c-month")
+
     html = []
     if banner_text:
         html.append(f'<div class="banner-row">{escape(banner_text)}</div>')
     html.append(
-        f'<div class="rpt-outer"><div class="rpt-wrap rpt-wrap-wide"><table class="xl-wide"><thead><tr><th rowspan="2" class="dim-corner"{_c_style}>{escape(dim_title)}</th>'
+        f'<div class="rpt-outer"><div class="rpt-wrap rpt-wrap-wide"><table class="xl-wide"><thead><tr><th rowspan="2" class="dim-corner {_dim_cls}">{escape(dim_title)}</th>'
         '<th class="h-plus" colspan="3">Opening (+)</th><th class="h-plus" colspan="3">Inward (Purch + New Inw + Trn+)</th>'
         '<th class="h-minus" colspan="5">Outward (Sales + Trn-)</th><th class="h-neu" colspan="3">BALANCE</th>'
         '<th class="h-curr" colspan="3">CURRENT STOCK</th><th class="h-neu" rowspan="2">Per Day Sold $</th>'
@@ -2836,7 +2958,6 @@ def render_gio_html(df_gio: pd.DataFrame, dim_title: str, include_expense: bool 
             if include_expense
             else ""
         )
-        
         html.append(
             f'{tr}<td>{escape(str(r["Label"]))}</td>'
             f'<td class="c-plus">{fi(r["op_p"])}</td><td class="c-plus">{fw(r["op_w"])}</td><td class="c-plus">{fc(r["op_a"])}</td>'
@@ -3520,7 +3641,7 @@ def _cached_gio_static_html(io_sig, stk_sig, rev_sig, wl_sig, man_sig, first_m_l
 @st.cache_data(show_spinner=False, max_entries=32)
 def _cached_gio_filtered_html(
     io_sig, stk_sig, rev_sig, wl_sig, man_sig, first_m_lbl: str,
-    sel_gh_t: tuple, sel_gm_t: tuple, min_w, max_w,
+    sel_gh_t: tuple, sel_gm_t: tuple, min_w, max_w, cache_ver: str = APP_CACHE_VER,
 ) -> str:
     df_io = load_parquet(IO_FILE, norm_color=True)
     if df_io.empty:
@@ -4049,6 +4170,17 @@ else:
     )
 
 
+if is_admin:
+    if any(_get_query_param_str(p) for p in ("admin", "key", "token", "k")):
+        _clear_auth_query_params()
+    is_viewer_allowed = True
+elif _is_admin_url_requested():
+    is_viewer_allowed = False
+else:
+    is_viewer_allowed = _check_and_unlock_viewer()
+
+_header_pill_txt = f"Active Period: {escape(selected_month)}" if (is_admin or is_viewer_allowed) else "🔒 Restricted Access"
+
 # ==============================================================================
 # MAIN PAGE EXECUTIVE BRAND HEADER & ROLE-BASED TOP NAVIGATION
 # ==============================================================================
@@ -4061,13 +4193,17 @@ st.markdown(
                 <div class="app-brand-sub">Inventory, Ledger &amp; Performance Intelligence</div>
             </div>
         </div>
-        <div class="app-brand-pill">Active Period: {escape(selected_month)}</div>
+        <div class="app-brand-pill">{_header_pill_txt}</div>
     </div>""",
     unsafe_allow_html=True,
 )
 
 if not is_admin and _is_admin_url_requested():
     render_admin_login_screen()
+    st.stop()
+
+if not is_admin and not is_viewer_allowed:
+    render_viewer_access_screen()
     st.stop()
 
 
@@ -4585,6 +4721,20 @@ with scroll_box:
             else:
                 st.warning("No .parquet files found inside the uploaded .zip.")
 
+        st.divider()
+        st.subheader("🔗 Secret Viewer Share Link (Auto-Clean URL)")
+        _cur_vtok = _get_viewer_token()
+        if _cur_vtok:
+            st.success("🟢 **Viewer Token Lock Active:** Direct link blocked. Only the secret link below opens the report, and `?key=...` auto-hides from the address bar immediately.")
+            st.code(f"{APP_PUBLIC_BASE_URL}/?key={urllib.parse.quote(_cur_vtok, safe='')}", language=None)
+            st.caption("To revoke old shared links anytime, just change `VIEWER_TOKEN` in Streamlit Secrets.")
+        else:
+            st.info(
+                "Viewer Token Lock is currently OFF (direct link is open). "
+                "To lock viewer reports behind a secret auto-clearing link, add this line in **Manage app → Settings → Secrets**:"
+            )
+            st.code('VIEWER_TOKEN = "KP2026_Secret_9x4m"', language="toml")
+
     # --------------------------------------------------------------------------
     # TAB 4: REPORTS & PIVOT EXPORT (LEDGER + ALL 6 REPORT SUB-TABS)
     # --------------------------------------------------------------------------
@@ -4628,7 +4778,7 @@ with scroll_box:
 
                 gio_hs_html = _cached_gio_filtered_html(
                     _IO_SIG, _STK_SIG, _REV_SIG, _WL_SIG, _MAN_SIG, first_m,
-                    tuple(sel_gh), tuple(sel_gm), sel_g_min, sel_g_max,
+                    tuple(sel_gh), tuple(sel_gm), sel_g_min, sel_g_max, APP_CACHE_VER,
                 )
                 if not gio_hs_html:
                     hl = ", ".join(sel_gh) if sel_gh else "All Handlers"
