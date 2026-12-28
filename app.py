@@ -321,10 +321,9 @@ _BASE_APP_CSS = """
     .app-brand-logo .logo-dark { display: var(--logo-dark-disp); }
     .app-brand-logo .logo-light { display: var(--logo-light-disp); }
     .app-brand-logo svg { width: 40px; height: 40px; display: block; }
-    .app-brand-title { font-size: 1.44rem; font-weight: 800; color: var(--brand-title); letter-spacing: 0.45px; line-height: 1.15; margin: 0; text-shadow: var(--brand-title-shadow); }
-    .app-brand-sub { font-size: 0.76rem; color: var(--brand-sub); letter-spacing: 0.9px; text-transform: uppercase; margin-top: 2px; font-weight: 600; }
-    .app-brand-pill { position: absolute; right: 16px; background: var(--brand-pill-bg); border: 1px solid var(--brand-pill-border); color: var(--brand-pill-txt); font-size: 0.78rem; font-weight: 700; padding: 5px 13px; border-radius: 20px; letter-spacing: 0.35px; }
-    @keyframes tipLetterShine { 0% { background-position: 100% 0; } 72% { background-position: 0% 0; } 100% { background-position: 0% 0; } }
+    .app-brand-logo svg { width: 50px; height: 50px; display: block; }
+    .app-brand-title { font-size: 1.95rem; font-weight: 800; color: var(--brand-title); letter-spacing: 0.45px; line-height: 1.15; margin: 0; text-shadow: var(--brand-title-shadow); }
+    .app-brand-sub { font-size: 0.92rem; color: var(--brand-sub); letter-spacing: 0.9px; text-transform: uppercase; margin-top: 2px; font-weight: 600; }    @keyframes tipLetterShine { 0% { background-position: 100% 0; } 72% { background-position: 0% 0; } 100% { background-position: 0% 0; } }
     @keyframes tipFullBlink { 0%, 100% { opacity: 1; box-shadow: var(--tip-shadow-bright); filter: brightness(1.08); } 50% { opacity: var(--tip-dim-opacity); box-shadow: none; filter: var(--tip-dim-filter); } }
     .app-brand-tip { position: absolute; left: 16px; display: inline-flex; align-items: center; gap: 7px; background: var(--tip-bg); border: 1.5px solid var(--tip-border); box-shadow: var(--tip-shadow); font-size: 0.80rem; font-weight: 700; padding: 6px 14px; border-radius: 22px; letter-spacing: 0.25px; white-space: nowrap; animation: tipFullBlink 2.8s ease-in-out infinite; will-change: opacity, box-shadow; }
     .app-brand-tip:hover { animation-play-state: paused; opacity: 1 !important; box-shadow: var(--tip-shadow-bright); filter: brightness(1.12); }
