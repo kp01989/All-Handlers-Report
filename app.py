@@ -588,7 +588,7 @@ st.markdown(_build_theme_style_tag(), unsafe_allow_html=True)
 # ==============================================================================
 # CONSTANTS & MASTER DEFINITIONS
 # ==============================================================================
-APP_CACHE_VER = "v25"
+APP_CACHE_VER = "v26"
 DATA_DIR = "data_store"
 RAW_DIR = os.path.join(DATA_DIR, "raw_uploads")
 os.makedirs(RAW_DIR, exist_ok=True)
@@ -2718,13 +2718,13 @@ def render_excel_ledger_html(df_led: pd.DataFrame, block_title: str, banner_text
     return "".join(html)
 
 
-def _calc_sales_days(df_io: pd.DataFrame) -> int:
-    if df_io.empty or "Date" not in df_io.columns:
-        return 15
-    dts = pd.to_datetime(df_io["Date"], errors="coerce").dropna()
-    if dts.empty:
-        return 15
-    return max(1, int(np.ceil((dts.max() - pd.Timestamp("2026-11-15")).total_seconds() / 86400.0)))
+def _today_ist_date():
+    return datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
+
+
+def _calc_sales_days(df_io: pd.DataFrame = None) -> int:
+    start_dt = datetime(2026, 11, 16).date()
+    return max(1, (_today_ist_date() - start_dt).days)
 
 
 def _fast_group_sums(fr: pd.DataFrame, group_col: str, val_cols: list) -> dict:
@@ -3396,8 +3396,9 @@ def _update_gio_sheet_xml(s9: str, latest_m_idx: int, latest_m_lbl: str) -> str:
     for rn in range(127, 153):
         s9 = s9.replace(
             f'IFERROR(ROUND(L{rn}/ROUNDUP(MAX(Movement[Date])-DATE(2026,11,15),0),2),"")',
-            f'IFERROR(ROUND(K{rn}/ROUNDUP(MAX(Movement[Date])-DATE(2026,11,15),0),2),"")',
+            f'IFERROR(ROUND(K{rn}/(TODAY()-DATE(2026,11,16)),2),"")',
         )
+    s9 = s9.replace('ROUNDUP(MAX(Movement[Date])-DATE(2026,11,15),0)', '(TODAY()-DATE(2026,11,16))')
     return s9
 
 
@@ -3628,7 +3629,7 @@ def _cached_ledger_html(io_sig, stk_sig, rev_sig, wl_sig, man_sig, latest_m_lbl:
 
 
 @st.cache_data(show_spinner=False, max_entries=8)
-def _cached_gio_static_html(io_sig, stk_sig, rev_sig, wl_sig, man_sig, first_m_lbl: str, latest_m_lbl: str, cache_ver: str = APP_CACHE_VER) -> str:
+def _cached_gio_static_html(io_sig, stk_sig, rev_sig, wl_sig, man_sig, first_m_lbl: str, latest_m_lbl: str, days_el: int, cache_ver: str = APP_CACHE_VER) -> str:
     df_io = load_parquet(IO_FILE, norm_color=True)
     if df_io.empty:
         return ""
@@ -3636,7 +3637,7 @@ def _cached_gio_static_html(io_sig, stk_sig, rev_sig, wl_sig, man_sig, first_m_l
     df_rev = load_parquet(REVAL_FILE, norm_color=True)
     df_man = load_parquet(MANUAL_FILE)
     meta = _cached_master_meta(io_sig, rev_sig, wl_sig, man_sig)
-    ord_m, ord_h, days_el, dims = meta["ordered_months"], meta["ordered_h"], meta["days_el"], meta["gio_dims"]
+    ord_m, ord_h, dims = meta["ordered_months"], meta["ordered_h"], meta["gio_dims"]
     gio_sections = [
         ("Month", "Month", ord_m, True, f"Goods In-Out Summary — Updated till {latest_m_lbl} (Days: {days_el})"),
         ("Handler", "Handler", ord_h, True, None),
@@ -3660,7 +3661,7 @@ def _cached_gio_static_html(io_sig, stk_sig, rev_sig, wl_sig, man_sig, first_m_l
 @st.cache_data(show_spinner=False, max_entries=32)
 def _cached_gio_filtered_html(
     io_sig, stk_sig, rev_sig, wl_sig, man_sig, first_m_lbl: str,
-    sel_gh_t: tuple, sel_gm_t: tuple, min_w, max_w, cache_ver: str = APP_CACHE_VER,
+    sel_gh_t: tuple, sel_gm_t: tuple, min_w, max_w, days_el: int, cache_ver: str = APP_CACHE_VER,
 ) -> str:
     df_io = load_parquet(IO_FILE, norm_color=True)
     if df_io.empty:
@@ -3671,7 +3672,7 @@ def _cached_gio_filtered_html(
     meta = _cached_master_meta(io_sig, rev_sig, wl_sig, man_sig)
     gio_hs = build_gio_section(
         df_io, df_stk, df_rev, df_man,
-        "Size", meta["gio_dims"]["Size"], first_m_lbl, meta["days_el"],
+        "Size", meta["gio_dims"]["Size"], first_m_lbl, days_el,
         filter_handler=list(sel_gh_t), filter_month=list(sel_gm_t), hide_empty=True,
         min_weight=min_w, max_weight=max_w,
     )
@@ -4791,8 +4792,9 @@ with scroll_box:
             if not has_io:
                 st.info("Upload monthly data in Tab 1 to view Goods In-Out Summary.")
             else:
+                live_days_el = _calc_sales_days(df_io_master)
                 st.markdown(
-                    _cached_gio_static_html(_IO_SIG, _STK_SIG, _REV_SIG, _WL_SIG, _MAN_SIG, first_m, latest_m, APP_CACHE_VER),
+                    _cached_gio_static_html(_IO_SIG, _STK_SIG, _REV_SIG, _WL_SIG, _MAN_SIG, first_m, latest_m, live_days_el, APP_CACHE_VER),
                     unsafe_allow_html=True,
                 )
 
@@ -4806,7 +4808,7 @@ with scroll_box:
 
                 gio_hs_html = _cached_gio_filtered_html(
                     _IO_SIG, _STK_SIG, _REV_SIG, _WL_SIG, _MAN_SIG, first_m,
-                    tuple(sel_gh), tuple(sel_gm), sel_g_min, sel_g_max, APP_CACHE_VER,
+                    tuple(sel_gh), tuple(sel_gm), sel_g_min, sel_g_max, live_days_el, APP_CACHE_VER,
                 )
                 if not gio_hs_html:
                     hl = ", ".join(sel_gh) if sel_gh else "All Handlers"
