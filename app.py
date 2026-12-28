@@ -586,7 +586,7 @@ st.markdown(_build_theme_style_tag(), unsafe_allow_html=True)
 # ==============================================================================
 # CONSTANTS & MASTER DEFINITIONS
 # ==============================================================================
-APP_CACHE_VER = "v24"
+APP_CACHE_VER = "v25"
 DATA_DIR = "data_store"
 RAW_DIR = os.path.join(DATA_DIR, "raw_uploads")
 os.makedirs(RAW_DIR, exist_ok=True)
@@ -3007,14 +3007,15 @@ def build_stock_pivot_df(df_stk: pd.DataFrame, group_col: str, custom_order=None
     if not has_web:
         g["Web_Amt"] = 0.0
     g["Cost $/Cts"] = np.where(g["Weight"] > 0, g["Cost_Amt"] / g["Weight"], 0.0)
+    g["Difference $"] = g["Web_Amt"] - g["Cost_Amt"]
     g["Cost to Web Amount %"] = np.where(
-        g["Cost_Amt"] > 0, ((g["Web_Amt"] - g["Cost_Amt"]) / g["Cost_Amt"]) * 100.0, 0.0
+        g["Cost_Amt"] > 0, (g["Difference $"] / g["Cost_Amt"]) * 100.0, 0.0
     )
     if custom_order:
         g = sort_by_order(g, group_col, custom_order, secondary_col="Cost_Amt", sec_asc=False)
     else:
         g = g.sort_values("Cost_Amt", ascending=False).reset_index(drop=True)
-    g = g[[group_col, "Stones", "Weight", "Cost $/Cts", "Cost_Amt", "Web_Amt", "Cost to Web Amount %"]].rename(
+    g = g[[group_col, "Stones", "Weight", "Cost $/Cts", "Cost_Amt", "Web_Amt", "Difference $", "Cost to Web Amount %"]].rename(
         columns={"Cost_Amt": "Cost Amount $", "Web_Amt": "Web Amount $"}
     )
     g[group_col] = g[group_col].astype(str)
@@ -3024,6 +3025,7 @@ def build_stock_pivot_df(df_stk: pd.DataFrame, group_col: str, custom_order=None
     tot_w = float(g["Weight"].sum())
     tot_c = float(g["Cost Amount $"].sum())
     tot_web = float(g["Web Amount $"].sum())
+    tot_diff = tot_web - tot_c
     tot = pd.DataFrame([{
         group_col: "Grand Total",
         "Stones": g["Stones"].sum(),
@@ -3031,7 +3033,8 @@ def build_stock_pivot_df(df_stk: pd.DataFrame, group_col: str, custom_order=None
         "Cost $/Cts": (tot_c / tot_w) if tot_w > 0 else 0.0,
         "Cost Amount $": tot_c,
         "Web Amount $": tot_web,
-        "Cost to Web Amount %": (((tot_web - tot_c) / tot_c) * 100.0) if tot_c > 0 else 0.0,
+        "Difference $": tot_diff,
+        "Cost to Web Amount %": ((tot_diff / tot_c) * 100.0) if tot_c > 0 else 0.0,
     }])
     return pd.concat([g, tot], ignore_index=True)
 
@@ -3695,9 +3698,10 @@ def _cached_stock_summary_html(stk_sig, sel_sh_t: tuple, min_w, max_w, cache_ver
         "Cost $/Cts": "cur",
         "Cost Amount $": "cur",
         "Web Amount $": "cur",
+        "Difference $": "cur",
         "Cost to Web Amount %": "pct",
     }
-    stk_signed = {"Cost to Web Amount %"}
+    stk_signed = {"Difference $", "Cost to Web Amount %"}
     p_defs = [
         ("Stock Status wise Summary", "Stock Status", None),
         ("Size Group wise Summary", "Size Group", SIZE_LABELS),
