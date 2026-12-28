@@ -586,7 +586,7 @@ st.markdown(_build_theme_style_tag(), unsafe_allow_html=True)
 # ==============================================================================
 # CONSTANTS & MASTER DEFINITIONS
 # ==============================================================================
-APP_CACHE_VER = "v23"
+APP_CACHE_VER = "v24"
 DATA_DIR = "data_store"
 RAW_DIR = os.path.join(DATA_DIR, "raw_uploads")
 os.makedirs(RAW_DIR, exist_ok=True)
@@ -2994,30 +2994,44 @@ def build_stock_pivot_df(df_stk: pd.DataFrame, group_col: str, custom_order=None
         keys = col_s.fillna("").astype(str).str.strip().replace("", "(blank)")
     pcs_col = "Pcs" if "Pcs" in df_stk.columns else "Stone ID"
     pcs_agg = "sum" if pcs_col == "Pcs" else "count"
-    g = df_stk.groupby(keys, sort=False, observed=True).agg(
-        Stones=(pcs_col, pcs_agg),
-        Weight=("Weight", "sum"),
-        Amount=("Cost Amount $", "sum"),
-    ).reset_index()
-    g.columns = [group_col, "Stones", "Weight", "Amount"]
-    g["$/Cts"] = np.where(g["Weight"] > 0, g["Amount"] / g["Weight"], 0.0)
+    agg_spec = {
+        "Stones": (pcs_col, pcs_agg),
+        "Weight": ("Weight", "sum"),
+        "Cost_Amt": ("Cost Amount $", "sum"),
+    }
+    has_web = "Amount $" in df_stk.columns
+    if has_web:
+        agg_spec["Web_Amt"] = ("Amount $", "sum")
+    g = df_stk.groupby(keys, sort=False, observed=True).agg(**agg_spec).reset_index()
+    g.rename(columns={g.columns[0]: group_col}, inplace=True)
+    if not has_web:
+        g["Web_Amt"] = 0.0
+    g["Cost $/Cts"] = np.where(g["Weight"] > 0, g["Cost_Amt"] / g["Weight"], 0.0)
+    g["Cost to Web Amount %"] = np.where(
+        g["Cost_Amt"] > 0, ((g["Web_Amt"] - g["Cost_Amt"]) / g["Cost_Amt"]) * 100.0, 0.0
+    )
     if custom_order:
-        g = sort_by_order(g, group_col, custom_order, secondary_col="Amount", sec_asc=False)
+        g = sort_by_order(g, group_col, custom_order, secondary_col="Cost_Amt", sec_asc=False)
     else:
-        g = g.sort_values("Amount", ascending=False).reset_index(drop=True)
-    g = g[[group_col, "Stones", "Weight", "$/Cts", "Amount"]].rename(columns={"Amount": "Cost Amount $"})
+        g = g.sort_values("Cost_Amt", ascending=False).reset_index(drop=True)
+    g = g[[group_col, "Stones", "Weight", "Cost $/Cts", "Cost_Amt", "Web_Amt", "Cost to Web Amount %"]].rename(
+        columns={"Cost_Amt": "Cost Amount $", "Web_Amt": "Web Amount $"}
+    )
     g[group_col] = g[group_col].astype(str)
     if group_col == "Size Group":
         g[group_col] = g[group_col].map(format_size_label)
 
-    tot_w = g["Weight"].sum()
-    tot_a = g["Cost Amount $"].sum()
+    tot_w = float(g["Weight"].sum())
+    tot_c = float(g["Cost Amount $"].sum())
+    tot_web = float(g["Web Amount $"].sum())
     tot = pd.DataFrame([{
         group_col: "Grand Total",
         "Stones": g["Stones"].sum(),
         "Weight": tot_w,
-        "$/Cts": tot_a / tot_w if tot_w > 0 else 0.0,
-        "Cost Amount $": tot_a,
+        "Cost $/Cts": (tot_c / tot_w) if tot_w > 0 else 0.0,
+        "Cost Amount $": tot_c,
+        "Web Amount $": tot_web,
+        "Cost to Web Amount %": (((tot_web - tot_c) / tot_c) * 100.0) if tot_c > 0 else 0.0,
     }])
     return pd.concat([g, tot], ignore_index=True)
 
@@ -3666,7 +3680,7 @@ def _cached_gio_filtered_html(
 
 
 @st.cache_data(show_spinner=False, max_entries=24)
-def _cached_stock_summary_html(stk_sig, sel_sh_t: tuple, min_w, max_w) -> tuple:
+def _cached_stock_summary_html(stk_sig, sel_sh_t: tuple, min_w, max_w, cache_ver: str = APP_CACHE_VER) -> tuple:
     df_stk = load_parquet(STOCK_FILE, norm_color=True)
     if df_stk.empty:
         return [], ""
@@ -3675,7 +3689,15 @@ def _cached_stock_summary_html(stk_sig, sel_sh_t: tuple, min_w, max_w) -> tuple:
     stk_df = apply_weight_range(stk_df, "Weight", min_w, max_w)
     if stk_df.empty:
         return stk_h, ""
-    stk_fmt = {"Stones": "int", "Weight": "wt", "$/Cts": "cur", "Cost Amount $": "cur"}
+    stk_fmt = {
+        "Stones": "int",
+        "Weight": "wt",
+        "Cost $/Cts": "cur",
+        "Cost Amount $": "cur",
+        "Web Amount $": "cur",
+        "Cost to Web Amount %": "pct",
+    }
+    stk_signed = {"Cost to Web Amount %"}
     p_defs = [
         ("Stock Status wise Summary", "Stock Status", None),
         ("Size Group wise Summary", "Size Group", SIZE_LABELS),
@@ -3693,7 +3715,7 @@ def _cached_stock_summary_html(stk_sig, sel_sh_t: tuple, min_w, max_w) -> tuple:
     for title_t, grp_c, ord_c in p_defs:
         td = build_stock_pivot_df(stk_df, grp_c, ord_c)
         if not td.empty:
-            parts.append(render_styled_report_table(td, title_t, stk_fmt))
+            parts.append(render_styled_report_table(td, title_t, stk_fmt, stk_signed))
     return stk_h, "".join(parts)
 
 
@@ -4794,14 +4816,14 @@ with scroll_box:
             if df_stock_master.empty:
                 st.info("Upload Current / Closing Stock in Tab 1 (Box #2) to view Stock Summary.")
             else:
-                stk_h, _ = _cached_stock_summary_html(_STK_SIG, (), None, None)
+                stk_h, _ = _cached_stock_summary_html(_STK_SIG, (), None, None, APP_CACHE_VER)
                 stk_s1, stk_s2 = st.columns([3, 2])
                 with stk_s1:
                     sel_sh = render_slicer("Handler Slicer (Controls All 11 Stock Summary Tables)", stk_h, "slicer_stk_handler", cols_per_row=4)
                 with stk_s2:
                     sel_s_min, sel_s_max = render_weight_range_filter("stk_wt", "Weight Range (Cts)")
 
-                _, stk_html = _cached_stock_summary_html(_STK_SIG, tuple(sel_sh), sel_s_min, sel_s_max)
+                _, stk_html = _cached_stock_summary_html(_STK_SIG, tuple(sel_sh), sel_s_min, sel_s_max, APP_CACHE_VER)
                 if not stk_html:
                     st.info("No Stock records match the selected Handler / Weight filters.")
                 else:
