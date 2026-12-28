@@ -334,18 +334,18 @@ _BASE_APP_CSS = """
     @media (max-width: 960px) { .app-brand-bar { flex-wrap: wrap; gap: 8px; justify-content: space-between; } .app-brand-tip, .app-brand-pill { position: static; transform: none; } }
     /* Frozen Top Navigation Bars (Adaptive Light / Dark) */
     div.st-key-nav-main-bar, div.st-key-nav-sub-bar { width: 100% !important; max-width: 100% !important; border-bottom: 1px solid var(--nav-border); padding-bottom: 6px; margin-bottom: 4px; }
-    div.st-key-nav-main-bar button, div.st-key-nav-sub-bar button { border: 1px solid transparent !important; border-radius: 8px !important; background: transparent !important; min-height: 36px !important; padding: 5px 8px !important; font-size: 12.5px !important; font-weight: 600 !important; color: var(--nav-text) !important; border-bottom: 2.5px solid transparent !important; transition: all 0.18s ease; }
-    div.st-key-nav-main-bar button p, div.st-key-nav-sub-bar button p { color: var(--nav-text) !important; }
+    div.st-key-nav-main-bar button, div.st-key-nav-sub-bar button { border: 1px solid transparent !important; border-radius: 8px !important; background: transparent !important; min-height: 36px !important; padding: 5px 8px !important; font-size: 13.5px !important; font-weight: 700 !important; color: var(--nav-text) !important; border-bottom: 2.5px solid transparent !important; transition: all 0.18s ease; }
+    div.st-key-nav-main-bar button p, div.st-key-nav-sub-bar button p { color: var(--nav-text) !important; font-size: 13.5px !important; font-weight: 700 !important; letter-spacing: 0.2px; }
     div.st-key-nav-main-bar button:hover, div.st-key-nav-sub-bar button:hover { color: var(--nav-hover-text) !important; background: var(--nav-hover-bg) !important; border: 1px solid var(--nav-hover-border) !important; }
-    div.st-key-nav-main-bar button:hover p, div.st-key-nav-sub-bar button:hover p { color: var(--nav-hover-text) !important; }
+    div.st-key-nav-main-bar button:hover p, div.st-key-nav-sub-bar button:hover p { color: var(--nav-hover-text) !important; font-weight: 700 !important; }
     div.st-key-nav-main-bar button[kind="primary"],
     div.st-key-nav-main-bar button[data-testid="stBaseButton-primary"],
     div.st-key-nav-sub-bar button[kind="primary"],
-    div.st-key-nav-sub-bar button[data-testid="stBaseButton-primary"] { color: var(--nav-act-text) !important; font-weight: 700 !important; background: var(--nav-act-bg) !important; border: 1px solid var(--nav-act-border) !important; border-bottom: var(--tab-act-bottom-w) solid var(--nav-act-accent) !important; box-shadow: var(--nav-act-shadow) !important; text-shadow: var(--nav-act-text-shadow); }
+    div.st-key-nav-sub-bar button[data-testid="stBaseButton-primary"] { color: var(--nav-act-text) !important; font-weight: 800 !important; background: var(--nav-act-bg) !important; border: 1px solid var(--nav-act-border) !important; border-bottom: var(--tab-act-bottom-w) solid var(--nav-act-accent) !important; box-shadow: var(--nav-act-shadow) !important; text-shadow: var(--nav-act-text-shadow); }
     div.st-key-nav-main-bar button[kind="primary"] p,
     div.st-key-nav-main-bar button[data-testid="stBaseButton-primary"] p,
     div.st-key-nav-sub-bar button[kind="primary"] p,
-    div.st-key-nav-sub-bar button[data-testid="stBaseButton-primary"] p { color: var(--nav-act-text) !important; }
+    div.st-key-nav-sub-bar button[data-testid="stBaseButton-primary"] p { color: var(--nav-act-text) !important; font-weight: 800 !important; }
     /* Top-Right Compact Segmented Theme Switcher (System | Light | Dark) */
     div[class*="st-key-theme-pill-"] { display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important; align-items: center !important; justify-content: flex-end !important; gap: 3px !important; width: fit-content !important; max-width: 100% !important; margin-left: auto !important; padding: 3px !important; border-radius: 9px !important; background: var(--pill-wrap-bg) !important; border: 1px solid var(--nav-border) !important; }
     div[class*="st-key-theme-pill-"] > div[data-testid="stElementContainer"],
