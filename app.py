@@ -555,12 +555,14 @@ _BASE_APP_CSS = """
     tr.gt-row td.c-curr { color: var(--gt-curr-txt) !important; }
     tr.gt-row td.c-profit, tr.gt-row td.val-pos { color: var(--gt-profit-txt) !important; }
     tr.gt-row td.c-neu { color: var(--gt-neu-txt) !important; }
-    /* Ledger Larger Heading Typography */
-    div.banner-row.banner-ledger { font-size: 28px !important; line-height: 1.3 !important; padding: 15px 20px !important; letter-spacing: 0.6px; }
-    table.xl-wide.xl-ledger thead tr:first-child th { font-size: 16px !important; font-weight: 800 !important; padding: 9px 12px !important; letter-spacing: 0.35px; }
-    table.xl-wide.xl-ledger thead tr:last-child th { font-size: 14px !important; font-weight: 700 !important; padding: 7px 10px !important; }
-    table.xl-wide.xl-ledger thead tr th.dim-corner,
-    table.xl-wide.xl-ledger thead tr th.dim-corner:first-child { font-size: 18px !important; font-weight: 800 !important; padding: 10px 18px !important; }
+    /* Unified Larger Heading Typography Across All Tabs (Matched to Ledger) */
+    div.banner-row,
+    div.rpt-title { font-size: 28px !important; line-height: 1.3 !important; padding: 15px 20px !important; letter-spacing: 0.6px; }
+    table.xl-wide thead tr:first-child th { font-size: 16px !important; font-weight: 800 !important; padding: 9px 12px !important; letter-spacing: 0.35px; }
+    table.xl-wide thead tr:last-child th { font-size: 14px !important; font-weight: 700 !important; padding: 7px 10px !important; }
+    table.xl-wide thead tr th.dim-corner,
+    table.xl-wide thead tr th.dim-corner:first-child { font-size: 18px !important; font-weight: 800 !important; padding: 10px 18px !important; }
+    table.xl-rpt thead th { font-size: 15px !important; font-weight: 800 !important; padding: 9px 12px !important; letter-spacing: 0.3px; }
 """
 
 
